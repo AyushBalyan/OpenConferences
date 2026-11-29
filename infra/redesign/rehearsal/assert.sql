@@ -23,7 +23,9 @@ END $$;
 
 -- 2. Every column a conference had before still holds the same value.
 --    Columns added by the redesign are ignored here; old columns must not move
---    until their drop migration at cutover.
+--    until their drop migration at cutover. The one exception is a key the
+--    redesign adds inside the fee schedule ("localPrice", step 6b); every key
+--    that was there before must be unchanged, and section 9 checks the new one.
 DO $$
 DECLARE
   problem text;
@@ -33,7 +35,10 @@ BEGIN
   FROM rehearsal.conferences_before b
   JOIN conferences c ON c.id = b.id
   CROSS JOIN LATERAL jsonb_each(b.doc) AS k(key, value)
-  WHERE to_jsonb(c) -> k.key IS DISTINCT FROM k.value;
+  WHERE CASE
+          WHEN k.key = 'feeSchedule' THEN (to_jsonb(c) -> k.key) - 'localPrice'
+          ELSE to_jsonb(c) -> k.key
+        END IS DISTINCT FROM k.value;
 
   IF problem IS NOT NULL THEN
     RAISE EXCEPTION 'Existing conference columns changed: %', problem;
@@ -205,5 +210,30 @@ BEGIN
   SELECT count(*) INTO problem FROM payments WHERE provider = 'razorpay' AND "paymentAccountId" IS NULL;
   IF problem > 0 THEN
     RAISE EXCEPTION '% existing payment(s) were not tied to an account', problem;
+  END IF;
+END $$;
+
+-- 9. Local price (step 6b): a fee schedule that held the older conversion
+--    number now also holds it in the general form; the older key is kept; no
+--    other fee schedule is touched.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM conferences
+  WHERE jsonb_typeof("feeSchedule" -> 'domesticInrPerUsd') = 'number'
+    AND "feeSchedule" ->> 'currency' = 'USD'
+    AND "feeSchedule" -> 'localPrice' IS DISTINCT FROM jsonb_build_object(
+          'country', 'IN', 'currency', 'INR', 'rate', "feeSchedule" -> 'domesticInrPerUsd');
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% fee schedule(s) did not get the general local price', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM conferences
+  WHERE "feeSchedule" ? 'localPrice' AND NOT ("feeSchedule" ? 'domesticInrPerUsd');
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% fee schedule(s) were given a local price they never had', problem;
   END IF;
 END $$;

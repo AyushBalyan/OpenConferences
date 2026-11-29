@@ -64,6 +64,43 @@ describe('Conference registration pricing', () => {
     );
   });
 
+  it('charges payers in the local-price country in its currency, and everyone else in the base one', () => {
+    const schedule = {
+      currency: 'EUR',
+      localPrice: { country: 'PL', currency: 'PLN', rate: 4.3 },
+      matrix: {
+        REGULAR: { EARLY: 10000, REGULAR: 12000 },
+        STUDENT: { EARLY: 5000, REGULAR: 6000 },
+      },
+    };
+
+    expect(quoteRegistration(schedule, 'REGULAR', 'PL', false, early)).toMatchObject({
+      // The regular price, because this schedule has no early price.
+      amountMinor: 51600,
+      currency: 'PLN',
+    });
+    expect(quoteRegistration(schedule, 'REGULAR', 'DE', false, early)).toMatchObject({
+      amountMinor: 12000,
+      currency: 'EUR',
+    });
+    expect(() => quoteRegistration(schedule, 'REGULAR', null, false, early)).toThrow('country');
+  });
+
+  it('asks for no country when there is no local price', () => {
+    const schedule = {
+      currency: 'EUR',
+      matrix: {
+        REGULAR: { EARLY: 10000, REGULAR: 12000 },
+        STUDENT: { EARLY: 5000, REGULAR: 6000 },
+      },
+    };
+
+    expect(quoteRegistration(schedule, 'REGULAR', null, false, early)).toMatchObject({
+      amountMinor: 12000,
+      currency: 'EUR',
+    });
+  });
+
   it('converts Indian fees to paise and preserves the regular equivalent for student rejection', () => {
     const schedule = { ...CONFERENCE_2026_FEES, domesticInrPerUsd: 83.27 };
     expect(quoteRegistration(schedule, 'STUDENT', 'IN', false, early)).toMatchObject({
