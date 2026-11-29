@@ -243,7 +243,7 @@ export function paymentContribution(payment: {
 }
 
 // This is reporting conversion at the current fee-schedule rate, not payment repricing.
-// Both USD and INR have 100 minor units. Round each positive ledger amount once,
+// The two currencies of a local price have the same number of minor units. Round each positive ledger amount once,
 // then apply its sign, so a refund reverses the same rounded conversion as a receipt.
 export function aggregateRevenue(
   payments: {

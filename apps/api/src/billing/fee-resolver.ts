@@ -120,7 +120,9 @@ export function quoteRegistration(
     const problem = legacyLocalPriceProblem(schedule, country);
     if (problem === 'COUNTRY_NEEDED') throw new Error('Save your billing country before payment.');
     if (problem === 'RATE_NEEDED') {
-      throw new Error('INR registration pricing is not configured. Please contact the organizers.');
+      throw new Error(
+        'Local registration pricing is not configured. Please contact the organizers.',
+      );
     }
   }
   if (

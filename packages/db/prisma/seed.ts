@@ -69,7 +69,7 @@ async function main(): Promise<void> {
           recommendationRequired: true,
         },
         feeSchedule: {
-          currency: 'INR',
+          currency: 'EUR',
           matrix: {
             REGULAR: { EARLY: 500000, REGULAR: 750000 },
             STUDENT: { EARLY: 250000, REGULAR: 400000 },
