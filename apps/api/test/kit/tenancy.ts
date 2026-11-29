@@ -69,8 +69,11 @@ export function legacyFeeSchedule(): Prisma.InputJsonObject {
 }
 
 function presetData(preset: ConferencePreset): ConferenceOverrides {
-  if (preset === 'default') return {};
+  // A new conference starts from the registry defaults, as the API creates it.
+  if (preset === 'default') return { settings: {} };
   return {
+    // What existing conferences were given when each fixed value became a setting.
+    settings: { 'submission.maxPapersPerCorrespondingAuthor': 2 },
     status: 'CFP_CLOSED',
     blindingMode: 'SINGLE',
     cfpOpensAt: daysFromNow(-60),

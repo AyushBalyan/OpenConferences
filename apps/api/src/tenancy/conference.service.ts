@@ -192,6 +192,9 @@ export class ConferenceService {
               name: input.name,
               authorJoinToken: generateId(),
               blindingMode: input.blindingMode ?? 'DOUBLE',
+              // A new conference starts from the registry defaults. The column
+              // default holds the older behaviour, for rows created any other way.
+              settings: {},
             },
           });
 

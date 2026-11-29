@@ -5,7 +5,7 @@ import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
 import { effectiveReviewDeadline } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
-import { minimumReviewsFromConfig } from '../review/review-stage';
+import { minimumReviewsFor } from '../review/review-stage';
 
 const TOP_NAMES = 12;
 export const EXCLUDED_PAPER_STATUSES = ['DRAFT', 'WITHDRAWN', 'WITHDRAWN_NONPAYMENT'] as const;
@@ -391,7 +391,7 @@ export class AnalyticsService {
         const { acceptedPaperIds, ...paperMetrics } = aggregatePaperAnalytics(
           papers,
           conference.reviewDueAt,
-          minimumReviewsFromConfig(conference.reviewConfig),
+          minimumReviewsFor(conference),
           now,
         );
         const { unpaidAccepted, ...registrationMetrics } = aggregateRegistrations(

@@ -41,6 +41,8 @@ async function main(): Promise<void> {
           id: generateId(),
           organizationId: organisation.id,
           authorJoinToken: generateId(),
+          // Product defaults, as a conference created through the API gets.
+          settings: {},
           ...CONFERENCE,
         },
       });

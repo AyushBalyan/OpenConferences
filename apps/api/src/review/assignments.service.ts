@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RoleKind, BidValue, ReviewRound } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import { generateId, loadConferenceRuntime, withTenantContext } from '@openconferences/db';
 import type {
   CopyAssignmentsFromPreviousRoundInput,
   CreateAssignmentInput,
@@ -478,6 +478,7 @@ export class AssignmentsService {
             throw new ConflictException('Reviewer bid CONFLICT on this paper');
           }
 
+          const runtime = explicitDueAt ? null : await loadConferenceRuntime(tx, conferenceId);
           const assignment = await tx.reviewerAssignment.create({
             data: {
               id: generateId(),
@@ -487,7 +488,13 @@ export class AssignmentsService {
               paperId,
               reviewerUserId,
               status: 'ASSIGNED',
-              dueAt: explicitDueAt ?? reviewerAssignmentDueAt(new Date(), finalReviewDueAt),
+              dueAt:
+                explicitDueAt ??
+                reviewerAssignmentDueAt(
+                  new Date(),
+                  finalReviewDueAt,
+                  runtime?.settings['review.assignmentWindowDays'],
+                ),
             },
           });
 

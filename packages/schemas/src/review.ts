@@ -389,16 +389,20 @@ export const recommendationSchema = z.enum([
 
 export type Recommendation = z.infer<typeof recommendationSchema>;
 
-/** A reviewer must finish within 7 days of assignment, and not after the conference review deadline. */
-export const REVIEW_ASSIGNMENT_WINDOW_DAYS = 7;
+/**
+ * How long a reviewer had before each assignment stored its own deadline.
+ * It is only the fallback for those older assignments now; a new assignment
+ * takes its window from the conference setting `review.assignmentWindowDays`.
+ */
+export const LEGACY_REVIEW_WINDOW_DAYS = 7;
 
+/** The deadline for a new assignment: the window, or the review deadline if that comes first. */
 export function reviewerAssignmentDueAt(
   assignedAt: Date,
   finalReviewDueAt: Date | null | undefined,
+  windowDays: number = LEGACY_REVIEW_WINDOW_DAYS,
 ): Date {
-  const windowEnd = new Date(
-    assignedAt.getTime() + REVIEW_ASSIGNMENT_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-  );
+  const windowEnd = new Date(assignedAt.getTime() + windowDays * 24 * 60 * 60 * 1000);
   if (finalReviewDueAt && finalReviewDueAt.getTime() < windowEnd.getTime()) {
     return finalReviewDueAt;
   }

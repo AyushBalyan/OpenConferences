@@ -29,6 +29,15 @@ Each of these is no longer read or written by any code. It stays until the redes
 | -------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `users."organizationId"` and its foreign key | Step 9                | A person belongs to an organisation only through a membership. One row holds a value in production; it has a membership too |
 
+## Defaults and fallbacks to switch after cutover
+
+Each of these keeps existing conferences, test fixtures and code merged from `main` behaving as they did. Once `redesign` is the only line, each one goes.
+
+| What                                                                                                    | Where                                                              | Change to make                                                   | From    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- | ------- |
+| The default of `conferences.settings` holds the old limit of 2 papers per corresponding author          | Migration `20261129120000_settings_legacy_values`, `schema.prisma` | Set the default to `{}`. Existing rows keep their explicit value | Step 2b |
+| "Minimum reviews" is still read from the old review configuration when the setting has not been changed | `apps/api/src/tenancy/conference-settings.ts`                      | Copy any old value into the setting, then remove the fallback    | Step 2b |
+
 ## Values to copy from the server environment
 
 Each of these moves from a deployment variable or a fixed value in code to an organisation or a conference. The existing organisation and its conferences need today's value written in, so they behave as they do now. The step that switches the reader over writes the script.

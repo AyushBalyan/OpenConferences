@@ -18,7 +18,7 @@ import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapReviewRound } from './review.mapper';
-import { deriveReviewStage, minimumReviewsFromConfig, reviewCountWarning } from './review-stage';
+import { deriveReviewStage, minimumReviewsFor, reviewCountWarning } from './review-stage';
 
 export type LockedReviewCycle = {
   id: string;
@@ -108,7 +108,7 @@ export class RoundsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
-    const minimumReviews = minimumReviewsFromConfig(conference.reviewConfig);
+    const minimumReviews = minimumReviewsFor(conference);
 
     const papers = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
