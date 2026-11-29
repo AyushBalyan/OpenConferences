@@ -22,11 +22,12 @@ A setting here means any value that changes how a conference behaves, wherever i
 
 Which settings Phase 2 has dealt with so far. "Stored" means the value has a home and can be saved through the API; "in use" means the code reads it from there.
 
-| Settings                                              | State                                                                                                 | Step |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
-| ST-36 organisation legal name, address and tax number | Stored. Not yet printed on invoices                                                                   | 1    |
-| ST-30, ST-31 sender name and contact address          | Stored on the organisation and the conference. Emails still read the server environment until step 7b | 1    |
-| ST-37, ST-53 time zone, locale and invoice prefix     | Stored. Invoices and emails still use the fixed values until steps 7b and 8b                          | 1    |
+| Settings                                                                                                                                                  | State                                                                                                                                    | Step |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| ST-36 organisation legal name, address and tax number                                                                                                     | Stored. Not yet printed on invoices                                                                                                      | 1    |
+| ST-30, ST-31 sender name and contact address                                                                                                              | Stored on the organisation and the conference. Emails still read the server environment until step 7b                                    | 1    |
+| ST-37, ST-53 time zone, locale and invoice prefix                                                                                                         | Stored. Invoices and emails still use the fixed values until steps 7b and 8b                                                             | 1    |
+| ST-04, ST-07, ST-16, ST-27, ST-28, ST-50 review window, minimum reviews, papers per corresponding author, manuscript size, reminder lead time, grace days | Defined in the settings registry and changeable through the configuration endpoints. The code still reads the fixed values until step 2b | 2a   |
 
 ## What production holds
 

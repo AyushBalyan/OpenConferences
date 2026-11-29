@@ -63,3 +63,16 @@ BEGIN
     RAISE EXCEPTION '% conference(s) were given profile values by a migration', problem;
   END IF;
 END $$;
+
+-- 4. Settings (step 2a): the new columns start empty for every existing row.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT (SELECT count(*) FROM conferences WHERE settings <> '{}'::jsonb)
+       + (SELECT count(*) FROM organizations WHERE settings <> '{}'::jsonb)
+  INTO problem;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% row(s) were given settings by a migration that should add none', problem;
+  END IF;
+END $$;

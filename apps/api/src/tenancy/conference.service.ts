@@ -4,10 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Conference, ConferenceStatus, RoleKind } from '@openconferences/db';
+import type { Conference, ConferenceStatus, Prisma, RoleKind } from '@openconferences/db';
 import { generateId, withTenantContext } from '@openconferences/db';
+import { applyConferenceSettingsPatch } from '@openconferences/schemas';
 import type {
+  ConferenceConfigurationDto,
   CreateConferenceInput,
+  UpdateConferenceConfigurationInput,
   UpdateConferenceInput,
   UpdateConferenceSettingsInput,
   ConferenceDto,
@@ -17,7 +20,7 @@ import type {
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { LifecycleService } from './lifecycle.service';
-import { mapConference, parseOptionalDate } from './tenancy.mapper';
+import { mapConference, mapConferenceConfiguration, parseOptionalDate } from './tenancy.mapper';
 import { maxRoleRank } from './role-hierarchy';
 
 function toSchemaRoles(roles: RoleKind[]): SchemaRoleKind[] {
@@ -297,6 +300,68 @@ export class ConferenceService {
       }
       throw error;
     }
+  }
+
+  /** Every setting of the conference, with defaults filled in. */
+  async getConfiguration(
+    userId: string,
+    conferenceId: string,
+    userRoles: RoleKind[],
+  ): Promise<ConferenceConfigurationDto> {
+    if (maxRoleRank(userRoles) < maxRoleRank(['CHAIR'])) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    return mapConferenceConfiguration(conference);
+  }
+
+  /**
+   * Changes settings key by key. A key that is not sent keeps its value, and a
+   * key sent as null goes back to its default. The caller must send the
+   * version it read, so two people cannot overwrite each other, and every
+   * change is written to the audit log.
+   */
+  async updateConfiguration(
+    actorUserId: string,
+    conferenceId: string,
+    input: UpdateConferenceConfigurationInput,
+    userRoles: RoleKind[],
+  ): Promise<ConferenceConfigurationDto> {
+    if (maxRoleRank(userRoles) < maxRoleRank(['ORGANIZER'])) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+
+    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const stale = 'These settings were changed by someone else. Reload them and try again.';
+    if (conference.version !== input.version) throw new ConflictException(stale);
+
+    const { stored, changes } = applyConferenceSettingsPatch(conference.settings, input.settings);
+
+    const updated = await withTenantContext(
+      { userId: actorUserId, organizationId: conference.organizationId, conferenceId },
+      async (tx) => {
+        // The version is part of the condition, so a save that raced this one loses.
+        const { count } = await tx.conference.updateMany({
+          where: { id: conferenceId, version: input.version },
+          data: { settings: stored as Prisma.InputJsonObject, version: { increment: 1 } },
+        });
+        if (count === 0) return null;
+        return tx.conference.findUniqueOrThrow({ where: { id: conferenceId } });
+      },
+    );
+    if (!updated) throw new ConflictException(stale);
+
+    await this.audit.log({
+      actorUserId,
+      organizationId: conference.organizationId,
+      conferenceId,
+      action: 'conference.configuration_updated',
+      entity: 'conference',
+      entityId: conferenceId,
+      diff: { changes } as unknown as Prisma.InputJsonObject,
+    });
+
+    return mapConferenceConfiguration(updated);
   }
 
   async updateSettings(

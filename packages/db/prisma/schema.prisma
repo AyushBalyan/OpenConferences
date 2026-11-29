@@ -213,6 +213,7 @@ model Organization {
   locale                  String                   @default("en")
   contactEmail            String?
   senderName              String?
+  settings                Json                     @default("{}")
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
@@ -382,6 +383,7 @@ model Conference {
   timeZone                String?
   locale                  String?
   invoicePrefix           String?
+  settings                Json                     @default("{}")
   version                 Int                      @default(0)
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt

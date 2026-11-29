@@ -9,6 +9,7 @@ import { RoleGrants } from '../common/decorators/role-grants.decorator';
 import { RequireRole } from '../common/decorators/require-role.decorator';
 import { RequireMfa } from '../common/decorators/require-mfa.decorator';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
+import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { ConferenceService } from './conference.service';
 import { RoleGrantService } from './role-grant.service';
@@ -66,6 +67,30 @@ export class ConferencesController {
     return tsRestHandler(conferencesContract.updateSettings, async ({ params, body }) => {
       const conference = await this.conferences.updateSettings(user.id, params.id, body, roles);
       return { status: 200 as const, body: conference };
+    });
+  }
+
+  @TsRestHandler(conferencesContract.getConfiguration)
+  @RequireReviewCoordination()
+  getConfiguration(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(conferencesContract.getConfiguration, async ({ params }) => {
+      const configuration = await this.conferences.getConfiguration(user.id, params.id, roles);
+      return { status: 200 as const, body: configuration };
+    });
+  }
+
+  @TsRestHandler(conferencesContract.updateConfiguration)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  @RequireMfa()
+  updateConfiguration(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(conferencesContract.updateConfiguration, async ({ params, body }) => {
+      const configuration = await this.conferences.updateConfiguration(
+        user.id,
+        params.id,
+        body,
+        roles,
+      );
+      return { status: 200 as const, body: configuration };
     });
   }
 
