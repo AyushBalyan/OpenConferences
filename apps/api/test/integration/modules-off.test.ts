@@ -8,6 +8,7 @@ import {
   createOrganization,
   createUserWithSession,
   grantRoles,
+  legacyFeeSchedule,
   uniqueSuffix,
   type TestConference,
 } from '../kit/index.ts';
@@ -228,7 +229,21 @@ describe('Modules that are off', () => {
       expect(row.modules).not.toContain('studentRate');
     });
 
+    it('refuses registration until fees and a deadline are set, and says what is missing', async () => {
+      const res = await switchModules({ registration: true });
+
+      expect(res.status).toBe(422);
+      expect(res.body.detail).toMatch(/Set the currency and the fees/);
+      expect(res.body.detail).toMatch(/Set the registration deadline/);
+      const row = await prisma.conference.findUniqueOrThrow({ where: { id: conference.id } });
+      expect(row.modules).not.toContain('registration');
+    });
+
     it('allows the student rate together with registration', async () => {
+      await prisma.conference.update({
+        where: { id: conference.id },
+        data: { feeSchedule: legacyFeeSchedule() },
+      });
       const res = await switchModules({ registration: true, studentRate: true });
 
       expect(res.status).toBe(200);

@@ -199,12 +199,7 @@ export class DecisionsService {
     });
 
     if (input.outcome === 'ACCEPT') {
-      await this.registrations.openRegistration(
-        conference.organizationId,
-        conferenceId,
-        paperId,
-        userId,
-      );
+      await this.registrations.openAfterAcceptance(conference, [paperId], userId);
     }
     if (input.notify !== false) {
       await this.notifyDecisionAuthors(userId, conference.name, [result.paper], [result.decision]);
@@ -338,16 +333,11 @@ export class DecisionsService {
       });
     }
 
-    for (const { decision, paper } of successes) {
-      if (decision.outcome === 'ACCEPT') {
-        await this.registrations.openRegistration(
-          conference.organizationId,
-          conferenceId,
-          paper.id,
-          userId,
-        );
-      }
-    }
+    await this.registrations.openAfterAcceptance(
+      conference,
+      successes.filter((row) => row.decision.outcome === 'ACCEPT').map((row) => row.paper.id),
+      userId,
+    );
 
     if (input.notify !== false && successes.length) {
       await this.notifyDecisionAuthors(
@@ -405,16 +395,11 @@ export class DecisionsService {
       throw new NotFoundException('No decisions found to notify');
     }
 
-    for (const decision of decisions) {
-      if (decision.outcome === 'ACCEPT') {
-        await this.registrations.openRegistration(
-          conference.organizationId,
-          conferenceId,
-          decision.paperId,
-          userId,
-        );
-      }
-    }
+    await this.registrations.openAfterAcceptance(
+      conference,
+      decisions.filter((d) => d.outcome === 'ACCEPT').map((d) => d.paperId),
+      userId,
+    );
 
     await this.notifyDecisionAuthors(
       userId,

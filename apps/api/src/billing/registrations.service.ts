@@ -5,8 +5,9 @@ import {
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
+  Logger,
 } from '@nestjs/common';
-import type { Prisma, Registration, RoleKind } from '@openconferences/db';
+import type { ConferenceRecord, Prisma, Registration, RoleKind } from '@openconferences/db';
 import {
   generateId,
   withTenantContext,
@@ -26,6 +27,7 @@ import {
   resolveLimit,
   type CursorPaginationOptions,
 } from '../common/pagination/cursor';
+import { isModuleOn, registrationSetupProblems } from '@openconferences/schemas';
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
@@ -62,6 +64,8 @@ const AT_RISK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class RegistrationsService {
+  private readonly logger = new Logger(RegistrationsService.name);
+
   async resolveBillingAffiliation(
     userId: string,
     registration: Registration,
@@ -92,6 +96,40 @@ export class RegistrationsService {
     private readonly papers: PapersService,
     private readonly audit: AuditService,
   ) {}
+
+  /**
+   * Opens a registration for each accepted paper, if this conference takes
+   * registrations. Decisions call this and nothing else: with the module off
+   * it does nothing, and a conference that is not set up yet is skipped with a
+   * warning, so recording a decision never fails because of fees.
+   */
+  async openAfterAcceptance(
+    conference: Pick<
+      ConferenceRecord,
+      'id' | 'organizationId' | 'modules' | 'feeSchedule' | 'phases'
+    >,
+    paperIds: string[],
+    actorUserId?: string,
+  ): Promise<{ opened: number; skipped: string[] }> {
+    if (paperIds.length === 0 || !isModuleOn(conference.modules, 'registration')) {
+      return { opened: 0, skipped: [] };
+    }
+    const problems = registrationSetupProblems({
+      feeSchedule: conference.feeSchedule,
+      deadline: phaseClosesAt(conference, 'REGISTRATION'),
+    });
+    if (problems.length > 0) {
+      this.logger.warn(
+        `Registration not opened for ${paperIds.length} accepted paper(s) in conference ` +
+          `${conference.id}: ${problems.join('; ')}`,
+      );
+      return { opened: 0, skipped: problems };
+    }
+    for (const paperId of paperIds) {
+      await this.openRegistration(conference.organizationId, conference.id, paperId, actorUserId);
+    }
+    return { opened: paperIds.length, skipped: [] };
+  }
 
   async openRegistration(
     organizationId: string,
