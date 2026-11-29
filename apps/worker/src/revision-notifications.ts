@@ -5,6 +5,7 @@ import {
   renderEmailTemplate,
   type Prisma,
   resolveNotificationTemplate,
+  loadEmailProfile,
 } from '@openconferences/db';
 import { NOTIFICATION_SEND_JOB_NAME } from '@openconferences/schemas';
 
@@ -28,8 +29,12 @@ export async function enqueueRevisionNotifications(
     options.alertEmail.trim().toLowerCase() !== author.email.trim().toLowerCase()
   )
     recipients.push({ to: options.alertEmail, key: 'revision.ops_alert' });
+  const profile = await loadEmailProfile(tx, {
+    organizationId: paper.organizationId,
+    conferenceId: paper.conferenceId,
+  });
   const context = {
-    contactEmail: options.contactEmail ?? '',
+    contactEmail: profile.contactEmail ?? options.contactEmail ?? '',
     conferenceName: paper.conference.name,
     submissionNumber: paper.submissionNumber || paper.id,
     paperTitle: paper.title,
@@ -51,10 +56,10 @@ export async function enqueueRevisionNotifications(
       throw new Error(`Missing notification template: ${recipient.key}`);
     }
     const template = resolved.template;
-    const subject = renderEmailTemplate(template.subject, context, 'subject');
-    const html = renderEmailTemplate(template.bodyHtml, context, 'html');
+    const subject = renderEmailTemplate(template.subject, context, 'subject', profile);
+    const html = renderEmailTemplate(template.bodyHtml, context, 'html', profile);
     const text = template.bodyText
-      ? renderEmailTemplate(template.bodyText, context, 'text')
+      ? renderEmailTemplate(template.bodyText, context, 'text', profile)
       : undefined;
     const logId = generateId();
     await tx.notificationLog.create({

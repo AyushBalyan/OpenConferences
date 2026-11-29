@@ -137,6 +137,8 @@ export { conferenceCodePrefix, generateSubmissionNumber } from './submission-num
 export { rollupOutreachCampaignCounts } from './outreach-rollup.js';
 export { syncPlatformNotificationTemplates } from './sync-notification-templates.js';
 export { resolveNotificationTemplate } from './notification-template-lookup.js';
+export { loadEmailProfile } from './email-profile.js';
+export type { EmailProfile } from './email-profile.js';
 export type { ResolvedTemplate, TemplateLookup } from './notification-template-lookup.js';
 export { PLATFORM_NOTIFICATION_TEMPLATES } from './notification-templates.js';
 export {
@@ -146,6 +148,7 @@ export {
   nameWithoutTitle,
   renderEmailTemplate,
 } from './email-render.js';
+export type { EmailPlace } from './email-render.js';
 export type { EmailRenderMode } from './email-render.js';
 export type { PlatformNotificationTemplate } from './notification-templates.js';
 export { syncPlatformOutreachTemplates } from './sync-outreach-templates.js';

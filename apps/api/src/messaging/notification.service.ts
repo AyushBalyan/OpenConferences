@@ -1,4 +1,4 @@
-import { sealInvitationMail } from '@openconferences/db';
+import { sealInvitationMail, loadEmailProfile, type EmailProfile } from '@openconferences/db';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { getConfig } from '@openconferences/config/env';
 import type { NotificationLog, NotificationStatus, Prisma } from '@openconferences/db';
@@ -109,11 +109,11 @@ export class NotificationService {
       return null;
     }
 
-    const context = await this.withConferenceBrand(input);
-    const subject = renderEmailTemplate(template.subject, context, 'subject');
-    let html = renderEmailTemplate(template.bodyHtml, context, 'html');
+    const { context, profile } = await this.withConferenceBrand(input);
+    const subject = renderEmailTemplate(template.subject, context, 'subject', profile);
+    let html = renderEmailTemplate(template.bodyHtml, context, 'html', profile);
     let text = template.bodyText
-      ? renderEmailTemplate(template.bodyText, context, 'text')
+      ? renderEmailTemplate(template.bodyText, context, 'text', profile)
       : undefined;
     // Existing organization templates keep their wording and branding. The new
     // response action must remain available before their next template revision.
@@ -186,6 +186,7 @@ export class NotificationService {
           html: protectedHtml,
           text: protectedText,
           replyTo: input.replyTo,
+          ...(profile.senderName ? { fromName: profile.senderName } : {}),
           tags: input.tags ?? [input.templateKey],
           idempotencyKey: input.idempotencyKey,
         },
@@ -206,16 +207,27 @@ export class NotificationService {
     });
   }
 
+  /**
+   * The values every email shares, from the conference's and organisation's
+   * profiles: where questions go, the name it is sent under, and the time
+   * zone and language of its dates. Unset values fall back to the deployment's.
+   */
   private async withConferenceBrand(
     input: EnqueueNotificationInput,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<{ context: Record<string, unknown>; profile: EmailProfile }> {
+    const profile = await withTenantContext({}, (tx) =>
+      loadEmailProfile(tx, {
+        organizationId: input.organizationId,
+        conferenceId: input.conferenceId,
+      }),
+    );
     // The footer of every email names where questions should go.
     const context: Record<string, unknown> = {
-      contactEmail: getConfig().mail.contactEmail,
+      contactEmail: profile.contactEmail ?? getConfig().mail.contactEmail,
       ...input.context,
     };
     if (!input.conferenceId || String(context.conferenceName ?? '').trim()) {
-      return context;
+      return { context, profile };
     }
     const conferenceId = input.conferenceId;
 
@@ -230,7 +242,7 @@ export class NotificationService {
       context.conferenceName = conference.name;
     }
 
-    return context;
+    return { context, profile };
   }
 
   async listLogs(

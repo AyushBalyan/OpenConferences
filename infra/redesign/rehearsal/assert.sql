@@ -237,3 +237,37 @@ BEGIN
     RAISE EXCEPTION '% fee schedule(s) were given a local price they never had', problem;
   END IF;
 END $$;
+
+-- 10. Email wording (step 7b): every existing organisation keeps, as its own
+--     copy, exactly the wording the platform sent before; the platform itself
+--     now holds the neutral wording as version 3.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM organizations o
+  CROSS JOIN LATERAL (
+    -- The newest active version of each email, as it was before the migrations.
+    SELECT DISTINCT ON (t.key) t.key, t.subject, t."bodyHtml", t."bodyText"
+    FROM rehearsal.platform_templates_before t
+    ORDER BY t.key, t.version DESC
+  ) before
+  WHERE NOT EXISTS (
+    SELECT 1 FROM notification_templates own
+    WHERE own."organizationId" = o.id AND own."conferenceId" IS NULL
+      AND own.key = before.key AND own."isActive"
+      AND own.subject = before.subject AND own."bodyHtml" = before."bodyHtml"
+      AND own."bodyText" IS NOT DISTINCT FROM before."bodyText"
+  );
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation email(s) did not keep their earlier wording', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM notification_templates
+  WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive" AND version <> 3;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% platform email(s) are still active on an earlier version', problem;
+  END IF;
+END $$;

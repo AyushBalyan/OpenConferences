@@ -54,7 +54,7 @@ const MONO = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
 /** The address is filled in when the email is sent, so it is not tied to one conference. */
 const MAIL_DISCLAIMER =
   'This is a system generated mail. For any queries contact: {{contactEmail}}';
-const CONFERENCE_SIGN_OFF = 'Regards,<br>Organising Committee<br>{{conferenceName}}';
+const CONFERENCE_SIGN_OFF = 'Regards,<br>{{conferenceName}}';
 
 function signOffFor(options: LayoutOptions, brand: string | null): string {
   if (options.signOff === false) return '';
@@ -272,8 +272,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
       '{{reviewItems}}',
     ],
     cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
-    secondaryNote:
-      'Deadlines are shown in UTC. Please contact the organisers if you need an extension.',
+    secondaryNote: 'Each deadline is shown with its time zone.',
     variables: ['conferenceName', 'reviewerName', 'reviewItems', 'reviewUrl'],
   }),
   letter({
@@ -397,7 +396,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Submission withdrawn',
     paragraphs: [
       'The paper below has been withdrawn from {{conferenceName}}.',
-      'This cannot be undone from the submission. Contact the organisers if this was a mistake.',
+      'If this was a mistake, contact the organisers.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -470,8 +469,8 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Review request: {{paperTitle}}',
     headline: 'Review request',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
-      'Thank you for serving as a member of the Technical Programme Committee of the conference {{conferenceName}}.',
+      'Dear {{reviewerName}},',
+      'Thank you for reviewing for {{conferenceName}}.',
       'We would be grateful if you could review the paper below and submit your comments and recommendation by <strong>{{dueAt}}</strong>.',
     ],
     details: [
@@ -499,16 +498,15 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Review reminder: {{paperTitle}}',
     headline: 'Review reminder',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
+      'Dear {{reviewerName}},',
       'This is a reminder to complete your review for {{conferenceName}}.',
-      'Your current deadline is shown below. If it has passed, please submit your review or contact the chair.',
+      'Your current deadline is shown below. If it has passed, please submit your review or contact the organisers.',
     ],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Due date', value: '{{dueAt}}' },
     ],
     cta: { label: 'Open review assignments', url: '{{reviewUrl}}' },
-    secondaryNote: 'Late reviews may delay editorial decisions for authors.',
     variables: ['reviewerName', 'paperTitle', 'dueAt', 'conferenceName', 'reviewUrl'],
   }),
   letter({
@@ -516,9 +514,9 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Thank you for your review: {{paperTitle}}',
     headline: 'Thank you for your review',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
+      'Dear {{reviewerName}},',
       'Thank you for submitting your review of "{{paperTitle}}" for {{conferenceName}}.',
-      'Your comments have been received. The programme committee will use them when it reaches a decision.',
+      'Your comments have been received and will be taken into account in the decision.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -529,10 +527,10 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
   letter({
     key: 'decision.accepted',
     subject: 'Paper accepted — {{submissionNumber}} | {{conferenceName}}',
-    headline: 'Manuscript accepted for presentation',
+    headline: 'Paper accepted',
     paragraphs: [
       'Dear {{authorName}},',
-      'We are pleased to inform you that your manuscript has been <strong>accepted for presentation</strong> at <em>{{conferenceName}}</em>, subject to the incorporation of reviewers’ comments, if any.',
+      'We are pleased to tell you that your paper has been <strong>accepted</strong> for <em>{{conferenceName}}</em>.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -541,18 +539,10 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     extraParagraphs: [
       'Congratulations on this achievement!',
       '{{rationaleBlock}}',
-      'For all accepted manuscripts, at least one author must register for the conference to present the paper and ensure its further consideration for inclusion in the conference proceedings.',
-      'Please ensure that your camera-ready manuscript follows the conference manuscript format and incorporates the reviewers’ suggestions, if any.',
-      'For registration and further details, kindly log in to your account using the link provided below:',
+      'Sign in to see what happens next for your paper:',
     ],
     cta: { label: 'Login to registration', url: '{{registrationUrl}}' },
-    afterCtaParagraphs: [
-      'You may also access your account through the <strong>Registration</strong> tab on the conference website.',
-      'If you encounter any difficulty accessing your account or retrieving your details, please feel free to reply to this email. We will be happy to assist you.',
-      'Further details regarding the presentation schedule and other relevant instructions will be communicated to you in due course.',
-      'We look forward to your active participation in {{conferenceName}}.',
-    ],
-    signOff: 'Best regards,<br>Organising Committee<br>{{conferenceName}}',
+    afterCtaParagraphs: ['If you have any difficulty signing in, reply to this email.'],
     variables: [
       'authorName',
       'conferenceName',
@@ -568,7 +558,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Decision on your submission',
     paragraphs: [
       'Dear {{authorName}},',
-      'The programme committee has reached a decision on your submission to {{conferenceName}}.',
+      'A decision has been made on your submission to {{conferenceName}}.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -594,7 +584,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Reviewer feedback released',
     paragraphs: [
       'Review feedback for your submission to {{conferenceName}} is now available.',
-      'You may read the released reviews and, if allowed, submit a rebuttal before the deadline.',
+      'You can read the reviews now, and respond to them if the conference asks for a response.',
     ],
     details: [{ label: 'Paper', value: '{{paperTitle}}' }],
     cta: { label: 'Read the reviews', url: '{{paperUrl}}' },
@@ -602,18 +592,17 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
   }),
   letter({
     key: 'cameraready.reminder',
-    subject: 'Camera-ready due soon: {{paperTitle}}',
-    headline: 'Camera-ready deadline approaching',
+    subject: 'Final version due soon: {{paperTitle}}',
+    headline: 'Final version deadline approaching',
     paragraphs: [
-      'Your accepted paper requires a camera-ready PDF before it can be included in the {{conferenceName}} proceedings.',
+      'Your accepted paper for {{conferenceName}} needs its final version.',
       'Please upload the final PDF before the deadline below.',
     ],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Deadline', value: '{{deadlineAt}}' },
     ],
-    cta: { label: 'Upload camera-ready PDF', url: '{{paperUrl}}' },
-    secondaryNote: 'Missing the camera-ready deadline may affect publication of your paper.',
+    cta: { label: 'Upload the final version', url: '{{paperUrl}}' },
     variables: ['paperTitle', 'deadlineAt', 'conferenceName', 'paperUrl'],
   }),
   letter({
@@ -636,10 +625,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     key: 'registration.confirmed',
     subject: 'Payment received — {{paperTitle}}',
     headline: 'Payment received',
-    paragraphs: [
-      'Thank you — your registration payment has been received for the paper below.',
-      'Student registrations remain subject to document verification where applicable.',
-    ],
+    paragraphs: ['Thank you — your registration payment has been received for the paper below.'],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Amount paid', value: '{{amountFormatted}}' },
@@ -735,8 +721,6 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
       { label: 'Registration deadline', value: '{{deadlineAt}}' },
     ],
     cta: { label: 'Complete registration', url: '{{registrationUrl}}' },
-    secondaryNote:
-      'Papers with unpaid registration after the deadline may be withdrawn for non-payment.',
     variables: ['paperTitle', 'deadlineAt', 'conferenceName', 'registrationUrl'],
   }),
   letter({

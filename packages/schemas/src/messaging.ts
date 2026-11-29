@@ -111,6 +111,8 @@ export const notificationJobPayloadSchema = z.object({
   html: z.string().min(1),
   text: z.string().optional(),
   replyTo: z.string().email().optional(),
+  /** The name the email is sent under. The deployment's own when absent. */
+  fromName: z.string().min(1).max(120).optional(),
   tags: z.array(z.string()).optional(),
   idempotencyKey: z.string().optional(),
 });

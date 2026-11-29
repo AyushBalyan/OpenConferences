@@ -109,11 +109,11 @@ describe('platform notification templates', () => {
     }
   });
 
-  it('greets reviewers as Dr. and authors by the name they entered', () => {
+  it('greets reviewers and authors by the name they entered, without assuming a title', () => {
     const body = (key: string) =>
       PLATFORM_NOTIFICATION_TEMPLATES.find((row) => row.key === key)!.bodyText;
     for (const key of ['assignment.notified', 'review.reminder', 'review.thank_you']) {
-      expect(body(key), key).toContain('Dear Dr. {{reviewerName}},');
+      expect(body(key), key).toContain('Dear {{reviewerName}},');
     }
     for (const key of ['decision.accepted', 'decision.notified']) {
       expect(body(key), key).toContain('Dear {{authorName}},');
@@ -238,6 +238,18 @@ describe('platform notification templates', () => {
       expect(template.bodyHtml, template.key).toContain('{{conferenceName}}');
       expect(template.bodyText, template.key).toContain(
         'This message was sent by {{conferenceName}}.',
+      );
+    }
+  });
+
+  it('names no committee, title, publication or rule that belongs to one organiser', () => {
+    // The reviewer invitation is left as it is until how invitations work is
+    // agreed (card P3-10).
+    for (const template of PLATFORM_NOTIFICATION_TEMPLATES) {
+      if (template.key === 'reviewer.invitation') continue;
+      const body = [template.subject, template.bodyText].join('\n');
+      expect(body, template.key).not.toMatch(
+        /Dear Dr\.|Professor|Technical Programme|Organising Committee|programme committee|proceedings|camera-ready|\bUTC\b|chair\b|withdrawn for non-payment|document verification/i,
       );
     }
   });

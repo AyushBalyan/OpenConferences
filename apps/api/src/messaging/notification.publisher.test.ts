@@ -261,13 +261,14 @@ describe('combined acceptance email', () => {
       expect(rendered).toContain('CONF-A1');
       expect(rendered).toContain(registrationUrl);
       expect(rendered).toContain('This message was sent by Example Research Conference.');
-      expect(rendered).toContain('subject to the incorporation of reviewers’ comments, if any.');
+      // The platform letter states no terms of one organiser.
+      expect(rendered).toContain('accepted');
+      expect(rendered).not.toMatch(/proceedings|camera-ready|must register/i);
       expect(rendered).not.toContain('15–17 December 2026');
-      expect(rendered).toContain('active participation in Example Research Conference.');
       expect(rendered).not.toContain('ICAMCDS-2026');
       expect(rendered).not.toContain('{{');
       expect(rendered.indexOf(registrationUrl)).toBeLessThan(
-        rendered.indexOf('Further details regarding'),
+        rendered.indexOf('If you have any difficulty signing in'),
       );
     }
     expect(renderTemplate(template.bodyText, input.context)).not.toMatch(/<\/?(?:strong|em|br)/);
