@@ -16,7 +16,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
 import { getConfig, resolveStorageBucket } from '@openconferences/config/env';
-import { generateId, Prisma, withTenantContext } from '@openconferences/db';
+import { generateId, loadConferenceRuntime, Prisma, withTenantContext } from '@openconferences/db';
 import type { FileAsset, PaperVersion, VersionKind } from '@openconferences/db';
 import { applyScanResult } from '@openconferences/db';
 import type { FileScanJobPayload } from '@openconferences/schemas';
@@ -29,7 +29,13 @@ import { ScanQueueService } from './scan-queue.service';
 const ALLOWED_MIME = 'application/pdf';
 const STUDENT_DOC_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const INLINE_IMAGE_MIMES = new Set(['image/jpeg', 'image/png']);
+/** The platform ceiling. A conference can set a lower limit, never a higher one. */
 const MAX_UPLOAD_BYTES = 52_428_800;
+const BYTES_PER_MEGABYTE = 1_048_576;
+
+function uploadTooLargeMessage(maxBytes: number): string {
+  return `File exceeds the maximum upload size of ${Math.floor(maxBytes / BYTES_PER_MEGABYTE)} MB`;
+}
 const MAX_STUDENT_DOC_BYTES = 10_485_760;
 const PRESIGN_TTL_SECONDS = 900;
 const SUBMISSION_CODE_FILENAME = /^[A-Z0-9]+-[2-9A-HJ-NP-Z]{4}$/i;
@@ -86,6 +92,29 @@ export class FilesService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * The largest manuscript this conference accepts, from its settings. The
+   * platform ceiling still applies: a setting can lower the limit, not raise it.
+   */
+  private async manuscriptMaxBytes(input: {
+    userId: string;
+    organizationId: string;
+    conferenceId: string;
+  }): Promise<number> {
+    const runtime = await withTenantContext(
+      {
+        userId: input.userId,
+        organizationId: input.organizationId,
+        conferenceId: input.conferenceId,
+      },
+      (tx) => loadConferenceRuntime(tx, input.conferenceId),
+    );
+    const megabytes = runtime?.settings['submission.manuscriptMaxMegabytes'];
+    return megabytes
+      ? Math.min(megabytes * BYTES_PER_MEGABYTE, MAX_UPLOAD_BYTES)
+      : MAX_UPLOAD_BYTES;
+  }
+
   buildObjectKey(input: PresignUploadInput): string {
     const ext = 'pdf';
     return `org/${input.organizationId}/conf/${input.conferenceId}/papers/${input.paperId}/versions/${input.kind}/${input.versionNumber}/${randomUUID()}.${ext}`;
@@ -98,8 +127,9 @@ export class FilesService {
       throw new BadRequestException('Only application/pdf uploads are allowed');
     }
 
-    if (input.sizeBytes > MAX_UPLOAD_BYTES) {
-      throw new BadRequestException('File exceeds maximum upload size');
+    const maxBytes = await this.manuscriptMaxBytes(input);
+    if (input.sizeBytes > maxBytes) {
+      throw new BadRequestException(uploadTooLargeMessage(maxBytes));
     }
 
     const objectKey = this.buildObjectKey(input);
@@ -196,8 +226,9 @@ export class FilesService {
       throw new BadRequestException('File content is not a valid PDF');
     }
 
-    if (sizeBytes > MAX_UPLOAD_BYTES) {
-      throw new BadRequestException('File exceeds maximum upload size');
+    const maxBytes = await this.manuscriptMaxBytes(input);
+    if (sizeBytes > maxBytes) {
+      throw new BadRequestException(uploadTooLargeMessage(maxBytes));
     }
 
     const fileAssetId = generateId();
