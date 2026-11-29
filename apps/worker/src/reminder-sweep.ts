@@ -16,7 +16,7 @@ import {
   resolveConferenceSettings,
 } from '@openconferences/schemas';
 
-async function enqueueDirect(
+export async function enqueueDirect(
   boss: PgBoss,
   input: {
     templateKey: string;
