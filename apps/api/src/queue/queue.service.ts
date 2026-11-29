@@ -13,7 +13,6 @@ import {
   OUTREACH_SEND_JOB_NAME,
   type FileScanJobPayload,
   type InvoiceGenerateJobPayload,
-  type DiscardSweepJobPayload,
   type PaymentReconcileJobPayload,
   type NotificationJobPayload,
   type ReminderSweepJobPayload,
@@ -146,17 +145,6 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       retryLimit: 5,
       retryDelay: 30,
       retryBackoff: true,
-    });
-  }
-
-  async enqueueDiscardSweep(input: DiscardSweepJobPayload = {}): Promise<string | null> {
-    if (!this.boss) {
-      throw new Error('Queue is not initialized');
-    }
-
-    const key = input.conferenceId ?? 'global';
-    return this.boss.send(DISCARD_SWEEP_JOB_NAME, input, {
-      singletonKey: `discard-sweep-${key}`,
     });
   }
 

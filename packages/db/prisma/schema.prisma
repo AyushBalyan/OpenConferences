@@ -903,6 +903,8 @@ model Registration {
   windowOpensAt          DateTime           @default(now())
   deadlineAt             DateTime
   additionalGraceUntil   DateTime?
+  /// When the non-payment sweep found it unpaid past its deadline and grace.
+  overdueAt              DateTime?
   /// Organiser-granted early-bird cut-off for this paper; wins when later than the conference's.
   earlyBirdExtendedUntil DateTime?
   /// When the registration fee was first paid.
@@ -922,6 +924,7 @@ model Registration {
   @@index([conferenceId, status])
   @@index([conferenceId, userId, isAdditionalPaper])
   @@index([conferenceId, registeredAt])
+  @@index([conferenceId, overdueAt])
   @@map("registrations")
 }
 

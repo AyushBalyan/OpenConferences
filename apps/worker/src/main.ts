@@ -74,6 +74,12 @@ const WORKER_SCHEDULES = [
     cron: '0 8 * * *',
     singletonKey: 'daily-reminder-sweep',
   },
+  {
+    // Flags unpaid registrations; withdraws papers only where a conference asks.
+    name: DISCARD_SWEEP_JOB_NAME,
+    cron: '30 2 * * *',
+    singletonKey: 'daily-nonpayment-sweep',
+  },
 ] as const;
 
 const config = getConfig();
@@ -361,7 +367,7 @@ async function startWorker(): Promise<void> {
         }
 
         try {
-          const result = await processDiscardSweepJob(parsed.data);
+          const result = await processDiscardSweepJob(boss!, parsed.data);
           logger.info({ jobId: job.id, ...result }, 'Discard sweep completed');
         } catch (err) {
           logger.error({ jobId: job.id, err }, 'Discard sweep job failed');
