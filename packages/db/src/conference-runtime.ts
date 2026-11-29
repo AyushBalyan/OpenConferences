@@ -1,8 +1,10 @@
 import {
+  CONFERENCE_PHASE_KINDS,
   effectiveLocaleSettings,
   moduleStates,
   resolveConferenceSettings,
   type ConferenceModuleStates,
+  type ConferencePhaseKind,
   type ConferenceSettingKey,
   type ConferenceSettings,
 } from '@openconferences/schemas';
@@ -26,8 +28,17 @@ export type ConferenceRuntime = {
   ignoredSettings: string[];
   /** Every optional feature, on or off. */
   modules: ConferenceModuleStates;
+  /** The dated phases the conference has, in order. */
+  phases: ConferencePhaseDates[];
   timeZone: string;
   locale: string;
+};
+
+/** One phase with its dates as the server uses them. */
+export type ConferencePhaseDates = {
+  kind: ConferencePhaseKind;
+  opensAt: Date | null;
+  closesAt: Date | null;
 };
 
 type ConferenceRow = {
@@ -35,6 +46,7 @@ type ConferenceRow = {
   organizationId: string;
   settings: unknown;
   modules: string[];
+  phases: { kind: string; opensAt: Date | null; closesAt: Date | null }[];
   timeZone: string | null;
   locale: string | null;
 };
@@ -55,6 +67,10 @@ export function conferenceRuntimeFrom(
     overridden: resolved.overridden,
     ignoredSettings: resolved.ignored,
     modules: moduleStates(conference.modules),
+    phases: CONFERENCE_PHASE_KINDS.flatMap((kind) => {
+      const row = conference.phases.find((phase) => phase.kind === kind);
+      return row ? [{ kind, opensAt: row.opensAt, closesAt: row.closesAt }] : [];
+    }),
     timeZone,
     locale,
   };
@@ -66,6 +82,7 @@ export const conferenceRuntimeSelect = {
   organizationId: true,
   settings: true,
   modules: true,
+  phases: { select: { kind: true, opensAt: true, closesAt: true } },
   timeZone: true,
   locale: true,
   organization: { select: { timeZone: true, locale: true } },
@@ -82,4 +99,12 @@ export async function loadConferenceRuntime(
   });
   if (!conference) return null;
   return conferenceRuntimeFrom(conference, conference.organization);
+}
+
+/** The dates of one phase, or null when the conference does not have it. */
+export function phaseOf(
+  runtime: Pick<ConferenceRuntime, 'phases'>,
+  kind: ConferencePhaseKind,
+): ConferencePhaseDates | null {
+  return runtime.phases.find((phase) => phase.kind === kind) ?? null;
 }

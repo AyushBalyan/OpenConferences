@@ -221,6 +221,7 @@ model Organization {
   conferences           Conference[]
   memberships           Membership[]
   tracks                Track[]
+  conferencePhases      ConferencePhase[]
   papers                Paper[]
   fileAssets            FileAsset[]
   reviewRounds          ReviewRound[]
@@ -396,6 +397,7 @@ model Conference {
 
   organization        Organization               @relation(fields: [organizationId], references: [id])
   tracks              Track[]
+  phases              ConferencePhase[]
   memberships         Membership[]
   papers              Paper[]
   reviewRounds        ReviewRound[]
@@ -416,6 +418,26 @@ model Conference {
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@map("conferences")
+}
+
+/// One dated phase of a conference. Kept in step with the older date columns on
+/// Conference by a database trigger until cutover; read phases from here.
+model ConferencePhase {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @db.Uuid
+  conferenceId   String    @db.Uuid
+  kind           String
+  opensAt        DateTime?
+  closesAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now())
+
+  conference   Conference   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([conferenceId, kind])
+  @@index([kind, closesAt])
+  @@map("conference_phases")
 }
 
 model Track {

@@ -94,6 +94,24 @@ export class ConferencesController {
     });
   }
 
+  @TsRestHandler(conferencesContract.getPhases)
+  getPhases(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(conferencesContract.getPhases, async ({ params }) => {
+      const phases = await this.conferences.getPhases(user.id, params.id, roles);
+      return { status: 200 as const, body: phases };
+    });
+  }
+
+  @TsRestHandler(conferencesContract.setPhases)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  @RequireMfa()
+  setPhases(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(conferencesContract.setPhases, async ({ params, body }) => {
+      const phases = await this.conferences.setPhases(user.id, params.id, body, roles);
+      return { status: 200 as const, body: phases };
+    });
+  }
+
   @TsRestHandler(conferencesContract.transitionStatus)
   @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
   @RequireMfa()

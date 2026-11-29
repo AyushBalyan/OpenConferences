@@ -10,6 +10,18 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D19. Phase rows follow the old date columns until cutover
+
+**Date:** 2026-11-29
+
+**Decision:** A conference's dates are now rows in `conference_phases`: one row per phase, with when it opens and when it closes. Until cutover the older date columns and the two dates inside the fee schedule stay the place that is written. The database rebuilds a conference's phase rows whenever that conference changes, in one direction only. New code reads the rows. The new `PUT /conferences/:id/phases` writes the older places, and writes the registration deadline to both of them.
+
+**Why:** The Phase 2 plan chose to keep the rows and the old columns in step both ways. One direction does the same job with less that can go wrong: there is one place that is written, so the two can never disagree, and code and tests merged from `main` keep working without change. Two-way triggers would need a rule for which side wins and a guard against the triggers calling each other.
+
+**Rejected:** Two-way sync, for the reason above. Routing every writer through new code now, which the weekly merges from `main` would keep breaking.
+
+**Consequence:** A phase that belongs to a module has a row only while the module is on; the date itself stays in the old column, so switching the module back on brings the phase back. Phases other than submission and bidding have only a closing date until cutover, because the old columns have nowhere to keep an opening date. Where the registration deadline was stored twice with different values, the row holds the fee schedule's value, which is the one billing has always used. The trigger, the old columns and the two fee schedule dates go at cutover (`CUTOVER.md`).
+
 ## D18. A module that is off is off for organisers too
 
 **Date:** 2026-11-29
