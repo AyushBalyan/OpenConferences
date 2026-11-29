@@ -19,6 +19,7 @@ PORT=55432
 DB=release_test
 MARKER=selective-release-test
 URL="postgresql://openconferences@127.0.0.1:${PORT}/${DB}"
+SERVER="postgresql://openconferences@127.0.0.1:${PORT}"
 export LANG=C LC_ALL=C
 
 psql_local() { "$PG_BIN/psql" -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$PORT" -U openconferences "$@"; }
@@ -66,6 +67,7 @@ export REGISTRATIONS_TEST_DATABASE_URL='$URL'
 export REDIS_URL='redis://127.0.0.1:6379/15'
 export LOCAL_TEST_DATABASE_MARKER='$MARKER'
 EOF
+  "$ROOT/infra/testing/extra-test-dbs.sh" --env "$SERVER"
 }
 
 case "${1:-}" in
@@ -79,6 +81,8 @@ case "${1:-}" in
     running || start
     migrate
     eval "$(print_env)"
+    # Some test files insist on their own database; without these they are skipped.
+    PG_BIN="$PG_BIN" "$ROOT/infra/testing/extra-test-dbs.sh" "$SERVER" >/dev/null
     unset DIRECT_URL
     cd "$ROOT/apps/api"
     npx vitest run --config vitest.integration.config.ts "$@"

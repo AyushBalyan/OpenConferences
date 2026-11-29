@@ -27,6 +27,13 @@ env:
   LOCAL_TEST_DATABASE_MARKER: github-ci-application-test
   DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/openconferences_test
   REDIS_URL: redis://localhost:6379
+  # Some API test files insist on their own database and are skipped without it.
+  ANALYTICS_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/analytics_test
+  IN_APP_UPDATES_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/in_app_updates_test
+  REVIEW_LOCK_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/inbox_test
+  REVIEWER_OVERVIEW_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/reviewer_overview_test
+  REVIEW_RELEASE_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/openconferences_test
+  REGISTRATIONS_TEST_DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/openconferences_test
   S3_ENDPOINT: http://localhost:9000
   S3_ACCESS_KEY: minioadmin
   S3_SECRET_KEY: minioadmin
@@ -99,6 +106,17 @@ jobs:
         env:
           LOCAL_TEST_ALLOW_SETUP: 'true'
         run: node infra/testing/prepare-local-test-db.mjs
+
+      - name: Prepare the separately named test databases
+        run: infra/testing/extra-test-dbs.sh postgresql://openconferences:openconferences@localhost:5432
+
+      - name: Check the schema file against the migrated database
+        run: pnpm db:schema:drift
+
+      - name: Rehearse the redesign migrations on data shaped like production's
+        env:
+          REHEARSAL_SERVER: postgresql://openconferences:openconferences@localhost:5432
+        run: infra/redesign/rehearse-migrations.sh
 
       - name: Lint
         run: pnpm lint
