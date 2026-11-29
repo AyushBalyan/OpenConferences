@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { NotificationTemplate } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import { generateId, resolveNotificationTemplate, withTenantContext } from '@openconferences/db';
 import type {
   CreateNotificationTemplateInput,
   NotificationTemplateDto,
@@ -99,35 +99,38 @@ export class TemplateService {
     return templates.map(mapTemplate);
   }
 
+  /**
+   * The template to send, from the most specific level that has it. Null when
+   * the conference or organisation has switched this email off.
+   */
+  async resolveForSending(
+    organizationId: string | null | undefined,
+    key: string,
+    conferenceId?: string | null,
+  ): Promise<NotificationTemplate | null> {
+    const resolved = await withTenantContext({}, (tx) =>
+      resolveNotificationTemplate(tx, { key, organizationId, conferenceId }),
+    );
+    if (resolved.status === 'switched_off') return null;
+    if (resolved.status === 'missing') {
+      throw new NotFoundException(`Notification template not found: ${key}`);
+    }
+    return resolved.template;
+  }
+
+  /** Like `resolveForSending`, for callers that need a template even when switched off. */
   async resolveActiveTemplate(
     organizationId: string | null | undefined,
     key: string,
+    conferenceId?: string | null,
   ): Promise<NotificationTemplate> {
-    const orgTemplate = organizationId
-      ? await withTenantContext({}, async (tx) =>
-          tx.notificationTemplate.findFirst({
-            where: { organizationId, key, isActive: true },
-            orderBy: { version: 'desc' },
-          }),
-        )
-      : null;
-
-    if (orgTemplate) {
-      return orgTemplate;
-    }
-
-    const platformTemplate = await withTenantContext({}, async (tx) =>
-      tx.notificationTemplate.findFirst({
-        where: { organizationId: null, key, isActive: true },
-        orderBy: { version: 'desc' },
-      }),
-    );
-
-    if (!platformTemplate) {
+    const template = await this.resolveForSending(organizationId, key, conferenceId);
+    if (template) return template;
+    const platform = await withTenantContext({}, (tx) => resolveNotificationTemplate(tx, { key }));
+    if (platform.status !== 'found') {
       throw new NotFoundException(`Notification template not found: ${key}`);
     }
-
-    return platformTemplate;
+    return platform.template;
   }
 
   async createTemplate(

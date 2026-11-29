@@ -136,6 +136,8 @@ export type {
 export { conferenceCodePrefix, generateSubmissionNumber } from './submission-number.js';
 export { rollupOutreachCampaignCounts } from './outreach-rollup.js';
 export { syncPlatformNotificationTemplates } from './sync-notification-templates.js';
+export { resolveNotificationTemplate } from './notification-template-lookup.js';
+export type { ResolvedTemplate, TemplateLookup } from './notification-template-lookup.js';
 export { PLATFORM_NOTIFICATION_TEMPLATES } from './notification-templates.js';
 export {
   emailValue,

@@ -18,6 +18,7 @@ vi.mock('@openconferences/db', async (importOriginal) => {
   return {
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    resolveNotificationTemplate: actual.resolveNotificationTemplate,
     conferencePhasesSelect: actual.conferencePhasesSelect,
     phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
@@ -28,11 +29,17 @@ vi.mock('@openconferences/db', async (importOriginal) => {
         emailSuppression: { findUnique: async () => null },
         notificationLog: { findUnique: async () => null, create: mocks.create },
         notificationTemplate: {
-          findFirst: async () => ({
-            subject: 'Early bird ending',
-            bodyHtml: '{{paperTitle}} until {{earlyBirdEndsAt}}',
-            version: 2,
-          }),
+          // A platform template: no organisation and no conference.
+          findMany: async () => [
+            {
+              organizationId: null,
+              conferenceId: null,
+              enabled: true,
+              subject: 'Early bird ending',
+              bodyHtml: '{{paperTitle}} until {{earlyBirdEndsAt}}',
+              version: 2,
+            },
+          ],
         },
       }),
   };

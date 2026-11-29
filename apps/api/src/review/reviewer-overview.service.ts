@@ -26,7 +26,7 @@ import {
   phaseClosesAt,
   conferencePhasesSelect,
 } from '@openconferences/db';
-import { validateDigestTargets } from '@openconferences/db';
+import { resolveNotificationTemplate, validateDigestTargets } from '@openconferences/db';
 import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
@@ -266,16 +266,18 @@ export class ReviewerOverviewService {
     } catch (e) {
       throw new ConflictException(e instanceof Error ? e.message : 'Assignments changed');
     }
-    const template =
-      (await tx.notificationTemplate.findFirst({
-        where: { organizationId, key: 'reviewer.reminder_digest', isActive: true },
-        orderBy: { version: 'desc' },
-      })) ??
-      (await tx.notificationTemplate.findFirst({
-        where: { organizationId: null, key: 'reviewer.reminder_digest', isActive: true },
-        orderBy: { version: 'desc' },
-      }));
-    if (!template) throw new NotFoundException('Reviewer reminder template is not configured');
+    const resolved = await resolveNotificationTemplate(tx, {
+      key: 'reviewer.reminder_digest',
+      organizationId,
+      conferenceId,
+    });
+    if (resolved.status === 'switched_off') {
+      throw new ConflictException('Reviewer reminder emails are switched off for this conference');
+    }
+    if (resolved.status === 'missing') {
+      throw new NotFoundException('Reviewer reminder template is not configured');
+    }
+    const template = resolved.template;
     const data = {
       recipient: validated.member.email.trim().toLowerCase(),
       reviewerName: validated.member.name,

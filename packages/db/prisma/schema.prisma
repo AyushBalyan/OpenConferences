@@ -400,27 +400,28 @@ model Conference {
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
 
-  organization        Organization               @relation(fields: [organizationId], references: [id])
-  tracks              Track[]
-  phases              ConferencePhase[]
-  reviewForms         ReviewForm[]
-  paymentAccount      PaymentAccount?            @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
-  memberships         Membership[]
-  papers              Paper[]
-  reviewRounds        ReviewRound[]
-  reviewerInvitations ReviewerInvitation[]
-  bids                Bid[]
-  conflictsOfInterest ConflictOfInterest[]
-  reviewerAssignments ReviewerAssignment[]
-  reviews             Review[]
-  rebuttals           Rebuttal[]
-  decisions           Decision[]
-  registrations       Registration[]
-  outreachCampaigns   OutreachCampaign[]
-  outreachTemplates   OutreachTemplate[]
-  outreachRecipients  OutreachRecipient[]
-  invitationChanges   ReviewerInvitationChange[]
-  invitationBatches   ReviewerInvitationBatch[]
+  organization          Organization               @relation(fields: [organizationId], references: [id])
+  tracks                Track[]
+  phases                ConferencePhase[]
+  reviewForms           ReviewForm[]
+  notificationTemplates NotificationTemplate[]
+  paymentAccount        PaymentAccount?            @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  memberships           Membership[]
+  papers                Paper[]
+  reviewRounds          ReviewRound[]
+  reviewerInvitations   ReviewerInvitation[]
+  bids                  Bid[]
+  conflictsOfInterest   ConflictOfInterest[]
+  reviewerAssignments   ReviewerAssignment[]
+  reviews               Review[]
+  rebuttals             Rebuttal[]
+  decisions             Decision[]
+  registrations         Registration[]
+  outreachCampaigns     OutreachCampaign[]
+  outreachTemplates     OutreachTemplate[]
+  outreachRecipients    OutreachRecipient[]
+  invitationChanges     ReviewerInvitationChange[]
+  invitationBatches     ReviewerInvitationBatch[]
 
   @@unique([id, organizationId])
   @@index([organizationId, status])
@@ -1026,6 +1027,8 @@ model InvoiceDailyCounter {
 model NotificationTemplate {
   id             String   @id @db.Uuid
   organizationId String?  @db.Uuid
+  /// Set when the template belongs to one conference of the organisation.
+  conferenceId   String?  @db.Uuid
   key            String
   version        Int
   locale         String   @default("en")
@@ -1034,13 +1037,18 @@ model NotificationTemplate {
   bodyText       String?
   variables      Json     @default("[]")
   isActive       Boolean  @default(true)
+  /// False on a conference or organisation row switches that email off there.
+  enabled        Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   organization Organization? @relation(fields: [organizationId], references: [id])
+  conference   Conference?   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId, key, version])
+  // One unique rule per level, as partial indexes in the migration
+  // 20261129200000_notification_template_scopes.
   @@index([organizationId, key, isActive])
+  @@index([conferenceId, key, isActive])
   @@map("notification_templates")
 }
 

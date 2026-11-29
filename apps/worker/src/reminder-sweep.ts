@@ -7,6 +7,7 @@ import {
   phaseClosesAt,
   renderEmailTemplate,
   withTenantContext,
+  resolveNotificationTemplate,
 } from '@openconferences/db';
 import type { ReminderSweepJobPayload } from '@openconferences/schemas';
 import {
@@ -42,15 +43,13 @@ export async function enqueueDirect(
     });
     if (existing) return null;
 
-    const template = await tx.notificationTemplate.findFirst({
-      where: {
-        key: input.templateKey,
-        isActive: true,
-        OR: [{ organizationId: input.organizationId }, { organizationId: null }],
-      },
-      orderBy: [{ organizationId: 'desc' }, { version: 'desc' }],
+    const resolved = await resolveNotificationTemplate(tx, {
+      key: input.templateKey,
+      organizationId: input.organizationId,
+      conferenceId: input.conferenceId,
     });
-    if (!template) return null;
+    if (resolved.status !== 'found') return null;
+    const template = resolved.template;
 
     const context = { contactEmail: getConfig().mail.contactEmail, ...input.context };
     const subject = renderEmailTemplate(template.subject, context, 'subject');

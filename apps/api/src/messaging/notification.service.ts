@@ -96,10 +96,18 @@ export class NotificationService {
       }
     }
 
-    const template = await this.templates.resolveActiveTemplate(
+    const template = await this.templates.resolveForSending(
       input.organizationId,
       input.templateKey,
+      input.conferenceId,
     );
+    if (!template) {
+      this.logger.log(
+        { templateKey: input.templateKey, conferenceId: input.conferenceId },
+        'Skipping notification — switched off for this conference',
+      );
+      return null;
+    }
 
     const context = await this.withConferenceBrand(input);
     const subject = renderEmailTemplate(template.subject, context, 'subject');
@@ -285,6 +293,7 @@ export class NotificationService {
     const template = await this.templates.resolveActiveTemplate(
       original.organizationId,
       original.templateKey,
+      original.conferenceId,
     );
 
     const originalHtml = original.renderedHtml ?? template.bodyHtml;
