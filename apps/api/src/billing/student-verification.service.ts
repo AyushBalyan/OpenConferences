@@ -1,3 +1,4 @@
+import { formatMoney } from '@openconferences/schemas';
 import {
   BadRequestException,
   ConflictException,
@@ -499,7 +500,7 @@ export class StudentVerificationService {
           await this.notifications.publishAdditionalPaymentRequired({
             ...base,
             reason: input.note ?? '',
-            amountFormatted: `${(owed.dueMinor / 100).toFixed(2)} ${reg.currency}`,
+            amountFormatted: formatMoney(owed.dueMinor, reg.currency),
             deadlineAt: owed.payBy.toISOString(),
             registrationId: reg.id,
             idempotencyKey: `verification-reject-${verificationId}`,

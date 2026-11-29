@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CreateOrderInput,
   CreateOrderResult,
@@ -7,6 +7,8 @@ import type {
   PaymentProvider,
   RefundInput,
   RefundResult,
+  ProviderPaymentRecord,
+  ProviderRefundRecord,
 } from './payment-provider.interface';
 
 type PendingMockOrder = {
@@ -81,6 +83,28 @@ export class MockPaymentProvider implements PaymentProvider {
       capturedAt: new Date((entity.created_at ?? Date.now() / 1000) * 1000),
       raw: payload,
     };
+  }
+
+  getKeyId(): string {
+    return 'mock_key_id';
+  }
+
+  /** The mock has no checkout in a browser, so there is never a result to trust. */
+  verifyCheckoutSignature(): boolean {
+    return false;
+  }
+
+  async fetchPayment(paymentId: string): Promise<ProviderPaymentRecord> {
+    throw new NotFoundException(`The mock provider holds no payment ${paymentId}`);
+  }
+
+  /** Mock payments are captured only through its webhook. */
+  async fetchOrderPayments(): Promise<ProviderPaymentRecord[]> {
+    return [];
+  }
+
+  async fetchRefund(_paymentId: string, refundId: string): Promise<ProviderRefundRecord> {
+    throw new NotFoundException(`The mock provider holds no refund ${refundId}`);
   }
 
   async refund(input: RefundInput): Promise<RefundResult> {
