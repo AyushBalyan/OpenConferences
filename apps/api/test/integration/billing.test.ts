@@ -32,8 +32,7 @@ import { AuditService } from '../../src/audit/audit.service';
 import { PaymentsService } from '../../src/billing/payments.service';
 import { QueueService } from '../../src/queue/queue.service';
 import { NotificationPublisher } from '../../src/messaging/notification.publisher';
-
-const config = getConfig();
+import { createUserWithSession } from '../kit/index.ts';
 
 const FEE_SCHEDULE = {
   currency: 'INR',
@@ -44,49 +43,6 @@ const FEE_SCHEDULE = {
     STUDENT: { EARLY: 1_000_000, REGULAR: 1_300_000 },
   },
 };
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password })
-    .expect(200);
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((c) => c?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
-}
 
 async function simulateCapture(
   app: INestApplication,

@@ -10,6 +10,31 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D17. How Phase 2 is carried out
+
+**Date:** 2026-11-29
+
+**Decision:** The owner approved the Phase 2 plan, which takes these decisions.
+
+- **Merging.** Each Phase 2 pull request into `redesign` is merged once its checks pass, without waiting for the owner, who is told what landed. This covers Phase 2 pull requests into `redesign` only.
+- **The current web app keeps working on `redesign` until Phase 4.** The API only grows. Old fields stay and are derived from the new data in one file, which is deleted with `apps/web`.
+- **Existing conferences are migrated to exactly what they do today.** A new conference gets the new defaults (D14).
+- **Migrated review forms require all three scores.** Existing reviews without scores are left as they are and never re-checked.
+- **Withdrawal for non-payment is off for every existing conference.** That is what happens today: the job that would do it has no schedule and is never called.
+- **Payment keys stay in the server environment for now.** Phase 2 builds the provider-neutral layer and a payment account per organisation. Encrypted storage of each organisation's keys comes in Phase 5, with the screen where an organisation connects its account.
+- **Existing conferences keep today's email wording as their own copy.** The platform defaults become neutral.
+- **Not touched:** how a reviewer invitation is accepted, which is card P3-10.
+
+**Why:** CI typechecks the current web app and its tests exercise the backend, so breaking it would remove the main safety net. Migrating to today's behaviour keeps ground rule 2.2: production data has to pass through every migration unchanged in effect.
+
+**Rejected:** Waiting for the owner on every pull request. Changing API responses in place. Resetting existing conferences to the new defaults. Storing payment keys before there is a screen to enter them.
+
+**Consequence:**
+
+- Phase 2 is about 24 pull requests, each its own card. Nothing is dropped from the database in this phase; every removal is listed for cutover.
+- One exception to ground rule 3.2: the migration that turns today's single-country price conversion into the general "local price for one country" setting, and the file that keeps the old field working, each name that country and currency once. Both are removed by Phase 6.
+- Copying today's wording to existing conferences carries one conference's name into the copies of the others until someone edits them.
+
 ## D16. No public conference page in this version
 
 **Date:** 2026-11-29
