@@ -16,7 +16,7 @@ import type {
 import type { RoleKind } from '@openconferences/db';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RegistrationsService } from '../billing/registrations.service';
-import { minimumReviewsFromConfig } from '../review/review-stage';
+import { minimumReviewsFor } from '../review/review-stage';
 import { IntegrationStore } from './integration.store';
 import { decodeCursor, encodeCursor, type IntegrationPrincipal } from './integration.security';
 type Tx = Prisma.TransactionClient;
@@ -543,9 +543,9 @@ export class BotReadService {
       const { reviewersWithActiveWork, ...reviews } = rows[0]!;
       const conference = await tx.conference.findFirstOrThrow({
         where: { id: p.conferenceId },
-        select: { reviewConfig: true },
+        select: { reviewConfig: true, settings: true },
       });
-      const minimum = minimumReviewsFromConfig(conference.reviewConfig);
+      const minimum = minimumReviewsFor(conference);
       const under = await tx.$queryRaw<Array<{ count: number }>>(
         Prisma.sql`${this.scopeSql(snapshot, q, now)} SELECT COUNT(*)::int AS count FROM papers p WHERE p."conferenceId"=${p.conferenceId}::uuid AND p.status IN ('SUBMITTED','UNDER_REVIEW') ${q.trackId ? Prisma.sql`AND p."trackId"=${q.trackId}::uuid` : Prisma.empty} AND (SELECT COUNT(*) FROM work w WHERE w."paperId"=p.id AND w.progress<>'RETIRED')<${minimum}`,
       );

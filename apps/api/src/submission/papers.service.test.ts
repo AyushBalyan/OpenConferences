@@ -13,8 +13,14 @@ const { latest, update, updateMany, findPaper, count, createPaper, queryRaw, fin
     findUser: vi.fn(),
     findTrack: vi.fn(),
   }));
+/** What a conference set up before the limit became a setting is given. */
+const LEGACY_SETTINGS = { 'submission.maxPapersPerCorrespondingAuthor': 2 };
+
 vi.mock('@openconferences/db', () => ({
   generateId: () => 'test-id',
+  loadConferenceRuntime: async () => ({
+    settings: { 'submission.maxPapersPerCorrespondingAuthor': 2 },
+  }),
   generateSubmissionNumber: () => 'CONF-K7Q4',
   Prisma: { PrismaClientKnownRequestError: class PrismaClientKnownRequestError extends Error {} },
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
@@ -65,6 +71,7 @@ describe('submission replacement scan gate', () => {
     const service = new PapersService(
       {
         loadConference: vi.fn().mockResolvedValue({
+          settings: LEGACY_SETTINGS,
           status: 'CFP_OPEN',
           cfpOpensAt: new Date('2020-01-01'),
           cfpClosesAt: new Date('2099-01-01'),
@@ -103,6 +110,7 @@ describe('submission replacement scan gate', () => {
       const service = new PapersService(
         {
           loadConference: vi.fn().mockResolvedValue({
+            settings: LEGACY_SETTINGS,
             status: 'CFP_OPEN',
             cfpOpensAt: new Date('2020-01-01'),
             cfpClosesAt: new Date('2099-01-01'),
@@ -138,6 +146,7 @@ describe('submission replacement scan gate', () => {
     const service = new PapersService(
       {
         loadConference: vi.fn().mockResolvedValue({
+          settings: LEGACY_SETTINGS,
           status: 'CFP_OPEN',
           cfpOpensAt: new Date('2020-01-01'),
           cfpClosesAt: new Date('2099-01-01'),
@@ -169,6 +178,7 @@ describe('submission replacement scan gate', () => {
     const service = new PapersService(
       {
         loadConference: vi.fn().mockResolvedValue({
+          settings: LEGACY_SETTINGS,
           status: 'CFP_OPEN',
           cfpOpensAt: new Date('2020-01-01'),
           cfpClosesAt: new Date('2099-01-01'),
@@ -211,6 +221,7 @@ describe('submission replacement scan gate', () => {
       return 0;
     });
     const conference = {
+      settings: LEGACY_SETTINGS,
       status: 'CFP_OPEN',
       organizationId: 'org',
       cfpOpensAt: new Date('2020-01-01'),
@@ -236,6 +247,7 @@ describe('submission replacement scan gate', () => {
     findUser.mockResolvedValue({ id: 'author', name: 'Author', email: 'author@example.test' });
     findTrack.mockResolvedValue({ id: 'track' });
     const conference = {
+      settings: LEGACY_SETTINGS,
       status: 'CFP_OPEN',
       organizationId: 'org',
       cfpOpensAt: new Date('2020-01-01'),

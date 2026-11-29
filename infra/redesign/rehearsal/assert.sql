@@ -64,15 +64,22 @@ BEGIN
   END IF;
 END $$;
 
--- 4. Settings (step 2a): the new columns start empty for every existing row.
+-- 4. Settings (steps 2a and 2b): every existing conference is given exactly
+--    the values it was already running with, and nothing else. Organisations
+--    start empty.
 DO $$
 DECLARE
   problem bigint;
 BEGIN
-  SELECT (SELECT count(*) FROM conferences WHERE settings <> '{}'::jsonb)
-       + (SELECT count(*) FROM organizations WHERE settings <> '{}'::jsonb)
-  INTO problem;
+  SELECT count(*) INTO problem
+  FROM conferences
+  WHERE settings <> '{"submission.maxPapersPerCorrespondingAuthor": 2}'::jsonb;
   IF problem > 0 THEN
-    RAISE EXCEPTION '% row(s) were given settings by a migration that should add none', problem;
+    RAISE EXCEPTION '% conference(s) do not hold exactly the settings they ran with before', problem;
+  END IF;
+
+  SELECT count(*) INTO problem FROM organizations WHERE settings <> '{}'::jsonb;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation(s) were given settings by a migration', problem;
   END IF;
 END $$;

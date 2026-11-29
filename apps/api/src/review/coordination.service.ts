@@ -20,7 +20,7 @@ import {
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview, canManageConferenceReview } from '../tenancy/role-hierarchy';
 import { NotificationPublisher } from '../messaging/notification.publisher';
-import { deriveReviewStage, minimumReviewsFromConfig, reviewCountWarning } from './review-stage';
+import { deriveReviewStage, minimumReviewsFor, reviewCountWarning } from './review-stage';
 import { lockReviewRound } from './rounds.service';
 import { CoiCheckService } from './coi-check.service';
 
@@ -54,7 +54,7 @@ export class ReviewCoordinationService {
     this.assertChair(roles);
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     const now = new Date();
-    const minimumReviews = minimumReviewsFromConfig(conference.reviewConfig);
+    const minimumReviews = minimumReviewsFor(conference);
     const tenant = { userId, conferenceId, organizationId: conference.organizationId };
     // One transaction and batched relations: no request/query per paper or reviewer.
     const { papers, pendingInvitations } = await withTenantContext(tenant, async (tx) => {

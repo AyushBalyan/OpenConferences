@@ -8,6 +8,7 @@ import {
   Prisma,
   generateId,
   generateSubmissionNumber,
+  loadConferenceRuntime,
   withTenantContext,
   type Authorship,
   type FileAsset,
@@ -30,6 +31,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { assertCfpOpen, lockOpenCfp } from '../tenancy/cfp-window';
+import { conferenceSettingsOf } from '../tenancy/conference-settings';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { isPrivilegedReader, mapPaper } from './submission.mapper';
@@ -65,15 +67,23 @@ function formatAuthorList(authorships: Authorship[]): string {
     .join('; ');
 }
 
-/** Per conference. Existing papers stay; only a later create or submit is refused. */
-export const MAX_CORRESPONDING_PAPERS = 2;
+/**
+ * How many papers one corresponding author may have in a conference is the
+ * setting `submission.maxPapersPerCorrespondingAuthor`; empty means no limit.
+ * Existing papers stay; only a later create or submit is refused.
+ */
 
 const CLOSED_PAPER_STATUSES = ['WITHDRAWN', 'WITHDRAWN_NONPAYMENT'] as const;
 
-class CorrespondingPaperLimitError extends Error {}
+class CorrespondingPaperLimitError extends Error {
+  constructor(readonly limit: number) {
+    super('Corresponding paper limit reached');
+  }
+}
 
-export function correspondingPaperLimitMessage(): string {
-  return `A corresponding author can have at most ${MAX_CORRESPONDING_PAPERS} papers in this conference. This attempt was not accepted. Papers already submitted are unchanged.`;
+export function correspondingPaperLimitMessage(limit: number): string {
+  const papers = limit === 1 ? '1 paper' : `${limit} papers`;
+  return `A corresponding author can have at most ${papers} in this conference. This attempt was not accepted. Papers already submitted are unchanged.`;
 }
 
 @Injectable()
@@ -117,8 +127,10 @@ export class PapersService {
             userId,
             mode: 'open',
           });
-          if (openPapers >= MAX_CORRESPONDING_PAPERS) {
-            throw new CorrespondingPaperLimitError();
+          const limit =
+            conferenceSettingsOf(conference)['submission.maxPapersPerCorrespondingAuthor'];
+          if (limit !== null && openPapers >= limit) {
+            throw new CorrespondingPaperLimitError(limit);
           }
           assertCfpOpen(cfp);
           return tx.paper.create({
@@ -154,7 +166,7 @@ export class PapersService {
       if (error instanceof CorrespondingPaperLimitError) {
         throw new ConflictException({
           code: 'CORRESPONDING_PAPER_LIMIT',
-          message: correspondingPaperLimitMessage(),
+          message: correspondingPaperLimitMessage(error.limit),
         });
       }
       throw error;
@@ -369,7 +381,7 @@ export class PapersService {
       if (error instanceof CorrespondingPaperLimitError) {
         throw new ConflictException({
           code: 'CORRESPONDING_PAPER_LIMIT',
-          message: correspondingPaperLimitMessage(),
+          message: correspondingPaperLimitMessage(error.limit),
         });
       }
       throw error;
@@ -646,8 +658,10 @@ export class PapersService {
               email: corresponding.email,
               mode: 'submitted',
             });
-            if (submittedPapers >= MAX_CORRESPONDING_PAPERS) {
-              throw new CorrespondingPaperLimitError();
+            const runtime = await loadConferenceRuntime(tx, paper.conferenceId);
+            const limit = runtime?.settings['submission.maxPapersPerCorrespondingAuthor'] ?? null;
+            if (limit !== null && submittedPapers >= limit) {
+              throw new CorrespondingPaperLimitError(limit);
             }
             assertCfpOpen(cfp);
             const result = await tx.paper.updateMany({

@@ -35,7 +35,7 @@ import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapDecision } from './review.mapper';
-import { minimumReviewsFromConfig, reviewCountWarning } from './review-stage';
+import { minimumReviewsFor, reviewCountWarning } from './review-stage';
 import { RoundsService } from './rounds.service';
 import { RegistrationsService } from '../billing/registrations.service';
 
@@ -538,12 +538,9 @@ export class DecisionsService {
     });
     const conference = await tx.conference.findUniqueOrThrow({
       where: { id: conferenceId },
-      select: { reviewConfig: true },
+      select: { reviewConfig: true, settings: true },
     });
-    const warning = reviewCountWarning(
-      submittedReviewCount,
-      minimumReviewsFromConfig(conference.reviewConfig),
-    );
+    const warning = reviewCountWarning(submittedReviewCount, minimumReviewsFor(conference));
 
     const nextPaperStatus: PaperStatus = REVISION_OUTCOMES.includes(outcome)
       ? 'UNDER_REVIEW'
