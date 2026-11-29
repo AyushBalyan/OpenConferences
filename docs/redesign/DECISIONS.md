@@ -10,6 +10,41 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D20. How reviewer invitations work
+
+**Date:** 2026-11-29
+
+**Decision:** Decided by the owner after discussion (card P3-10). This settles item 10 of the customisation audit and item 4 of the screen inventory.
+
+- **Accepting.** One click on the button in an emailed invitation signs the person in and accepts it, as today. The two acceptance routes and their three helper pages (S-017 to S-021) become one page. That page also shows why a link failed: expired, used, removed or meant for another address.
+- **Signing in.** Signing in from an invitation link accepts that invitation and any other pending invitation from the same organisation. Invitations from other organisations are no longer accepted. Someone who signs in without a link sees their pending invitations on their home screen, each with Accept and Decline. Nothing is accepted for them.
+- **Sign-in links.** Only an invitation sent by email carries a sign-in link. Links from a batch or the bot API are sent by organisers through their own channels and may be forwarded. They still ask the person to sign in or sign up with the invited address.
+- **Expiry.** The invitation, its sign-in link and invitations made through the bot API all last for the conference's invitation lifetime (default 7 days, 1 to 30). The fixed 7 days goes from the three places that still use it (C-164, C-217, C-245).
+- **First visit.** The acceptance page asks a new reviewer for their name, which review emails use to greet them. A password is optional there and can be set at any time from account settings.
+- **Wording.** The invitation email greets the reviewer as "Dear {name}," or "Hello," when no name is known, in place of "Dear Professor,". The warning that the dashboard may look empty goes. The sender name comes from the organisation profile.
+- **Unchanged.** Declining needs no account. An invitation can be accepted only by an account with exactly the invited address. Only organisers and organisation administrators may invite; whether chairs may is part of card P3-11.
+
+**Why:**
+
+- **One click.** It is how 200 reviewers have joined so far, and the button already says "Accept invitation". A second confirmation adds a step without protecting anyone.
+- **Sign-in acceptance.** Accepting invitations from every organisation on sign-in let signing in through one organisation accept another organisation's invitations. Limiting it to the organisation whose link was followed keeps the one-click experience without that.
+- **Batch links.** They are shared by hand and forwarded, so a batch link that signed the person in would give whoever holds it the reviewer's account.
+- **One expiry.** It stops a sign-in link expiring before the invitation it belongs to.
+
+**Rejected:**
+
+- An invitation page with Accept and Decline before anything is accepted.
+- Listing every pending invitation to answer on sign-in, even when a link was followed.
+- Keeping sign-in accepting across all organisations.
+- Sign-in links in batch and bot links, and no sign-in links at all.
+- Requiring a password on the first visit, and keeping the name skippable.
+
+**Consequence:**
+
+- This is built in Phase 4 with the reviewer screens.
+- The API keeps `acceptPendingInvitations` for the current web app until cutover. The new app calls a version limited to one organisation.
+- The reviewer invitation template is rewritten as the next platform template version. Organisations that already hold their own copy keep it, as in Phase 2.
+
 ## D19. Phase rows follow the old date columns until cutover
 
 **Date:** 2026-11-29

@@ -82,7 +82,7 @@ Limits of the page-view numbers:
 **Decided by the owner on 2026-11-29 (decisions D15 and D16):**
 
 - **Item 1, reviewer assignment: not settled by the proposal.** The owner names this as one of the major problems of the product. It gets its own plan before any screen is designed (card P3-9). The proposal below is a starting point, not the answer.
-- **Item 4, reviewer invitations: held.** How invitations work is to be discussed as a whole first (card P3-10).
+- **Item 4, reviewer invitations: decided on 2026-11-29 (decision D20).** One acceptance page with its own failure state, as proposed. One click on an emailed invitation still accepts it.
 - **Item 6, the public conference page: not needed in this version.** Conferences have their own independent websites (decision D16). The rest of item 6 is accepted.
 - **Items 2, 3, 5, 7 and 8:** accepted as proposed.
 
