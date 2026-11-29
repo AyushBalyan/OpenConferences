@@ -29,6 +29,7 @@ export async function processNotificationJob(payload: NotificationJobPayload): P
           )
         : undefined,
       replyTo: payload.replyTo,
+      fromName: payload.fromName,
       tags: payload.tags,
     });
 

@@ -14,6 +14,13 @@ vi.mock('@openconferences/db', async (importOriginal) => {
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
     resolveNotificationTemplate: actual.resolveNotificationTemplate,
+    // No profile: the deployment's own contact address, UTC and US English, as before.
+    loadEmailProfile: async () => ({
+      contactEmail: null,
+      senderName: null,
+      timeZone: null,
+      locale: null,
+    }),
     conferencePhasesSelect: actual.conferencePhasesSelect,
     phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',

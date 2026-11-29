@@ -8,6 +8,7 @@ import {
   renderEmailTemplate,
   withTenantContext,
   resolveNotificationTemplate,
+  loadEmailProfile,
 } from '@openconferences/db';
 import type { ReminderSweepJobPayload } from '@openconferences/schemas';
 import {
@@ -51,11 +52,18 @@ export async function enqueueDirect(
     if (resolved.status !== 'found') return null;
     const template = resolved.template;
 
-    const context = { contactEmail: getConfig().mail.contactEmail, ...input.context };
-    const subject = renderEmailTemplate(template.subject, context, 'subject');
-    const html = renderEmailTemplate(template.bodyHtml, context, 'html');
+    const profile = await loadEmailProfile(tx, {
+      organizationId: input.organizationId,
+      conferenceId: input.conferenceId,
+    });
+    const context = {
+      contactEmail: profile.contactEmail ?? getConfig().mail.contactEmail,
+      ...input.context,
+    };
+    const subject = renderEmailTemplate(template.subject, context, 'subject', profile);
+    const html = renderEmailTemplate(template.bodyHtml, context, 'html', profile);
     const text = template.bodyText
-      ? renderEmailTemplate(template.bodyText, context, 'text')
+      ? renderEmailTemplate(template.bodyText, context, 'text', profile)
       : undefined;
     const logId = generateId();
 
@@ -76,7 +84,7 @@ export async function enqueueDirect(
       },
     });
 
-    return { logId, subject, html, text };
+    return { logId, subject, html, text, fromName: profile.senderName };
   });
 
   if (!prepared) return false;
@@ -89,6 +97,7 @@ export async function enqueueDirect(
       subject: prepared.subject,
       html: prepared.html,
       text: prepared.text,
+      ...(prepared.fromName ? { fromName: prepared.fromName } : {}),
       tags: [input.templateKey],
       idempotencyKey: input.idempotencyKey,
     },

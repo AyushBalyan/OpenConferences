@@ -5,6 +5,8 @@ export type MailSendInput = {
   html: string;
   text?: string;
   replyTo?: string;
+  /** The name the email is sent under, in place of the deployment's own. */
+  fromName?: string;
   tags?: string[];
 };
 

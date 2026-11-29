@@ -45,7 +45,7 @@ export function buildZeptoMailPayload(
   fromAddress: string,
   fromName?: string,
 ): ZeptoMailPayload {
-  const from = parseMailFrom(fromAddress, fromName);
+  const from = parseMailFrom(fromAddress, input.fromName?.trim() || fromName);
   const toAddress = input.to.trim().toLowerCase();
 
   return {
