@@ -23,7 +23,11 @@ Ground rule 2.3 is why this list exists: a destructive change happens in two ste
 
 ## Old columns and tables to drop after cutover
 
-Nothing yet. Phase 2 adds here every column, table and trigger it stops using but does not drop.
+Each of these is no longer read or written by any code. It stays until the redesign is live, so that a merge from `main` cannot break on a missing column.
+
+| What                                         | Stopped being used in | Note                                                                                                                        |
+| -------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `users."organizationId"` and its foreign key | Step 9                | A person belongs to an organisation only through a membership. One row holds a value in production; it has a membership too |
 
 ## Values to copy from the server environment
 
