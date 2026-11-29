@@ -15,6 +15,7 @@ import { getConfig } from '@openconferences/config/env';
 import { AuditService } from '../audit/audit.service';
 import { QueueService } from '../queue/queue.service';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapRegistration } from './billing.mapper';
 import {
@@ -53,6 +54,7 @@ export class PaymentsService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const registration = await this.registrations.loadRegistrationForPayment(
       userId,
       conferenceId,

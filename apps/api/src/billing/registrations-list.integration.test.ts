@@ -123,6 +123,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
     loadConference: async () => ({
       organizationId: orgId,
       name: 'Registration test',
+      modules: ['registration', 'studentRate'],
       feeSchedule: {
         currency: 'USD',
         matrix: { REGULAR: { EARLY: 100, REGULAR: 200 }, STUDENT: { EARLY: 50, REGULAR: 100 } },
