@@ -18,6 +18,16 @@ A setting here means any value that changes how a conference behaves, wherever i
 4. **Who owns the sender identity?** The "from" name and address, the contact address and the alert inbox are one value for the whole deployment (ST-30 to ST-35). Proposed: organisation settings, with a per-conference contact address.
 5. **Reviewer bidding and conflict declaration** are switched off in code for everyone (ST-22, ST-23). Proposed: per-conference switches, default off, which matches production.
 
+## Phase 2 progress
+
+Which settings Phase 2 has dealt with so far. "Stored" means the value has a home and can be saved through the API; "in use" means the code reads it from there.
+
+| Settings                                              | State                                                                                                 | Step |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
+| ST-36 organisation legal name, address and tax number | Stored. Not yet printed on invoices                                                                   | 1    |
+| ST-30, ST-31 sender name and contact address          | Stored on the organisation and the conference. Emails still read the server environment until step 7b | 1    |
+| ST-37, ST-53 time zone, locale and invoice prefix     | Stored. Invoices and emails still use the fixed values until steps 7b and 8b                          | 1    |
+
 ## What production holds
 
 | Conference | Status     | Blinding | Dates set | Papers | Reviews | Registrations | Review configuration | Fee schedule |

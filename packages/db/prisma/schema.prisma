@@ -206,6 +206,13 @@ model Organization {
   id                      String                   @id @db.Uuid
   slug                    String
   name                    String
+  legalName               String?
+  address                 String?
+  taxNumber               String?
+  timeZone                String                   @default("UTC")
+  locale                  String                   @default("en")
+  contactEmail            String?
+  senderName              String?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
@@ -370,6 +377,11 @@ model Conference {
   reviewConfig            Json                     @default("{}")
   invitationLifetimeDays  Int                      @default(7)
   feeSchedule             Json                     @default("{}")
+  contactEmail            String?
+  websiteUrl              String?
+  timeZone                String?
+  locale                  String?
+  invoicePrefix           String?
   version                 Int                      @default(0)
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
