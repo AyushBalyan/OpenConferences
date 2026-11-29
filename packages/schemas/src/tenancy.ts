@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema } from './pagination.js';
+import { conferenceModuleStatesSchema } from './modules.js';
 import { conferenceProfileSchema, organizationProfileSchema } from './profile.js';
 
 export const roleKindSchema = z.enum([
@@ -142,6 +143,8 @@ export const conferenceSchema = z.object({
   timeZone: z.string().nullable(),
   locale: z.string().nullable(),
   invoicePrefix: z.string().nullable(),
+  /** Every optional feature, on or off, for building menus. */
+  modules: conferenceModuleStatesSchema,
   version: z.number().int(),
   myRoles: z.array(roleKindSchema),
   createdAt: z.string().datetime(),

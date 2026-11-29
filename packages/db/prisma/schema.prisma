@@ -386,6 +386,9 @@ model Conference {
   // The default is today's behaviour, not the product default: see the
   // migration 20261129120000_settings_legacy_values and docs/redesign/CUTOVER.md.
   settings                Json                     @default("{\"submission.maxPapersPerCorrespondingAuthor\": 2}")
+  // The default is what conferences could do before modules existed, not the
+  // product default: see migration 20261129130000_conference_modules.
+  modules                 String[]                 @default(["authorResponse", "revisions", "finalVersions", "registration", "studentRate", "multipleTracks", "outreach", "integrations", "reminderDigests"])
   version                 Int                      @default(0)
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt

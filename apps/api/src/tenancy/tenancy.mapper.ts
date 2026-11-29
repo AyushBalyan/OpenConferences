@@ -1,4 +1,8 @@
-import { effectiveConferenceStatus, resolveConferenceSettings } from '@openconferences/schemas';
+import {
+  effectiveConferenceStatus,
+  moduleStates,
+  resolveConferenceSettings,
+} from '@openconferences/schemas';
 import type { Conference, ConferenceStatus, Organization, Track } from '@openconferences/db';
 import type {
   BlindingMode as SchemaBlindingMode,
@@ -65,13 +69,14 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
 
 /** Every setting of a conference with defaults filled in, and its version. */
 export function mapConferenceConfiguration(
-  conference: Pick<Conference, 'settings' | 'version'>,
+  conference: Pick<Conference, 'settings' | 'version' | 'modules'>,
 ): ConferenceConfigurationDto {
   const resolved = resolveConferenceSettings(conference.settings);
   return {
     version: conference.version,
     settings: resolved.settings,
     overridden: resolved.overridden,
+    modules: moduleStates(conference.modules),
   };
 }
 
@@ -120,6 +125,7 @@ export function mapConference(
     timeZone: conference.timeZone,
     locale: conference.locale,
     invoicePrefix: conference.invoicePrefix,
+    modules: moduleStates(conference.modules),
     version: conference.version,
     myRoles,
     createdAt: conference.createdAt.toISOString(),

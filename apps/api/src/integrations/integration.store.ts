@@ -23,6 +23,7 @@ import {
   authenticationErrorCodes,
   type IntegrationPrincipal,
 } from './integration.security';
+import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 type Tx = Prisma.TransactionClient;
@@ -165,6 +166,7 @@ export class IntegrationStore {
     if (!canCoordinateReview(roles))
       throw new ForbiddenException('Review coordination permission required');
     const c = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(c, 'integrations');
     return { userId, conferenceId, organizationId: c.organizationId };
   }
   async audit(
@@ -484,7 +486,7 @@ export class IntegrationStore {
             deletedAt: null,
             organization: { deletedAt: null },
           },
-          select: { name: true, reviewDueAt: true },
+          select: { name: true, reviewDueAt: true, modules: true },
         });
         const user = await tx.user.findFirst({
           where: { id: ctx.userId, deletedAt: null, twoFactorEnabled: true },
@@ -511,6 +513,7 @@ export class IntegrationStore {
       { readOnly: true, timeout: 5000 },
     ).catch((error: unknown) => this.authenticationFailure('authorizer_check', error));
     if (!valid) throw new UnauthorizedException('Invalid API credential');
+    requireModule(valid, 'integrations');
     const scopes = integrationScopesSchema.safeParse(
       key.scopes.filter((s) => g.scopes.includes(s)),
     );

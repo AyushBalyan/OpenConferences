@@ -1,6 +1,8 @@
 import {
   effectiveLocaleSettings,
+  moduleStates,
   resolveConferenceSettings,
+  type ConferenceModuleStates,
   type ConferenceSettingKey,
   type ConferenceSettings,
 } from '@openconferences/schemas';
@@ -22,6 +24,8 @@ export type ConferenceRuntime = {
   overridden: ConferenceSettingKey[];
   /** Stored settings that were ignored because they are unknown or invalid. */
   ignoredSettings: string[];
+  /** Every optional feature, on or off. */
+  modules: ConferenceModuleStates;
   timeZone: string;
   locale: string;
 };
@@ -30,6 +34,7 @@ type ConferenceRow = {
   id: string;
   organizationId: string;
   settings: unknown;
+  modules: string[];
   timeZone: string | null;
   locale: string | null;
 };
@@ -49,6 +54,7 @@ export function conferenceRuntimeFrom(
     settings: resolved.settings,
     overridden: resolved.overridden,
     ignoredSettings: resolved.ignored,
+    modules: moduleStates(conference.modules),
     timeZone,
     locale,
   };
@@ -59,6 +65,7 @@ export const conferenceRuntimeSelect = {
   id: true,
   organizationId: true,
   settings: true,
+  modules: true,
   timeZone: true,
   locale: true,
   organization: { select: { timeZone: true, locale: true } },

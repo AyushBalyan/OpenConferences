@@ -157,9 +157,11 @@ describe('Conference configuration', () => {
     expect(entries).toHaveLength(3);
     expect(entries[0]?.diff).toEqual({
       changes: [{ key: 'review.minimumReviews', from: 1, to: 2 }],
+      modules: [],
     });
     expect(entries[2]?.diff).toEqual({
       changes: [{ key: 'reminders.leadDays', from: 5, to: 3 }],
+      modules: [],
     });
   });
 

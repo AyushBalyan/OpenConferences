@@ -25,6 +25,7 @@ import {
   type RoleKind,
 } from '@openconferences/db';
 import { validateDigestTargets } from '@openconferences/db';
+import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { QueueService } from '../queue/queue.service';
@@ -42,10 +43,17 @@ export class ReviewerOverviewService {
     private readonly queue: QueueService,
   ) {}
 
-  private async context(userId: string, conferenceId: string, roles: RoleKind[]) {
+  private async context(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+    options: { digests?: boolean } = {},
+  ) {
     if (!canCoordinateReview(roles))
       throw new ForbiddenException('Review coordination permission required');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    // The overview itself is always there; only the combined reminder is a module.
+    if (options.digests) requireModule(conference, 'reminderDigests');
     return { userId, conferenceId, organizationId: conference.organizationId };
   }
 
@@ -290,7 +298,7 @@ export class ReviewerOverviewService {
     roles: RoleKind[],
     targets: Array<{ id: string; version: number }>,
   ) {
-    const ctx = await this.context(userId, conferenceId, roles);
+    const ctx = await this.context(userId, conferenceId, roles, { digests: true });
     return withTenantContext(ctx, async (tx) => {
       const snapshot = await this.prepare(
         tx,
@@ -321,7 +329,7 @@ export class ReviewerOverviewService {
     roles: RoleKind[],
     input: ReviewerDigestInput,
   ) {
-    const ctx = await this.context(userId, conferenceId, roles);
+    const ctx = await this.context(userId, conferenceId, roles, { digests: true });
     return withTenantContext(
       ctx,
       async (tx) => {

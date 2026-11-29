@@ -4,7 +4,11 @@ import {
   withMailDisclaimer,
   withTenantContext,
 } from '@openconferences/db';
-import { renderOutreachTemplate, type OutreachSendJobPayload } from '@openconferences/schemas';
+import {
+  isModuleOn,
+  renderOutreachTemplate,
+  type OutreachSendJobPayload,
+} from '@openconferences/schemas';
 import { remainingQuotaForTest } from './outreach-quota.js';
 import { formatMailError } from './mail-error.js';
 import { createOutreachMailer, type OutreachMailer } from './outreach-mailer.js';
@@ -28,6 +32,13 @@ export async function processOutreachCampaignJob(
   if (!campaign) {
     throw new Error(`Outreach campaign ${payload.campaignId} not found`);
   }
+
+  // Outreach switched off after the campaign was queued: send nothing, and do
+  // not retry. The campaign stays as it is and can be sent if outreach returns.
+  const conference = await withTenantContext({}, async (tx) =>
+    tx.conference.findUnique({ where: { id: campaign.conferenceId }, select: { modules: true } }),
+  );
+  if (!isModuleOn(conference?.modules, 'outreach')) return;
 
   if (
     !campaign.subject ||

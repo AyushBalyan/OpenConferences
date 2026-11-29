@@ -3,10 +3,15 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Conference, ConferenceStatus, Prisma, RoleKind } from '@openconferences/db';
 import { generateId, withTenantContext } from '@openconferences/db';
-import { applyConferenceSettingsPatch } from '@openconferences/schemas';
+import {
+  DEFAULT_CONFERENCE_MODULES,
+  applyConferenceModulesPatch,
+  applyConferenceSettingsPatch,
+} from '@openconferences/schemas';
 import type {
   ConferenceConfigurationDto,
   CreateConferenceInput,
@@ -195,6 +200,7 @@ export class ConferenceService {
               // A new conference starts from the registry defaults. The column
               // default holds the older behaviour, for rows created any other way.
               settings: {},
+              modules: DEFAULT_CONFERENCE_MODULES,
             },
           });
 
@@ -338,7 +344,14 @@ export class ConferenceService {
     const stale = 'These settings were changed by someone else. Reload them and try again.';
     if (conference.version !== input.version) throw new ConflictException(stale);
 
-    const { stored, changes } = applyConferenceSettingsPatch(conference.settings, input.settings);
+    const { stored, changes } = applyConferenceSettingsPatch(
+      conference.settings,
+      input.settings ?? {},
+    );
+    const switched = applyConferenceModulesPatch(conference.modules, input.modules ?? {});
+    if (switched.problems.length > 0) {
+      throw new UnprocessableEntityException(switched.problems.join('. '));
+    }
 
     const updated = await withTenantContext(
       { userId: actorUserId, organizationId: conference.organizationId, conferenceId },
@@ -346,7 +359,11 @@ export class ConferenceService {
         // The version is part of the condition, so a save that raced this one loses.
         const { count } = await tx.conference.updateMany({
           where: { id: conferenceId, version: input.version },
-          data: { settings: stored as Prisma.InputJsonObject, version: { increment: 1 } },
+          data: {
+            settings: stored as Prisma.InputJsonObject,
+            modules: switched.modules,
+            version: { increment: 1 },
+          },
         });
         if (count === 0) return null;
         return tx.conference.findUniqueOrThrow({ where: { id: conferenceId } });
@@ -361,7 +378,7 @@ export class ConferenceService {
       action: 'conference.configuration_updated',
       entity: 'conference',
       entityId: conferenceId,
-      diff: { changes } as unknown as Prisma.InputJsonObject,
+      diff: { changes, modules: switched.changes } as unknown as Prisma.InputJsonObject,
     });
 
     return mapConferenceConfiguration(updated);
