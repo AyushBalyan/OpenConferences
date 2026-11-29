@@ -19,6 +19,7 @@ import {
   applyConferenceModulesPatch,
   applyConferenceSettingsPatch,
   orderedPhases,
+  registrationSetupProblems,
 } from '@openconferences/schemas';
 import type {
   ConferenceConfigurationDto,
@@ -376,6 +377,20 @@ export class ConferenceService {
     const switched = applyConferenceModulesPatch(conference.modules, input.modules ?? {});
     if (switched.problems.length > 0) {
       throw new UnprocessableEntityException(switched.problems.join('. '));
+    }
+    // Registration can only be switched on once it could actually take a payment.
+    if (switched.changes.some((change) => change.key === 'registration' && change.on)) {
+      const missing = registrationSetupProblems({
+        feeSchedule: conference.feeSchedule,
+        deadline:
+          (conference.feeSchedule as { registrationDeadlineAt?: string } | null)
+            ?.registrationDeadlineAt ?? conference.registrationDueAt,
+      });
+      if (missing.length > 0) {
+        throw new UnprocessableEntityException(
+          `Registration cannot be switched on yet. ${missing.join('. ')}.`,
+        );
+      }
     }
 
     const updated = await withTenantContext(

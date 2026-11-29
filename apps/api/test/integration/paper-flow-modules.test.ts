@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { generateId, withTenantContext } from '@openconferences/db';
+import { generateId, prisma, withTenantContext } from '@openconferences/db';
 import {
   bootTestApp,
   createConference,
   createOrganization,
   createUserWithSession,
   grantRoles,
+  legacyFeeSchedule,
   setModules,
   uniqueSuffix,
   type TestConference,
@@ -153,15 +154,52 @@ describe('Paper flow modules', () => {
       expect(res.status).toBe(201);
     });
 
-    // Accepting still tries to open a paid registration, which fails where no
-    // fees are set (customisation audit C-253). Step 6a separates the two.
-    it.todo('still lets an organiser accept a paper');
+    it('still lets an organiser accept a paper, and opens no registration', async () => {
+      const paperId = await paper('SUBMITTED');
+
+      const res = await decide(paperId, 'ACCEPT');
+
+      expect(res.status).toBe(201);
+      expect(await prisma.registration.count({ where: { paperId } })).toBe(0);
+    });
 
     it('refuses the upload of a revised file and of a final version', async () => {
       const paperId = await paper('DECISION_MADE');
 
       expectOff(await upload(paperId, 'REVISION'));
       expectOff(await upload(paperId, 'CAMERA_READY'));
+    });
+  });
+
+  describe('accepting a paper and registration', () => {
+    it('opens a registration when the module is on and set up', async () => {
+      const paperId = await paper('SUBMITTED');
+      await prisma.conference.update({
+        where: { id: conference.id },
+        data: { feeSchedule: legacyFeeSchedule() },
+      });
+      await setModules(conference.id, { registration: true });
+
+      const res = await decide(paperId, 'ACCEPT');
+
+      expect(res.status).toBe(201);
+      expect(await prisma.registration.count({ where: { paperId } })).toBe(1);
+    });
+
+    it('records the decision without a registration when fees were never set up', async () => {
+      // Possible only for a conference that had registration on before the
+      // check at switch-on existed. The decision must still go through.
+      const paperId = await paper('SUBMITTED');
+      await prisma.conference.update({
+        where: { id: conference.id },
+        data: { feeSchedule: { currency: 'USD' }, registrationDueAt: null },
+      });
+
+      const res = await decide(paperId, 'ACCEPT');
+
+      expect(res.status).toBe(201);
+      expect(await prisma.registration.count({ where: { paperId } })).toBe(0);
+      await setModules(conference.id, { registration: false });
     });
   });
 
