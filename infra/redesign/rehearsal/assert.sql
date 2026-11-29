@@ -158,3 +158,25 @@ BEGIN
     RAISE EXCEPTION 'Phases were not built as expected: %', problem;
   END IF;
 END $$;
+
+-- 7. Review forms (step 4a): every existing conference has exactly version 1,
+--    the standard form, and every existing review is stamped with it.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM conferences c
+  WHERE (SELECT count(*) FROM review_forms f
+         WHERE f."conferenceId" = c.id AND f."version" = 1
+           AND f."definition" = public.app_standard_review_form()) <> 1
+     OR (SELECT count(*) FROM review_forms f WHERE f."conferenceId" = c.id) <> 1;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% conference(s) do not have exactly the standard form as version 1', problem;
+  END IF;
+
+  SELECT count(*) INTO problem FROM reviews WHERE "formVersion" <> 1;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% existing review(s) were not stamped with form version 1', problem;
+  END IF;
+END $$;

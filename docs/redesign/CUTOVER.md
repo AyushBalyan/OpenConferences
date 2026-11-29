@@ -39,6 +39,8 @@ These are different from the list above: they are still the place that is writte
 
 ## Defaults and fallbacks to switch after cutover
 
+Also decide at cutover: the trigger `conferences_first_review_form` gives every new conference its first review form in the database, so that conferences created by older code and by tests get one. Once every conference is created through the API it can move into the API and the trigger can go, together with the default of 1 on `reviews."formVersion"`.
+
 Each of these keeps existing conferences, test fixtures and code merged from `main` behaving as they did. Once `redesign` is the only line, each one goes.
 
 | What                                                                                                    | Where                                                              | Change to make                                                           | From    |

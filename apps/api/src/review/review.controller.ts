@@ -19,6 +19,7 @@ import { AssignmentsService } from './assignments.service';
 import { BidsService, CoiService } from './bids.service';
 import { InvitationsService } from './invitations.service';
 import { RebuttalsService } from './rebuttals.service';
+import { ReviewFormService } from './review-form.service';
 import { DecisionsService } from './decisions.service';
 import { ReviewsService } from './reviews.service';
 import { RoundsService } from './rounds.service';
@@ -36,6 +37,7 @@ export class ReviewController {
     private readonly assignments: AssignmentsService,
     private readonly reviews: ReviewsService,
     private readonly rebuttals: RebuttalsService,
+    private readonly reviewForms: ReviewFormService,
     private readonly decisions: DecisionsService,
   ) {}
 
@@ -438,6 +440,15 @@ export class ReviewController {
         roles,
       );
       return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.getReviewForm)
+  @RequireMembership()
+  getReviewForm(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.getReviewForm, async ({ params }) => {
+      const form = await this.reviewForms.getCurrent(user.id, params.conferenceId, roles);
+      return { status: 200 as const, body: form };
     });
   }
 

@@ -7,6 +7,7 @@ export * from './profile.js';
 export * from './settings/registry.js';
 export * from './modules.js';
 export * from './phases.js';
+export * from './review-form.js';
 export * from './tenancy.js';
 export * from './submission.js';
 export * from './review.js';
