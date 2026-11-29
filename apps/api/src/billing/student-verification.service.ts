@@ -26,6 +26,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration, mapStudentVerification } from './billing.mapper';
@@ -53,6 +54,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const registration = await this.registrations.loadRegistrationForPayment(
       userId,
       conferenceId,
@@ -95,6 +97,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const registration = await this.registrations.loadRegistrationForPayment(
       userId,
       conferenceId,
@@ -181,6 +184,7 @@ export class StudentVerificationService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const limit = resolveLimit(options.limit);
 
     const rows = await withTenantContext(
@@ -234,6 +238,7 @@ export class StudentVerificationService {
     if (!canCoordinateReview(roles))
       throw new ForbiddenException('Only organizers and chairs can download student documents');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const verification = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
       (tx) =>
@@ -273,6 +278,7 @@ export class StudentVerificationService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const config = getConfig();
     // What a rejection leaves the author owing, for the email sent afterwards.
     let balance: { dueMinor: number; payBy: Date } | null = null;
