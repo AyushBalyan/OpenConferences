@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { generateId, Prisma, withTenantContext } from '@openconferences/db';
+import { generateId, Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { Review, RoleKind } from '@openconferences/db';
 import type {
   MyAssignmentItemDto,
@@ -147,7 +147,7 @@ export class ReviewsService {
         dueAt: effectiveReviewDeadline(
           a,
           a.round.reviewDueAt,
-          conference.reviewDueAt,
+          phaseClosesAt(conference, 'REVIEW'),
         ).toISOString(),
         paperTitle: a.paper.title,
         paperSubmittedAt: a.paper.submittedAt?.toISOString() ?? null,
@@ -631,13 +631,12 @@ export class ReviewsService {
           throw new BadRequestException('No submitted reviews to release');
         }
 
+        const responseDue = phaseClosesAt(conference, 'AUTHOR_RESPONSE');
         const rebuttalDueAt =
           input.rebuttalDueAt !== undefined
             ? new Date(input.rebuttalDueAt)
             : (round.rebuttalDueAt ??
-              (conference.rebuttalDueAt && conference.rebuttalDueAt > new Date()
-                ? conference.rebuttalDueAt
-                : null));
+              (responseDue && responseDue > new Date() ? responseDue : null));
 
         const transition = await tx.reviewRound.updateMany({
           where: { id: cycleId, conferenceId, paperId, version: input.version },

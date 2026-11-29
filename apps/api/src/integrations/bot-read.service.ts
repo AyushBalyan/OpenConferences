@@ -4,7 +4,12 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, withTenantContext } from '@openconferences/db';
+import {
+  Prisma,
+  withTenantContext,
+  conferencePhasesSelect,
+  phaseClosesAt,
+} from '@openconferences/db';
 import type {
   BotQuery,
   IntegrationScope,
@@ -73,10 +78,10 @@ export class BotReadService {
       async (tx) => {
         const conference = await tx.conference.findFirst({
           where: { id: p.conferenceId, deletedAt: null, organization: { deletedAt: null } },
-          select: { reviewDueAt: true },
+          select: { phases: conferencePhasesSelect },
         });
         if (!conference) throw new NotFoundException('Resource not found');
-        return fn(tx, { ...p, conferenceReviewDueAt: conference.reviewDueAt });
+        return fn(tx, { ...p, conferenceReviewDueAt: phaseClosesAt(conference, 'REVIEW') });
       },
       {
         readOnly: true,

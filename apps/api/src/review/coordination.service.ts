@@ -11,6 +11,8 @@ import {
   type RoleKind,
   type ReviewerAssignment,
   type Prisma,
+  phaseClosesAt,
+  type ConferenceRecord,
 } from '@openconferences/db';
 import {
   effectiveReviewDeadline,
@@ -116,7 +118,11 @@ export class ReviewCoordinationService {
           !cycle?.reviewsReleasedAt &&
           !cycle?.decisions.length;
         const assignments = (cycle?.assignments ?? []).map((a) => {
-          const dueAt = effectiveReviewDeadline(a, cycle?.reviewDueAt, conference.reviewDueAt);
+          const dueAt = effectiveReviewDeadline(
+            a,
+            cycle?.reviewDueAt,
+            phaseClosesAt(conference, 'REVIEW'),
+          );
           const reviewProgress = a.review?.submittedAt
             ? ('SUBMITTED' as const)
             : a.review
@@ -176,7 +182,8 @@ export class ReviewCoordinationService {
           assignmentCount: activeAssignments.length,
           submittedReviewCount,
           reviewsReleasedAt: cycle?.reviewsReleasedAt?.toISOString() ?? null,
-          reviewDueAt: (cycle?.reviewDueAt ?? conference.reviewDueAt)?.toISOString() ?? null,
+          reviewDueAt:
+            (cycle?.reviewDueAt ?? phaseClosesAt(conference, 'REVIEW'))?.toISOString() ?? null,
           warning: canIntervene ? reviewCountWarning(submittedReviewCount, minimumReviews) : null,
           assignments,
           canIntervene,
@@ -203,8 +210,8 @@ export class ReviewCoordinationService {
         pendingInvitations,
       },
       deadlines: {
-        reviewDueAt: conference.reviewDueAt?.toISOString() ?? null,
-        rebuttalDueAt: conference.rebuttalDueAt?.toISOString() ?? null,
+        reviewDueAt: phaseClosesAt(conference, 'REVIEW')?.toISOString() ?? null,
+        rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE')?.toISOString() ?? null,
       },
     };
   }
@@ -231,7 +238,7 @@ export class ReviewCoordinationService {
     tx: Prisma.TransactionClient,
     userId: string,
     conferenceId: string,
-    conference: { organizationId: string; reviewDueAt: Date | null },
+    conference: Pick<ConferenceRecord, 'organizationId' | 'phases'>,
     assignmentId: string,
     input: AssignmentInterventionInput,
   ): Promise<InterventionOutcome> {
@@ -279,7 +286,7 @@ export class ReviewCoordinationService {
     const dueAt = effectiveReviewDeadline(
       assignment,
       assignment.round.reviewDueAt,
-      conference.reviewDueAt,
+      phaseClosesAt(conference, 'REVIEW'),
     );
     if (input.action === 'REMIND')
       return { assignment, dueAt, newAssignment: null, newReviewer: null };

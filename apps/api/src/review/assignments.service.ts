@@ -7,7 +7,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RoleKind, BidValue, ReviewRound } from '@openconferences/db';
-import { generateId, loadConferenceRuntime, withTenantContext } from '@openconferences/db';
+import {
+  generateId,
+  loadConferenceRuntime,
+  withTenantContext,
+  phaseClosesAt,
+} from '@openconferences/db';
 import type {
   CopyAssignmentsFromPreviousRoundInput,
   CreateAssignmentInput,
@@ -105,7 +110,11 @@ export class AssignmentsService {
     return {
       data: page.data.map((a) => ({
         ...mapReviewerAssignment(a),
-        dueAt: effectiveReviewDeadline(a, round.reviewDueAt, conference.reviewDueAt).toISOString(),
+        dueAt: effectiveReviewDeadline(
+          a,
+          round.reviewDueAt,
+          phaseClosesAt(conference, 'REVIEW'),
+        ).toISOString(),
         reviewProgress: a.review?.submittedAt
           ? ('SUBMITTED' as const)
           : a.review
@@ -191,7 +200,7 @@ export class AssignmentsService {
         targetRound,
         source.paperId,
         source.reviewerUserId,
-        targetRound.reviewDueAt ?? conference.reviewDueAt,
+        targetRound.reviewDueAt ?? phaseClosesAt(conference, 'REVIEW'),
       );
 
       if (outcome.kind === 'created') {
@@ -293,8 +302,8 @@ export class AssignmentsService {
               organizationId: conference.organizationId,
               conferenceId,
               paperId,
-              reviewDueAt: conference.reviewDueAt,
-              rebuttalDueAt: conference.rebuttalDueAt,
+              reviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+              rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE'),
             }),
         );
 
@@ -316,7 +325,7 @@ export class AssignmentsService {
       round,
       paperId,
       input.reviewerUserId,
-      round.reviewDueAt ?? conference.reviewDueAt,
+      round.reviewDueAt ?? phaseClosesAt(conference, 'REVIEW'),
       explicitDueAt,
     );
 

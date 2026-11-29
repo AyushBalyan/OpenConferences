@@ -7,7 +7,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma, Registration, RoleKind } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import {
+  generateId,
+  withTenantContext,
+  conferencePhasesSelect,
+  phaseClosesAt,
+} from '@openconferences/db';
 import type {
   CreateRegistrationInput,
   BillingFeeSchedule,
@@ -30,7 +35,6 @@ import { mapRegistration } from './billing.mapper';
 import {
   effectiveEarlyBirdEndsAt,
   getEarlyBirdEndsAt,
-  getRegistrationDeadline,
   parseFeeSchedule,
   resolveMatrixAmount,
   quoteRegistration,
@@ -97,7 +101,10 @@ export class RegistrationsService {
   ): Promise<Registration> {
     const context = { userId: actorUserId, organizationId, conferenceId };
     const conference = await withTenantContext(context, async (tx) =>
-      tx.conference.findFirst({ where: { id: conferenceId } }),
+      tx.conference.findFirst({
+        where: { id: conferenceId },
+        select: { feeSchedule: true, phases: conferencePhasesSelect },
+      }),
     );
 
     if (!conference) {
@@ -105,7 +112,8 @@ export class RegistrationsService {
     }
 
     const feeSchedule = parseFeeSchedule(conference.feeSchedule);
-    const deadlineAt = getRegistrationDeadline(feeSchedule, conference.registrationDueAt);
+    const deadlineAt = phaseClosesAt(conference, 'REGISTRATION');
+    if (!deadlineAt) throw new Error('Registration deadline is not configured');
 
     const existing = await withTenantContext(context, async (tx) =>
       tx.registration.findUnique({
@@ -267,7 +275,7 @@ export class RegistrationsService {
       feeSchedule,
       earlyBirdEndsAt:
         effectiveEarlyBirdEndsAt(
-          getEarlyBirdEndsAt(feeSchedule, conference.registrationDueAt),
+          getEarlyBirdEndsAt(feeSchedule, null),
           registration.earlyBirdExtendedUntil,
         )?.toISOString() ?? null,
     };

@@ -23,6 +23,8 @@ import {
   withMailDisclaimer,
   type Prisma,
   type RoleKind,
+  phaseClosesAt,
+  conferencePhasesSelect,
 } from '@openconferences/db';
 import { validateDigestTargets } from '@openconferences/db';
 import { requireModule } from '../tenancy/conference-modules';
@@ -70,7 +72,7 @@ export class ReviewerOverviewService {
         const now = new Date();
         const conference = await tx.conference.findUniqueOrThrow({
           where: { id: conferenceId },
-          select: { name: true, reviewDueAt: true },
+          select: { name: true, phases: conferencePhasesSelect },
         });
         const members = await tx.membership.findMany({
           where: { conferenceId, scope: 'CONFERENCE', roles: { some: { role: 'REVIEWER' } } },
@@ -127,7 +129,11 @@ export class ReviewerOverviewService {
               !cycle.reviewsReleasedAt &&
               !cycle.decisions.length;
             for (const a of cycle.assignments) {
-              const dueAt = effectiveReviewDeadline(a, cycle.reviewDueAt, conference.reviewDueAt);
+              const dueAt = effectiveReviewDeadline(
+                a,
+                cycle.reviewDueAt,
+                phaseClosesAt(conference, 'REVIEW'),
+              );
               const reviewProgress = a.review?.submittedAt
                 ? 'SUBMITTED'
                 : a.review

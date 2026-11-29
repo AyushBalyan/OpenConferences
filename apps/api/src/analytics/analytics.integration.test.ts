@@ -46,7 +46,8 @@ describe.skipIf(!url)('analytics with real local PostgreSQL and API RLS', () => 
     otherReviewer = randomUUID();
   const ids = new Map<string, string>();
   const service = new AnalyticsService({
-    loadConference: () => db.conference.findUniqueOrThrow({ where: { id: conf } }),
+    loadConference: () =>
+      db.conference.findUniqueOrThrow({ where: { id: conf }, include: { phases: true } }),
   } as never);
   const overview = () => service.getOverview(chair, conf, ['CHAIR']);
   beforeAll(async () => {

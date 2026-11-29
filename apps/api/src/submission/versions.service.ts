@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { RoleKind, TenantContext, VersionKind } from '@openconferences/db';
-import { withTenantContext } from '@openconferences/db';
+import { withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { CompleteVersionInput, InitiateVersionInput } from '@openconferences/schemas';
 import { FilesService, manuscriptDownloadFilename } from '../files/files.service';
 import { assertCfpOpen } from '../tenancy/cfp-window';
@@ -258,13 +258,14 @@ export class VersionsService {
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
 
-    if (!conference.cameraReadyDueAt) {
+    const finalVersionsDue = phaseClosesAt(conference, 'FINAL_VERSION');
+    if (!finalVersionsDue) {
       throw new UnprocessableEntityException(
         'Camera-ready deadline is not configured for this conference',
       );
     }
 
-    if (new Date() > conference.cameraReadyDueAt) {
+    if (new Date() > finalVersionsDue) {
       throw new UnprocessableEntityException('Camera-ready deadline has passed');
     }
   }

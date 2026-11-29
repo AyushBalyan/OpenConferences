@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import { generateId, withTenantContext, phaseOf, type ConferenceRecord } from '@openconferences/db';
 import type {
   DeclareCoiInput,
   UpsertBidInput,
@@ -259,15 +259,13 @@ export class BidsService {
     return mapBid(bid);
   }
 
-  private assertBiddingOpen(conference: {
-    biddingOpensAt: Date | null;
-    biddingClosesAt: Date | null;
-  }) {
+  private assertBiddingOpen(conference: Pick<ConferenceRecord, 'phases'>) {
     const now = new Date();
-    if (conference.biddingOpensAt && now < conference.biddingOpensAt) {
+    const bidding = phaseOf(conference, 'BIDDING');
+    if (bidding?.opensAt && now < bidding.opensAt) {
       throw new ConflictException('Bidding has not opened yet');
     }
-    if (conference.biddingClosesAt && now > conference.biddingClosesAt) {
+    if (bidding?.closesAt && now > bidding.closesAt) {
       throw new ConflictException('Bidding window has closed');
     }
   }

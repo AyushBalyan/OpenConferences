@@ -5,8 +5,14 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { Conference, ConferenceStatus, Prisma, RoleKind } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import type {
+  Conference,
+  ConferenceRecord,
+  ConferenceStatus,
+  Prisma,
+  RoleKind,
+} from '@openconferences/db';
+import { conferencePhasesSelect, generateId, withTenantContext } from '@openconferences/db';
 import {
   DEFAULT_CONFERENCE_MODULES,
   CONFERENCE_PHASES,
@@ -146,15 +152,28 @@ export class ConferenceService {
     conferenceId: string,
     userRoles: RoleKind[],
   ): Promise<ConferenceDto> {
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     return mapConference(conference, toSchemaRoles(userRoles));
   }
 
+  /**
+   * The conference as other services use it: with its phases, and without the
+   * old date columns, which only this service still reads and writes.
+   */
   async loadConference(
     userId: string,
     conferenceId: string,
+    userRoles: RoleKind[],
+  ): Promise<ConferenceRecord> {
+    return this.loadConferenceRow(userId, conferenceId, userRoles);
+  }
+
+  /** The whole row, old date columns included. For this service only. */
+  private async loadConferenceRow(
+    userId: string,
+    conferenceId: string,
     _userRoles: RoleKind[],
-  ): Promise<Conference> {
+  ): Promise<Conference & Pick<ConferenceRecord, 'phases'>> {
     const conference = await withTenantContext(
       {
         userId,
@@ -163,6 +182,7 @@ export class ConferenceService {
       async (tx) =>
         tx.conference.findFirst({
           where: { id: conferenceId, deletedAt: null },
+          include: { phases: conferencePhasesSelect },
         }),
     );
 
@@ -272,7 +292,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
 
     try {
       const updated = await withTenantContext(
@@ -325,7 +345,7 @@ export class ConferenceService {
     if (maxRoleRank(userRoles) < maxRoleRank(['CHAIR'])) {
       throw new ForbiddenException('Insufficient permissions');
     }
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     return mapConferenceConfiguration(conference);
   }
 
@@ -345,7 +365,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
     const stale = 'These settings were changed by someone else. Reload them and try again.';
     if (conference.version !== input.version) throw new ConflictException(stale);
 
@@ -395,7 +415,7 @@ export class ConferenceService {
     conferenceId: string,
     userRoles: RoleKind[],
   ): Promise<ConferencePhasesDto> {
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     const rows = await withTenantContext(
       { userId, organizationId: conference.organizationId, conferenceId },
       (tx) => tx.conferencePhase.findMany({ where: { conferenceId } }),
@@ -422,7 +442,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
     const stale = 'These dates were changed by someone else. Reload them and try again.';
     if (conference.version !== input.version) throw new ConflictException(stale);
 
@@ -531,7 +551,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
 
     const opens =
       input.cfpOpensAt === undefined ? conference.cfpOpensAt : parseOptionalDate(input.cfpOpensAt);
@@ -636,7 +656,7 @@ export class ConferenceService {
     userRoles: RoleKind[],
     options: CursorPaginationOptions = {},
   ) {
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     const limit = resolveLimit(options.limit);
 
     const tracks = await withTenantContext(
@@ -663,7 +683,7 @@ export class ConferenceService {
     userRoles: RoleKind[],
     options: CursorPaginationOptions = {},
   ) {
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     const limit = resolveLimit(options.limit, 50);
 
     const logs = await withTenantContext(
@@ -707,7 +727,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
 
     try {
       const track = await withTenantContext(
@@ -761,7 +781,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
 
     const track = await withTenantContext(
       {
@@ -810,7 +830,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
 
     const track = await withTenantContext(
       {
@@ -962,7 +982,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions to view submit link');
     }
 
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
 
     return {
       token: conference.authorJoinToken,
@@ -975,7 +995,7 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions to rotate submit link');
     }
 
-    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const conference = await this.loadConferenceRow(userId, conferenceId, userRoles);
     const newToken = generateId();
 
     await withTenantContext(

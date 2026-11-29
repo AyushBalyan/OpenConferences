@@ -421,7 +421,7 @@ export class PaymentsService {
           locked.audience,
           locked.lockedTiming,
           event.capturedAt,
-          conference.registrationDueAt,
+          null,
           locked.earlyBirdExtendedUntil,
         );
         lockedTiming = resolved.lockedTiming;
