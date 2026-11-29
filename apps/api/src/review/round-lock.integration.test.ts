@@ -269,7 +269,9 @@ describe.skipIf(!url)('round locks in real PostgreSQL', () => {
     });
     const audit = vi.fn();
     const rebuttals = new RebuttalsService(
-      { loadConference: async () => ({ organizationId: orgId }) } as never,
+      {
+        loadConference: async () => ({ organizationId: orgId, modules: ['authorResponse'] }),
+      } as never,
       { log: audit } as never,
     );
     const submit = (version: number, body: string) =>

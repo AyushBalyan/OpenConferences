@@ -26,6 +26,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { CoiCheckService } from './coi-check.service';
 import { RoundsService, lockReviewRound } from './rounds.service';
@@ -631,6 +632,7 @@ export class ReviewsService {
           throw new BadRequestException('No submitted reviews to release');
         }
 
+        if (input.rebuttalDueAt !== undefined) requireModule(conference, 'authorResponse');
         const responseDue = phaseClosesAt(conference, 'AUTHOR_RESPONSE');
         const rebuttalDueAt =
           input.rebuttalDueAt !== undefined

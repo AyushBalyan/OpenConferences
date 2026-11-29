@@ -33,6 +33,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapDecision } from './review.mapper';
 import { minimumReviewsFor, reviewCountWarning } from './review-stage';
@@ -167,6 +168,7 @@ export class DecisionsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    if (REVISION_OUTCOMES.includes(input.outcome)) requireModule(conference, 'revisions');
     const round = input.roundId
       ? await this.rounds.loadRound(userId, conferenceId, input.roundId, roles)
       : undefined;
@@ -285,6 +287,9 @@ export class DecisionsService {
 
     void roundId;
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    if (input.items.some((item) => REVISION_OUTCOMES.includes(item.outcome))) {
+      requireModule(conference, 'revisions');
+    }
 
     const paperIds = input.items.map((item) => item.paperId);
     if (new Set(paperIds).size !== paperIds.length) {
