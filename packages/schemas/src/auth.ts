@@ -166,17 +166,3 @@ export const mfaEnrollResponseSchema = z.object({
 });
 
 export type MfaEnrollResponse = z.infer<typeof mfaEnrollResponseSchema>;
-
-/** Shared email job payload for pg-boss queue */
-export const emailJobPayloadSchema = z.object({
-  to: z.string().email(),
-  subject: z.string().min(1),
-  html: z.string().min(1),
-  replyTo: z.string().email().optional(),
-  tags: z.array(z.string()).optional(),
-  idempotencyKey: z.string().optional(),
-});
-
-export type EmailJobPayload = z.infer<typeof emailJobPayloadSchema>;
-
-export const EMAIL_SEND_JOB_NAME = 'email.send' as const;

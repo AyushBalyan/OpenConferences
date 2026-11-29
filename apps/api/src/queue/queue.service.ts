@@ -4,7 +4,6 @@ import PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import {
   REVIEWER_DIGEST_JOB_NAME,
-  EMAIL_SEND_JOB_NAME,
   FILE_SCAN_JOB_NAME,
   INVOICE_GENERATE_JOB_NAME,
   DISCARD_SWEEP_JOB_NAME,
@@ -12,7 +11,6 @@ import {
   NOTIFICATION_SEND_JOB_NAME,
   REMINDER_SWEEP_JOB_NAME,
   OUTREACH_SEND_JOB_NAME,
-  type EmailJobPayload,
   type FileScanJobPayload,
   type InvoiceGenerateJobPayload,
   type DiscardSweepJobPayload,
@@ -42,7 +40,6 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     await this.boss.start();
     await this.boss.createQueue(REVIEWER_DIGEST_JOB_NAME);
     await this.boss.createQueue(INVITATION_BATCH_JOB);
-    await this.boss.createQueue(EMAIL_SEND_JOB_NAME);
     await this.boss.createQueue(NOTIFICATION_SEND_JOB_NAME);
     await this.boss.createQueue(REMINDER_SWEEP_JOB_NAME);
     await this.boss.createQueue(FILE_SCAN_JOB_NAME);
@@ -86,16 +83,6 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       retryLimit: 5,
       retryDelay: 30,
       retryBackoff: true,
-    });
-  }
-
-  async sendEmail(input: EmailJobPayload): Promise<string | null> {
-    if (!this.boss) {
-      throw new Error('Queue is not initialized');
-    }
-
-    return this.boss.send(EMAIL_SEND_JOB_NAME, input, {
-      singletonKey: input.idempotencyKey,
     });
   }
 
