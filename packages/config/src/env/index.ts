@@ -97,7 +97,9 @@ const baseEnvSchema = z.object({
   /** Address shown in every email footer for questions, and used as the acceptance reply-to. */
   MAIL_CONTACT_EMAIL: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z.string().email().default('icamcds2026@fresi.org'),
+    // No default: a deployment names its own address, and each organisation
+    // and conference can name theirs in its profile.
+    z.union([z.string().email(), z.literal('')]).default(''),
   ),
   TURNSTILE_SECRET_KEY: z.string().optional(),
   CLAMAV_ENABLED: z

@@ -28,6 +28,9 @@ function setting<S extends z.ZodTypeAny>(definition: SettingDefinition<S>): Sett
   return definition;
 }
 
+/** The largest manuscript the platform accepts, whatever a conference sets. */
+export const MANUSCRIPT_MEGABYTES_LIMIT = 50;
+
 export const CONFERENCE_SETTINGS = {
   'review.assignmentWindowDays': setting({
     schema: z.number().int().min(1).max(90),
@@ -45,8 +48,8 @@ export const CONFERENCE_SETTINGS = {
     description: 'Papers one corresponding author may have at once. Empty means no limit.',
   }),
   'submission.manuscriptMaxMegabytes': setting({
-    schema: z.number().int().min(1).max(50),
-    default: 50,
+    schema: z.number().int().min(1).max(MANUSCRIPT_MEGABYTES_LIMIT),
+    default: MANUSCRIPT_MEGABYTES_LIMIT,
     description: 'Largest manuscript file an author may upload, in megabytes.',
   }),
   'reminders.leadDays': setting({

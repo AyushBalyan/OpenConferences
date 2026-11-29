@@ -1,3 +1,4 @@
+import { MANUSCRIPT_MEGABYTES_LIMIT } from '@openconferences/schemas';
 import {
   BadRequestException,
   ConflictException,
@@ -29,9 +30,9 @@ import { ScanQueueService } from './scan-queue.service';
 const ALLOWED_MIME = 'application/pdf';
 const STUDENT_DOC_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const INLINE_IMAGE_MIMES = new Set(['image/jpeg', 'image/png']);
-/** The platform ceiling. A conference can set a lower limit, never a higher one. */
-const MAX_UPLOAD_BYTES = 52_428_800;
 const BYTES_PER_MEGABYTE = 1_048_576;
+/** The platform ceiling. A conference can set a lower limit, never a higher one. */
+const MAX_UPLOAD_BYTES = MANUSCRIPT_MEGABYTES_LIMIT * BYTES_PER_MEGABYTE;
 
 function uploadTooLargeMessage(maxBytes: number): string {
   return `File exceeds the maximum upload size of ${Math.floor(maxBytes / BYTES_PER_MEGABYTE)} MB`;

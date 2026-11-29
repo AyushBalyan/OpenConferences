@@ -271,3 +271,34 @@ BEGIN
     RAISE EXCEPTION '% platform email(s) are still active on an earlier version', problem;
   END IF;
 END $$;
+
+-- 11. Outreach wording and invoice time zone (step 10b): existing
+--     organisations keep their outreach wording; the platform holds the
+--     neutral version 2; an organisation's invoice time zone only moves where
+--     it has issued invoices, and then its conferences stay on UTC.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM outreach_templates
+  WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive" AND version <> 2;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% platform outreach template(s) are still active on an earlier version', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM outreach_templates
+  WHERE "organizationId" IS NULL AND "isActive" AND (subject || "bodyHtml") ~* 'icamcds|fresi\.org';
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% platform outreach template(s) still name one conference', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM organizations o
+  WHERE o."timeZone" <> 'UTC'
+    AND NOT EXISTS (SELECT 1 FROM invoice_daily_counters i WHERE i."organizationId" = o.id);
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation(s) changed time zone without having issued invoices', problem;
+  END IF;
+END $$;

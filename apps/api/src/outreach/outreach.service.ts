@@ -328,6 +328,11 @@ export class OutreachService {
     if (!campaign.subject || !campaign.bodyHtml) {
       throw new BadRequestException('Select a template before previewing');
     }
+    const conferenceName = (
+      await withTenantContext({ userId, conferenceId }, (tx) =>
+        tx.conference.findFirst({ where: { id: conferenceId }, select: { name: true } }),
+      )
+    )?.name;
 
     const recipient = await withTenantContext({ userId, conferenceId }, async (tx) => {
       if (recipientId) {
@@ -350,6 +355,7 @@ export class OutreachService {
       name: recipient?.name ?? '{{name}}',
       topic: recipient?.topic ?? '{{topic}}',
       paper: recipient?.paper ?? '{{paper}}',
+      conferenceName: conferenceName ?? '{{conferenceName}}',
     };
 
     return {

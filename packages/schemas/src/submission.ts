@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema, queryBooleanSchema } from './pagination.js';
+import { MANUSCRIPT_MEGABYTES_LIMIT } from './settings/registry.js';
 
 export const paperStatusSchema = z.enum([
   'DRAFT',
@@ -149,7 +150,11 @@ export const initiateVersionSchema = z.object({
   kind: versionKindSchema.default('SUBMISSION'),
   originalFilename: z.string().min(1).max(255),
   contentType: z.literal('application/pdf'),
-  sizeBytes: z.number().int().positive().max(52_428_800),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(MANUSCRIPT_MEGABYTES_LIMIT * 1_048_576),
 });
 
 export type InitiateVersionInput = z.infer<typeof initiateVersionSchema>;
