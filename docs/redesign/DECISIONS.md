@@ -10,6 +10,35 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D21. One reviewer assignment workspace
+
+**Date:** 2026-11-30
+
+**Decision:** Decided by the owner (card P3-9). Assigning reviewers and tracking and chasing reviews happen on one page with two views, By paper and By reviewer, replacing five screens. The full plan is in [ASSIGNMENT_WORKSPACE.md](ASSIGNMENT_WORKSPACE.md), and the agreed screens are on the "Assignment workspace" page of the Redesign Directions canvas.
+
+- **Details open in a side panel** beside the list. Modals are used only for warnings and final confirmations: confirming the draft, releasing a reviewer and replacing one.
+- **Assigning goes through a draft.** Picks are collected, nothing is saved or emailed, and one confirmation creates them all.
+- **The reviewer picker shows load and research fields,** with the fields that match the paper's keywords marked.
+- **A reviewer can decline a paper** with a reason.
+
+**Why:**
+
+- **One page.** The five screens show the same assignments, and remind, extend, release and replace each exist twice with different wording.
+- **Side panel.** The owner compared both versions as screens. The list stays visible beside the details, so the organiser can move from paper to paper while assigning.
+- **Draft.** 285 of 330 assignments were made through the bot API, because the screen assigns one reviewer to one paper at a time.
+- **Load and fields.** Today's picker shows neither, so the organiser chooses blind.
+- **Declining.** A reviewer who cannot review a paper can only ignore it or write to the organiser.
+
+**Rejected:**
+
+- The audit's proposal to merge two of the five screens and cut one.
+- Details in a modal.
+- A paper list only, with reviewers seen only in the panel, and three tabs for Assign, Track and Chase.
+- Saving each assignment immediately.
+- Suggested assignments that balance load, in the first version. They stay a later option.
+
+**Consequence:** Built in Phase 4. The plan lists the backend work it needs, none of which exists today: assigning many in one request, a query for candidate reviewers, a reviewer declining a paper, research fields on invitations and profiles, and putting a released reviewer back on a paper. Reviewer invitations move to People. Reviewer bids are not built (decision D15).
+
 ## D20. How reviewer invitations work
 
 **Date:** 2026-11-29
