@@ -237,7 +237,13 @@ describe.skipIf(!url)('round locks in real PostgreSQL', () => {
     const persisted = await db.review.findUniqueOrThrow({ where: { assignmentId } });
     expect(persisted.version).toBe(2);
     expect(['Updated A', 'Updated B']).toContain(persisted.commentsToAuthors);
-    await db.review.update({ where: { assignmentId }, data: { recommendation: 'ACCEPT' } });
+    await db.review.update({
+      where: { assignmentId },
+      data: {
+        recommendation: 'ACCEPT',
+        scores: { originality: 4, clarity: 4, significance: 4 },
+      },
+    });
     const submit = () =>
       reviews.submitReview(userId, conferenceId, assignmentId, { version: 2 }, ['REVIEWER']);
     await competing(submit, submit, 'REVIEW_VERSION_CONFLICT');

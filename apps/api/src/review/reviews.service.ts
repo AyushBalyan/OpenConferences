@@ -15,7 +15,7 @@ import type {
   SaveReviewInput,
   SubmitReviewInput,
 } from '@openconferences/schemas';
-import { effectiveReviewDeadline } from '@openconferences/schemas';
+import { effectiveReviewDeadline, reviewFormProblems } from '@openconferences/schemas';
 import {
   paginateItems,
   prismaCursorArgs,
@@ -26,7 +26,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
-import { currentReviewForm } from './review-form.service';
+import { currentReviewForm, reviewFormAtVersion } from './review-form.service';
 import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { CoiCheckService } from './coi-check.service';
@@ -39,11 +39,6 @@ import {
   mapReviewRound,
   mapReviewerAssignment,
 } from './review.mapper';
-
-type ReviewConfig = {
-  scoreDimensions?: Array<{ key: string; label?: string; min?: number; max?: number }>;
-  requireConfidence?: boolean;
-};
 
 type PendingEdit = {
   scores: Prisma.InputJsonValue;
@@ -255,6 +250,11 @@ export class ReviewsService {
     }
     await this.rounds.loadRound(userId, conferenceId, assignment.roundId, roles);
 
+    // Read before the save, so the save itself stays the same short transaction.
+    const form = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      (tx) => currentReviewForm(tx, conferenceId),
+    );
     const saved = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
       async (tx) => {
@@ -294,6 +294,8 @@ export class ReviewsService {
                   version: { increment: 1 },
                 }
               : {
+                  // A draft always follows the form as it is now.
+                  formVersion: form.version,
                   scores: input.scores as Prisma.InputJsonValue,
                   recommendation: input.recommendation ?? null,
                   confidence: input.confidence ?? null,
@@ -317,7 +319,6 @@ export class ReviewsService {
           });
         }
 
-        const form = await currentReviewForm(tx, conferenceId);
         const created = await tx.review.createMany({
           skipDuplicates: true,
           data: {
@@ -391,10 +392,12 @@ export class ReviewsService {
       });
     }
 
-    this.validateReviewForSubmit(
-      reviewVisibleToOwner(review),
-      conference.reviewConfig as ReviewConfig,
+    const form = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      (tx) => reviewFormAtVersion(tx, conferenceId, review.formVersion),
     );
+    const [problem] = reviewFormProblems(form.definition, reviewVisibleToOwner(review));
+    if (problem) throw new BadRequestException(problem);
 
     const submitted = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
@@ -839,38 +842,6 @@ export class ReviewsService {
         code: 'REVIEW_PHASE_LOCKED',
         message: 'Reviews cannot be edited after this cycle has a decision',
       });
-    }
-  }
-
-  private validateReviewForSubmit(review: Review, reviewConfig: ReviewConfig): void {
-    if (!review.recommendation) {
-      throw new BadRequestException('Recommendation is required');
-    }
-
-    if (!review.commentsToAuthors?.trim()) {
-      throw new BadRequestException('Comments to authors are required');
-    }
-
-    if (reviewConfig.requireConfidence && review.confidence == null) {
-      throw new BadRequestException('Confidence score is required');
-    }
-
-    const dimensions = reviewConfig.scoreDimensions ?? [];
-    const scores = (review.scores ?? {}) as Record<string, number>;
-
-    for (const dimension of dimensions) {
-      const value = scores[dimension.key];
-      if (value == null) {
-        throw new BadRequestException(`Score for ${dimension.label ?? dimension.key} is required`);
-      }
-
-      const min = dimension.min ?? 1;
-      const max = dimension.max ?? 5;
-      if (value < min || value > max) {
-        throw new BadRequestException(
-          `Score for ${dimension.label ?? dimension.key} must be between ${min} and ${max}`,
-        );
-      }
     }
   }
 }

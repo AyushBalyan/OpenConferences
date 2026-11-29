@@ -36,7 +36,23 @@ vi.mock('@openconferences/db', () => ({
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
     callback({
       $queryRaw: lockRound,
-      reviewForm: { findFirst: async () => null },
+      // A form that asks for nothing, so these tests stay about locking and versions.
+      reviewForm: {
+        findFirst: async () => null,
+        findUnique: async () => ({
+          version: 1,
+          createdAt: new Date(0),
+          definition: {
+            criteria: [
+              { key: 'originality', label: 'Originality', min: 1, max: 5, required: false },
+            ],
+            recommendation: { required: false },
+            confidence: { required: false, min: 1, max: 5 },
+            commentsToAuthors: { required: false },
+            commentsToChairs: { required: false },
+          },
+        }),
+      },
       reviewRound: {
         findFirst: async () => ({ reviewsReleasedAt: new Date(), decisions: [] }),
         updateMany: transitionRound,

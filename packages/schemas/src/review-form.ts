@@ -87,3 +87,79 @@ export function parseReviewFormDefinition(stored: unknown): {
     ? { definition: parsed.data, valid: true }
     : { definition: STANDARD_REVIEW_FORM, valid: false };
 }
+
+export const updateReviewFormSchema = z.object({
+  /** The version the change was based on. A stale version is refused. */
+  version: z.number().int().positive(),
+  definition: reviewFormDefinitionSchema,
+});
+
+export type UpdateReviewFormInput = z.infer<typeof updateReviewFormSchema>;
+
+type ReviewAnswers = {
+  scores: unknown;
+  recommendation: string | null;
+  confidence: number | null;
+  commentsToAuthors: string | null;
+  commentsToChairs: string | null;
+};
+
+/**
+ * Everything that stops a review being submitted under a form, in words a
+ * reviewer can act on. Empty when the review is complete.
+ */
+export function reviewFormProblems(form: ReviewFormDefinition, review: ReviewAnswers): string[] {
+  const problems: string[] = [];
+  const scores =
+    review.scores && typeof review.scores === 'object'
+      ? (review.scores as Record<string, unknown>)
+      : {};
+
+  if (form.recommendation.required && !review.recommendation) {
+    problems.push('Recommendation is required');
+  }
+  if (form.commentsToAuthors.required && !review.commentsToAuthors?.trim()) {
+    problems.push('Comments to authors are required');
+  }
+  if (form.commentsToChairs.required && !review.commentsToChairs?.trim()) {
+    problems.push('Comments to the organisers are required');
+  }
+
+  if (review.confidence == null) {
+    if (form.confidence.required) problems.push('Confidence score is required');
+  } else if (
+    !Number.isInteger(review.confidence) ||
+    review.confidence < form.confidence.min ||
+    review.confidence > form.confidence.max
+  ) {
+    problems.push(
+      `Confidence must be a whole number between ${form.confidence.min} and ${form.confidence.max}`,
+    );
+  }
+
+  for (const criterion of form.criteria) {
+    const value = scores[criterion.key];
+    if (value == null) {
+      if (criterion.required) problems.push(`Score for ${criterion.label} is required`);
+      continue;
+    }
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value < criterion.min ||
+      value > criterion.max
+    ) {
+      problems.push(
+        `Score for ${criterion.label} must be a whole number between ${criterion.min} and ${criterion.max}`,
+      );
+    }
+  }
+
+  const known = new Set(form.criteria.map((criterion) => criterion.key));
+  const unknown = Object.keys(scores).filter((key) => !known.has(key));
+  if (unknown.length > 0) {
+    problems.push(`The review form has no criterion called ${unknown.join(', ')}`);
+  }
+
+  return problems;
+}

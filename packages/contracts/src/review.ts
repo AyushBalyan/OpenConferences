@@ -2,6 +2,7 @@ import { initContract } from '@ts-rest/core';
 import {
   invitationOperationSchema,
   reviewFormSchema,
+  updateReviewFormSchema,
   reviewerInvitationSchema,
   reviewCoordinationSchema,
   reviewerOverviewQuerySchema,
@@ -594,6 +595,21 @@ export const reviewContract = c.router({
       404: problemEnvelopeSchema,
     },
     summary: 'Read the review form new reviews are written against',
+  },
+  updateReviewForm: {
+    method: 'PUT',
+    path: '/conferences/:conferenceId/review-form',
+    pathParams: z.object({ conferenceId: z.string().uuid() }),
+    body: updateReviewFormSchema,
+    responses: {
+      200: reviewFormSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+      409: problemEnvelopeSchema,
+    },
+    summary: 'Change the review form by adding a version; earlier versions and reviews are kept',
   },
   getRebuttal: {
     method: 'GET',
