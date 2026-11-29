@@ -1,9 +1,10 @@
 import { effectiveConferenceStatus } from '@openconferences/schemas';
-import type { Conference, ConferenceStatus, Track } from '@openconferences/db';
+import type { Conference, ConferenceStatus, Organization, Track } from '@openconferences/db';
 import type {
   BlindingMode as SchemaBlindingMode,
   ConferenceDto,
   ConferenceStatus as SchemaConferenceStatus,
+  OrganizationDto,
   RoleKind as SchemaRoleKind,
   BillingFeeSchedule,
 } from '@openconferences/schemas';
@@ -61,6 +62,23 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
   };
 }
 
+export function mapOrganization(organization: Organization): OrganizationDto {
+  return {
+    id: organization.id,
+    slug: organization.slug,
+    name: organization.name,
+    legalName: organization.legalName,
+    address: organization.address,
+    taxNumber: organization.taxNumber,
+    timeZone: organization.timeZone,
+    locale: organization.locale,
+    contactEmail: organization.contactEmail,
+    senderName: organization.senderName,
+    createdAt: organization.createdAt.toISOString(),
+    updatedAt: organization.updatedAt.toISOString(),
+  };
+}
+
 export function mapConference(
   conference: Conference,
   myRoles: SchemaRoleKind[] = [],
@@ -84,6 +102,11 @@ export function mapConference(
     registrationDueAt: toIso(conference.registrationDueAt),
     reviewConfig: parseReviewConfig(conference.reviewConfig),
     feeSchedule: parseFeeSchedule(conference.feeSchedule),
+    contactEmail: conference.contactEmail,
+    websiteUrl: conference.websiteUrl,
+    timeZone: conference.timeZone,
+    locale: conference.locale,
+    invoicePrefix: conference.invoicePrefix,
     version: conference.version,
     myRoles,
     createdAt: conference.createdAt.toISOString(),

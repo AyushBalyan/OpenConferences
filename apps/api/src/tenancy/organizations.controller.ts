@@ -9,6 +9,7 @@ import { RequireRole } from '../common/decorators/require-role.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import type { RoleKind } from '@openconferences/db';
 import { OrganizationService } from './organization.service';
+import { mapOrganization } from './tenancy.mapper';
 
 @Controller()
 @UseGuards(AuthGuard, MembershipGuard)
@@ -30,13 +31,7 @@ export class OrganizationsController {
       const org = await this.organizations.create(user.id, body, roles);
       return {
         status: 201 as const,
-        body: {
-          id: org.id,
-          slug: org.slug,
-          name: org.name,
-          createdAt: org.createdAt.toISOString(),
-          updatedAt: org.updatedAt.toISOString(),
-        },
+        body: mapOrganization(org),
       };
     });
   }
@@ -47,13 +42,7 @@ export class OrganizationsController {
       const org = await this.organizations.getById(user.id, params.id, roles);
       return {
         status: 200 as const,
-        body: {
-          id: org.id,
-          slug: org.slug,
-          name: org.name,
-          createdAt: org.createdAt.toISOString(),
-          updatedAt: org.updatedAt.toISOString(),
-        },
+        body: mapOrganization(org),
       };
     });
   }
@@ -62,16 +51,10 @@ export class OrganizationsController {
   @RequireRole('ORG_ADMIN', 'PLATFORM_ADMIN')
   update(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(organizationsContract.update, async ({ params, body }) => {
-      const org = await this.organizations.update(user.id, params.id, body.name, roles);
+      const org = await this.organizations.update(user.id, params.id, body, roles);
       return {
         status: 200 as const,
-        body: {
-          id: org.id,
-          slug: org.slug,
-          name: org.name,
-          createdAt: org.createdAt.toISOString(),
-          updatedAt: org.updatedAt.toISOString(),
-        },
+        body: mapOrganization(org),
       };
     });
   }

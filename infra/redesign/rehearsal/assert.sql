@@ -39,3 +39,27 @@ BEGIN
     RAISE EXCEPTION 'Existing conference columns changed: %', problem;
   END IF;
 END $$;
+
+-- 3. Profiles (step 1): every existing organisation has a time zone and a
+--    locale, and no existing row was given a profile it did not have.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM organizations
+  WHERE "timeZone" <> 'UTC' OR locale <> 'en'
+     OR "legalName" IS NOT NULL OR address IS NOT NULL OR "taxNumber" IS NOT NULL
+     OR "contactEmail" IS NOT NULL OR "senderName" IS NOT NULL;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation(s) were given profile values by a migration', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM conferences
+  WHERE "contactEmail" IS NOT NULL OR "websiteUrl" IS NOT NULL OR "timeZone" IS NOT NULL
+     OR locale IS NOT NULL OR "invoicePrefix" IS NOT NULL;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% conference(s) were given profile values by a migration', problem;
+  END IF;
+END $$;

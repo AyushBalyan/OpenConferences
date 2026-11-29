@@ -27,7 +27,13 @@ Nothing yet. Phase 2 adds here every column, table and trigger it stops using bu
 
 ## Values to copy from the server environment
 
-Nothing yet. Phase 2 adds here every setting that moves from a deployment variable to an organisation or a conference, with the script that copies the live value.
+Each of these moves from a deployment variable or a fixed value in code to an organisation or a conference. The existing organisation and its conferences need today's value written in, so they behave as they do now. The step that switches the reader over writes the script.
+
+| Today                                                      | Goes to                    | Reader switches in |
+| ---------------------------------------------------------- | -------------------------- | ------------------ |
+| `MAIL_CONTACT_EMAIL`                                       | Conference contact address | Step 7b            |
+| `MAIL_FROM_NAME`                                           | Organisation sender name   | Step 7b            |
+| The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone     | Step 8b            |
 
 ## Old addresses and fields to retire with `apps/web`
 

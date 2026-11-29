@@ -8,6 +8,7 @@ import type { Conference, ConferenceStatus, RoleKind } from '@openconferences/db
 import { generateId, withTenantContext } from '@openconferences/db';
 import type {
   CreateConferenceInput,
+  UpdateConferenceInput,
   UpdateConferenceSettingsInput,
   ConferenceDto,
   ConferenceListDto,
@@ -247,7 +248,7 @@ export class ConferenceService {
   async updateMetadata(
     actorUserId: string,
     conferenceId: string,
-    data: { name?: string; slug?: string },
+    data: UpdateConferenceInput,
     userRoles: RoleKind[],
   ) {
     if (maxRoleRank(userRoles) < maxRoleRank(['ORGANIZER'])) {
@@ -269,6 +270,11 @@ export class ConferenceService {
             data: {
               ...(data.name !== undefined ? { name: data.name } : {}),
               ...(data.slug !== undefined ? { slug: data.slug } : {}),
+              ...(data.contactEmail !== undefined ? { contactEmail: data.contactEmail } : {}),
+              ...(data.websiteUrl !== undefined ? { websiteUrl: data.websiteUrl } : {}),
+              ...(data.timeZone !== undefined ? { timeZone: data.timeZone } : {}),
+              ...(data.locale !== undefined ? { locale: data.locale } : {}),
+              ...(data.invoicePrefix !== undefined ? { invoicePrefix: data.invoicePrefix } : {}),
               version: { increment: 1 },
             },
           }),

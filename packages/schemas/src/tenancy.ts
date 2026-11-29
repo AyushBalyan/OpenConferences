@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema } from './pagination.js';
+import { conferenceProfileSchema, organizationProfileSchema } from './profile.js';
 
 export const roleKindSchema = z.enum([
   'PLATFORM_ADMIN',
@@ -36,17 +37,21 @@ export const createOrganizationSchema = z.object({
   name: z.string().min(1).max(255),
 });
 
-export const updateOrganizationSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-});
+export const updateOrganizationSchema = z
+  .object({
+    name: z.string().min(1).max(255).optional(),
+  })
+  .merge(organizationProfileSchema.partial());
 
-export const organizationSchema = z.object({
-  id: z.string().uuid(),
-  slug: z.string(),
-  name: z.string(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
+export const organizationSchema = z
+  .object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .merge(organizationProfileSchema);
 
 export const feeScheduleSchema = z.object({
   currency: z.string().length(3),
@@ -97,10 +102,12 @@ export const createConferenceSchema = z.object({
   blindingMode: blindingModeSchema.optional(),
 });
 
-export const updateConferenceSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  slug: slugSchema.optional(),
-});
+export const updateConferenceSchema = z
+  .object({
+    name: z.string().min(1).max(255).optional(),
+    slug: slugSchema.optional(),
+  })
+  .merge(conferenceProfileSchema.partial());
 
 export const updateConferenceSettingsSchema = z
   .object({
@@ -130,6 +137,11 @@ export const conferenceSchema = z.object({
   registrationDueAt: z.string().datetime().nullable(),
   reviewConfig: reviewConfigSchema,
   feeSchedule: feeScheduleSchema,
+  contactEmail: z.string().nullable(),
+  websiteUrl: z.string().nullable(),
+  timeZone: z.string().nullable(),
+  locale: z.string().nullable(),
+  invoicePrefix: z.string().nullable(),
   version: z.number().int(),
   myRoles: z.array(roleKindSchema),
   createdAt: z.string().datetime(),
@@ -250,6 +262,9 @@ export type BlindingMode = z.infer<typeof blindingModeSchema>;
 export type ConferenceDto = z.infer<typeof conferenceSchema>;
 export type ConferenceListDto = z.infer<typeof conferenceListSchema>;
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
+export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
+export type OrganizationDto = z.infer<typeof organizationSchema>;
+export type UpdateConferenceInput = z.infer<typeof updateConferenceSchema>;
 export type CreateConferenceInput = z.infer<typeof createConferenceSchema>;
 export type UpdateConferenceSettingsInput = z.infer<typeof updateConferenceSettingsSchema>;
 export type CreateTrackInput = z.infer<typeof createTrackSchema>;
