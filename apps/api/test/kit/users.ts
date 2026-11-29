@@ -10,7 +10,10 @@ export type SessionUser = { userId: string; cookie: string };
 export type CreateUserOptions = {
   /** Defaults to true. Pass false to test the unverified-address paths. */
   emailVerified?: boolean;
-  /** Marks the account as having email codes on, which privileged routes require. */
+  /**
+   * Marks the account as having email codes on, which privileged routes
+   * require. It is set after signing in, so the sign-in itself needs no code.
+   */
   twoFactorEnabled?: boolean;
 };
 
@@ -32,7 +35,6 @@ export async function createUserWithSession(
       email,
       name,
       emailVerified: options.emailVerified ?? true,
-      twoFactorEnabled: options.twoFactorEnabled ?? false,
       accounts: {
         create: {
           id: generateId(),
@@ -51,6 +53,10 @@ export async function createUserWithSession(
 
   if (signIn.status !== 200) {
     throw new Error(`Sign-in failed for ${email}: ${signIn.status} ${JSON.stringify(signIn.body)}`);
+  }
+
+  if (options.twoFactorEnabled) {
+    await prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
   }
 
   return { userId, cookie: cookieHeader(signIn.headers['set-cookie']) };
