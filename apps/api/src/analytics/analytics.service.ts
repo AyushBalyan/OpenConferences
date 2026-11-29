@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
-import { Prisma, withTenantContext } from '@openconferences/db';
+import { Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
 import { effectiveReviewDeadline } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
@@ -390,7 +390,7 @@ export class AnalyticsService {
         ]);
         const { acceptedPaperIds, ...paperMetrics } = aggregatePaperAnalytics(
           papers,
-          conference.reviewDueAt,
+          phaseClosesAt(conference, 'REVIEW'),
           minimumReviewsFor(conference),
           now,
         );

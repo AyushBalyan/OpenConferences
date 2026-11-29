@@ -374,7 +374,10 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           useValue: {
             loadConference: async (userId: string, conferenceId: string) =>
               withTenantContext({ userId, conferenceId }, (tx) =>
-                tx.conference.findFirstOrThrow({ where: { id: conferenceId } }),
+                tx.conference.findFirstOrThrow({
+                  where: { id: conferenceId },
+                  include: { phases: true },
+                }),
               ),
           },
         },

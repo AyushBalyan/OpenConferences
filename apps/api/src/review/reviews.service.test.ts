@@ -27,6 +27,10 @@ const {
   readRound: vi.fn(),
 }));
 vi.mock('@openconferences/db', () => ({
+  phaseClosesAt: (
+    conference: { phases: { kind: string; closesAt: Date | null }[] },
+    kind: string,
+  ) => conference.phases.find((phase) => phase.kind === kind)?.closesAt ?? null,
   generateId: () => 'test-id',
   Prisma: { DbNull: 'DbNull' },
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
@@ -73,6 +77,7 @@ function service(_status: string, blindingMode = 'DOUBLE') {
         organizationId: 'org',
         name: 'Test Conference',
         reviewConfig: {},
+        phases: [],
         blindingMode,
       }),
     } as never,

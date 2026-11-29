@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { withTenantContext } from '@openconferences/db';
+import { withTenantContext, phaseClosesAt } from '@openconferences/db';
 import { effectiveReviewDeadline } from '@openconferences/schemas';
 import { IntegrationStore } from './integration.store';
 import type { IntegrationPrincipal } from './integration.security';
@@ -56,7 +56,8 @@ export class ReviewerCoverageService {
             (a) =>
               !a.review?.submittedAt &&
               a.status !== 'COMPLETED' &&
-              effectiveReviewDeadline(a, cycle?.reviewDueAt, conference.reviewDueAt) < now,
+              effectiveReviewDeadline(a, cycle?.reviewDueAt, phaseClosesAt(conference, 'REVIEW')) <
+                now,
           ).length;
           return [
             {

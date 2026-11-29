@@ -8,7 +8,7 @@ import {
   type ConferenceSettingKey,
   type ConferenceSettings,
 } from '@openconferences/schemas';
-import type { Prisma } from '@prisma/client';
+import type { Conference, Prisma } from '@prisma/client';
 
 /**
  * Everything about a conference that decides how the product behaves for it:
@@ -101,10 +101,59 @@ export async function loadConferenceRuntime(
   return conferenceRuntimeFrom(conference, conference.organization);
 }
 
+type PhaseRow = { kind: string; opensAt: Date | null; closesAt: Date | null };
+type WithPhases = { phases: readonly PhaseRow[] };
+
+/** Add to a conference query to load its phases with it. */
+export const conferencePhasesSelect = {
+  select: { kind: true, opensAt: true, closesAt: true },
+} satisfies Prisma.Conference$phasesArgs;
+
+/**
+ * The date columns that phases replace. They stay in the database until
+ * cutover, but code reads `phases` instead: see `ConferenceRecord`.
+ */
+export type LegacyConferenceDateColumn =
+  | 'cfpOpensAt'
+  | 'cfpClosesAt'
+  | 'biddingOpensAt'
+  | 'biddingClosesAt'
+  | 'reviewDueAt'
+  | 'rebuttalDueAt'
+  | 'decisionDueAt'
+  | 'cameraReadyDueAt'
+  | 'registrationDueAt';
+
+/**
+ * A conference as the services use it: its phases come with it, and the old
+ * date columns are hidden so that reading one is a type error.
+ */
+export type ConferenceRecord = Omit<Conference, LegacyConferenceDateColumn> & {
+  phases: PhaseRow[];
+};
+
 /** The dates of one phase, or null when the conference does not have it. */
-export function phaseOf(
-  runtime: Pick<ConferenceRuntime, 'phases'>,
-  kind: ConferencePhaseKind,
-): ConferencePhaseDates | null {
-  return runtime.phases.find((phase) => phase.kind === kind) ?? null;
+export function phaseOf(conference: WithPhases, kind: ConferencePhaseKind): PhaseRow | null {
+  return conference.phases.find((phase) => phase.kind === kind) ?? null;
+}
+
+/** When a phase closes, or null when it has no closing date or does not exist. */
+export function phaseClosesAt(conference: WithPhases, kind: ConferencePhaseKind): Date | null {
+  return phaseOf(conference, kind)?.closesAt ?? null;
+}
+
+/** When a phase opens, or null when it has no opening date or does not exist. */
+export function phaseOpensAt(conference: WithPhases, kind: ConferencePhaseKind): Date | null {
+  return phaseOf(conference, kind)?.opensAt ?? null;
+}
+
+/** The submission window in the shape the status rule takes. */
+export function submissionWindowOf<S extends string>(
+  conference: WithPhases & { status: S },
+): { status: S; cfpOpensAt: Date | null; cfpClosesAt: Date | null } {
+  return {
+    status: conference.status,
+    cfpOpensAt: phaseOpensAt(conference, 'SUBMISSION'),
+    cfpClosesAt: phaseClosesAt(conference, 'SUBMISSION'),
+  };
 }

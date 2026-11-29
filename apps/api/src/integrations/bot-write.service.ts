@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import { Prisma, withTenantContext } from '@openconferences/db';
+import { Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
 import { botAssignmentSchema, type BotCreateAssignment } from '@openconferences/schemas';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { CoiCheckService } from '../review/coi-check.service';
@@ -247,8 +247,8 @@ export class BotWriteService {
             organizationId: p.organizationId,
             conferenceId: p.conferenceId,
             paperId: paper.id,
-            reviewDueAt: conference.reviewDueAt,
-            rebuttalDueAt: conference.rebuttalDueAt,
+            reviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+            rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE'),
           });
           if (input.cycleId && input.cycleId !== round.id) {
             const supplied = await tx.reviewRound.findFirst({

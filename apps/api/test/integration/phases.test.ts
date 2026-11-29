@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { loadConferenceRuntime, phaseOf, prisma, withTenantContext } from '@openconferences/db';
+import {
+  loadConferenceRuntime,
+  phaseOf,
+  prisma,
+  submissionWindowOf,
+  withTenantContext,
+} from '@openconferences/db';
+import { effectiveConferenceStatus } from '@openconferences/schemas';
 import {
   asApiRole,
   bootTestApp,
@@ -416,6 +423,34 @@ describe('Conference phases', () => {
       );
       expect(changed.status).toBe(403);
     });
+  });
+
+  it('gives the same status from the database rule as from the code', async () => {
+    const shapes: ConferenceOverrides[] = [
+      { status: 'CFP_OPEN', cfpOpensAt: inDays(-5), cfpClosesAt: inDays(5) },
+      { status: 'CFP_OPEN', cfpOpensAt: inDays(-10), cfpClosesAt: inDays(-1) },
+      { status: 'CFP_OPEN', cfpOpensAt: inDays(2), cfpClosesAt: inDays(9) },
+      { status: 'CFP_OPEN', cfpOpensAt: null, cfpClosesAt: inDays(9) },
+      { status: 'CFP_OPEN', cfpOpensAt: null, cfpClosesAt: null },
+      { status: 'DRAFT', cfpOpensAt: inDays(-5), cfpClosesAt: inDays(5) },
+      { status: 'CFP_CLOSED', cfpOpensAt: inDays(-5), cfpClosesAt: inDays(5) },
+    ];
+
+    for (const shape of shapes) {
+      const conference = await conferenceWith('default', shape);
+      const stored = await prisma.conference.findUniqueOrThrow({
+        where: { id: conference.id },
+        include: { phases: true },
+      });
+
+      const [fromDatabase] = await prisma.$queryRaw<{ status: string }[]>`
+        SELECT status::text FROM app_resolve_conference_by_author_join_token(
+          ${stored.authorJoinToken}::uuid
+        )
+      `;
+
+      expect(fromDatabase?.status).toBe(effectiveConferenceStatus(submissionWindowOf(stored)));
+    }
   });
 
   it('is part of what the API and the worker load for a conference', async () => {
