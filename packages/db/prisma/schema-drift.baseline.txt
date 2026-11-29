@@ -1,0 +1,15 @@
+[*] Changed the `conference_updates` table
+  [-] Removed foreign key on columns (conferenceId)
+  [-] Removed foreign key on columns (organizationId)
+  [*] Altered column `createdAt`
+  [+] Added foreign key on columns (organizationId)
+  [+] Added foreign key on columns (conferenceId)
+[*] Changed the `payments` table
+  [-] Removed foreign key on columns (refundOfPaymentId)
+  [+] Added foreign key on columns (refundOfPaymentId)
+[*] Changed the `review_rounds` table
+  [*] Altered column `reviewsReleasedAt`
+[*] Changed the `reviewer_reminder_digests` table
+  [*] Altered column `updatedAt`
+[*] Changed the `users` table
+  [+] Added unique index on columns (email)

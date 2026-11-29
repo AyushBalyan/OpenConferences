@@ -102,11 +102,25 @@ When a later phase needs them, any local Redis on port 6379 and MinIO on port 90
 
 ## Tests
 
-- `pnpm test` in a package runs its unit tests. The guard tests need no database.
-- API tests that need Postgres run against the local test database, never the redesign database and never production: `infra/testing/local-test-db.sh test`.
+- `pnpm test` in a package runs its tests. In `apps/api` that means the integration tests, which need a database, so run them through the script below.
+- API tests run against the local test database, never the redesign database and never production: `infra/testing/local-test-db.sh test`. Add a file path to run one file. The script also prepares four separately named databases that some test files insist on; without them those files are skipped without a word.
+- Tests that sign in need Redis on `127.0.0.1:6379`. Without it they fail locally and are checked by CI.
+- New API tests start from the shared helpers in `apps/api/test/kit` (see its README).
+
+## Safety checks
+
+| Check               | Command                                       | What it catches                                                                                        |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Access rules        | part of the API tests (`rls-catalog.test.ts`) | A table with no row-level security, or no rule for one of the two database roles                       |
+| Schema file         | `pnpm db:schema:drift`                        | A migration and `schema.prisma` that disagree. Migrations are written by hand, so nothing else notices |
+| Migration rehearsal | `infra/redesign/rehearse-migrations.sh`       | A redesign migration that fails on existing data or changes how an existing conference is stored       |
+
+The rehearsal builds a scratch database with only the migrations production has, loads invented conferences in the shapes the audit found, applies the redesign's migrations and runs `infra/redesign/rehearsal/assert.sql`. A step that adds a backfill adds its rows to `fixture.sql` and its checks to `assert.sql`.
+
+Migrations are written by hand (or with `prisma migrate diff`) and applied with `pnpm redesign:db migrate`. `prisma migrate dev` does not work here.
 
 ## Continuous integration
 
-`.github/workflows/redesign-ci.yml` runs on every pull request into `redesign`: lint, typecheck and tests, against throwaway containers on the runner. It builds no image and deploys nothing. The workflows that release `main` are separate files, limited to `main`, and unchanged.
+`.github/workflows/redesign-ci.yml` runs on every pull request into `redesign`: the three safety checks above, lint, typecheck and tests, against throwaway containers on the runner. It builds no image and deploys nothing. The workflows that release `main` are separate files, limited to `main`, and unchanged.
 
 Browser tests are not part of it yet. They are added when `apps/web-v2` has screens to test (Phase 4).
