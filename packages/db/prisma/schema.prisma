@@ -217,7 +217,6 @@ model Organization {
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
 
-  users                 User[]
   conferences           Conference[]
   memberships           Membership[]
   tracks                Track[]
@@ -260,13 +259,14 @@ model User {
   emailVerified                 Boolean                           @default(false)
   image                         String?
   twoFactorEnabled              Boolean?
-  organizationId                String?                           @db.Uuid
+  // The column users."organizationId" still exists in the database and is left
+  // out here on purpose: a person belongs to an organisation only through a
+  // membership. It is dropped after cutover (docs/redesign/CUTOVER.md).
   version                       Int                               @default(0)
   createdAt                     DateTime                          @default(now())
   updatedAt                     DateTime                          @updatedAt
   deletedAt                     DateTime?
 
-  organization                 Organization?         @relation(fields: [organizationId], references: [id])
   sessions                     Session[]
   accounts                     Account[]
   twoFactor                    TwoFactor?

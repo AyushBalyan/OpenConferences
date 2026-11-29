@@ -12,4 +12,6 @@
 [*] Changed the `reviewer_reminder_digests` table
   [*] Altered column `updatedAt`
 [*] Changed the `users` table
+  [-] Removed foreign key on columns (organizationId)
+  [-] Removed column `organizationId`
   [+] Added unique index on columns (email)
