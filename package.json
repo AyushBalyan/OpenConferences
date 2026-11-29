@@ -18,6 +18,7 @@
     "infra:down": "docker compose down",
     "db:migrate": "pnpm --filter @openconferences/db migrate:dev",
     "db:migrate:deploy": "pnpm --filter @openconferences/db migrate:deploy",
+    "db:schema:drift": "pnpm --filter @openconferences/db schema:drift",
     "db:seed": "pnpm --filter @openconferences/db seed",
     "db:studio": "pnpm --filter @openconferences/db studio",
     "mail:test": "pnpm --filter @openconferences/worker mail:test",

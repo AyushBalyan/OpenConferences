@@ -52,3 +52,6 @@ packages/db/prisma/*.db-journal
 # Isolated reviewer verification builds
 apps/web/.next-reviewer-test/
 apps/web/.next-reviewer-build/
+
+# Scratch copy of the migrations used by infra/redesign/rehearse-migrations.sh
+packages/db/.rehearsal/
