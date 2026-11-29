@@ -118,6 +118,9 @@ jobs:
           REHEARSAL_SERVER: postgresql://openconferences:openconferences@localhost:5432
         run: infra/redesign/rehearse-migrations.sh
 
+      - name: No customer name written into the code
+        run: infra/redesign/name-search.sh
+
       - name: Lint
         run: pnpm lint
 

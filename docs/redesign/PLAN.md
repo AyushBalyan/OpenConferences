@@ -57,6 +57,8 @@ Apply the audit to the backend. Work through it one building block at a time. Th
 
 **Exit criteria:** a conference created with default settings and all modules off passes the full lifecycle test from call for papers to decisions, the same test passes with registration switched on, and a search of the codebase finds no conference or organiser name.
 
+**Met on 2026-11-29.** `apps/api/test/integration/lifecycle.test.ts` drives a default conference from creation to decisions, then the same conference with registration on through to a paid registration, and a legacy conference unchanged. `infra/redesign/name-search.sh` runs in CI and finds no customer name in the new code. What Phase 2 left for cutover is in `CUTOVER.md`. Held for discussion: reviewer invitations (P3-10) and the reviewer assignment workspace (P3-9).
+
 ## Phase 3: Design
 
 Agree the structure and the visual system before building screens.

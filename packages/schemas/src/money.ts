@@ -20,7 +20,7 @@ export function majorAmount(amountMinor: number, currency: string): number {
   return amountMinor / 10 ** minorUnitDigits(currency);
 }
 
-/** For example "150.00 USD". Used in emails and logs, where no locale is known. */
+/** The amount with its decimals, then the currency code. Used in emails and logs, where no locale is known. */
 export function formatMoney(amountMinor: number, currency: string): string {
   return `${majorAmount(amountMinor, currency).toFixed(minorUnitDigits(currency))} ${currency}`;
 }
