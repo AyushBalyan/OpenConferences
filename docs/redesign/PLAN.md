@@ -65,7 +65,7 @@ Agree the structure and the visual system before building screens.
 
 - Information architecture: the navigation and screen list for each role, built from the tasks by role in `SCREEN_INVENTORY.md`.
 - A plan for the reviewer assignment workspace: one place for assigning, tracking and chasing reviews, replacing the five screens that share that work today. This is planned before any of its screens is designed.
-- A decision on how reviewer invitations work, after discussion with the owner.
+- A decision on how reviewer invitations work, after discussion with the owner. **Decided on 2026-11-29 (decision D20).**
 - Roles and permissions, including what a chair may do.
 - Design tokens for both visual styles and every theme (decision D9).
 - Core components, each with its states documented.

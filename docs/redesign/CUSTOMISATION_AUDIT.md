@@ -49,7 +49,9 @@ The current web app is being replaced, so for its 241 findings the verdict says 
 
 ## Decisions
 
-**Decided by the owner on 2026-11-29 (decision D15):** every proposal below is accepted, except item 10. Item 10 is part of how reviewer invitations work, which the owner wants discussed as a whole before anything is decided (card P3-10).
+**Decided by the owner on 2026-11-29 (decision D15):** every proposal below is accepted, except item 10. Item 10 is part of how reviewer invitations work, which the owner wanted discussed as a whole before anything was decided (card P3-10).
+
+**Item 10 decided on 2026-11-29 (decision D20):** not as proposed. Signing in from an invitation link accepts pending invitations from that link's organisation only. Signing in without a link lists pending invitations to accept or decline, and accepts none.
 
 Each item names the finding to start from. The proposal is what the tables below assume.
 
