@@ -14,7 +14,12 @@
 import PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import type { NotificationTemplate } from '@openconferences/db';
-import { generateId, renderEmailTemplate, withTenantContext } from '@openconferences/db';
+import {
+  generateId,
+  renderEmailTemplate,
+  resolveNotificationTemplate,
+  withTenantContext,
+} from '@openconferences/db';
 import { NOTIFICATION_SEND_JOB_NAME, type NotificationJobPayload } from '@openconferences/schemas';
 import { createMailerAdapter } from './mailer.js';
 import { processNotificationJob } from './notification.js';
@@ -25,33 +30,15 @@ async function resolveActiveTemplate(
   organizationId: string | null | undefined,
   key: string,
 ): Promise<NotificationTemplate> {
-  const orgTemplate = organizationId
-    ? await withTenantContext({}, async (tx) =>
-        tx.notificationTemplate.findFirst({
-          where: { organizationId, key, isActive: true },
-          orderBy: { version: 'desc' },
-        }),
-      )
-    : null;
-
-  if (orgTemplate) {
-    return orgTemplate;
-  }
-
-  const platformTemplate = await withTenantContext({}, async (tx) =>
-    tx.notificationTemplate.findFirst({
-      where: { organizationId: null, key, isActive: true },
-      orderBy: { version: 'desc' },
-    }),
+  const resolved = await withTenantContext({}, (tx) =>
+    resolveNotificationTemplate(tx, { key, organizationId }),
   );
-
-  if (!platformTemplate) {
+  if (resolved.status !== 'found') {
     throw new Error(
       `Template "${key}" not found. Run: pnpm db:seed (or pnpm --filter @openconferences/db exec prisma migrate deploy)`,
     );
   }
-
-  return platformTemplate;
+  return resolved.template;
 }
 
 function buildSampleContext(templateKey: string, webUrl: string): Record<string, string> {

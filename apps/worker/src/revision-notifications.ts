@@ -4,6 +4,7 @@ import {
   prismaQueueAdapter,
   renderEmailTemplate,
   type Prisma,
+  resolveNotificationTemplate,
 } from '@openconferences/db';
 import { NOTIFICATION_SEND_JOB_NAME } from '@openconferences/schemas';
 
@@ -40,17 +41,16 @@ export async function enqueueRevisionNotifications(
     const idempotencyKey = `${recipient.key}-${versionId}`;
     if (await tx.emailSuppression.findUnique({ where: { email: to } })) continue;
     if (await tx.notificationLog.findUnique({ where: { idempotencyKey } })) continue;
-    const templates = await tx.notificationTemplate.findMany({
-      where: {
-        key: recipient.key,
-        isActive: true,
-        OR: [{ organizationId: paper.organizationId }, { organizationId: null }],
-      },
-      orderBy: { version: 'desc' },
+    const resolved = await resolveNotificationTemplate(tx, {
+      key: recipient.key,
+      organizationId: paper.organizationId,
+      conferenceId: paper.conferenceId,
     });
-    const template =
-      templates.find((item) => item.organizationId === paper.organizationId) ?? templates[0];
-    if (!template) throw new Error(`Missing notification template: ${recipient.key}`);
+    if (resolved.status === 'switched_off') continue;
+    if (resolved.status === 'missing') {
+      throw new Error(`Missing notification template: ${recipient.key}`);
+    }
+    const template = resolved.template;
     const subject = renderEmailTemplate(template.subject, context, 'subject');
     const html = renderEmailTemplate(template.bodyHtml, context, 'html');
     const text = template.bodyText

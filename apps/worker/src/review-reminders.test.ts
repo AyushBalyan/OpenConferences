@@ -13,6 +13,7 @@ vi.mock('@openconferences/db', async (importOriginal) => {
     // The real renderer and name helper, so the test reads what is actually sent.
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    resolveNotificationTemplate: actual.resolveNotificationTemplate,
     conferencePhasesSelect: actual.conferencePhasesSelect,
     phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
@@ -22,11 +23,17 @@ vi.mock('@openconferences/db', async (importOriginal) => {
         emailSuppression: { findUnique: async () => null },
         notificationLog: { findUnique: async () => null, create: mocks.create },
         notificationTemplate: {
-          findFirst: async () => ({
-            subject: 'Reminder',
-            bodyHtml: 'Dear Dr. {{reviewerName}}, {{dueAt}} {{reviewUrl}}',
-            version: 2,
-          }),
+          // A platform template: no organisation and no conference.
+          findMany: async () => [
+            {
+              organizationId: null,
+              conferenceId: null,
+              enabled: true,
+              subject: 'Reminder',
+              bodyHtml: 'Dear Dr. {{reviewerName}}, {{dueAt}} {{reviewUrl}}',
+              version: 2,
+            },
+          ],
         },
       }),
   };

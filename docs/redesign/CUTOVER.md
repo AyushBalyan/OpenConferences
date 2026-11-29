@@ -60,6 +60,10 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 | `REGISTRATION_ADDITIONAL_GRACE_DAYS`                       | Conference setting `registration.graceDays`. Used as the fallback until a conference sets its own (`apps/api/src/tenancy/conference-settings.ts`) | Done in step 2b; copy the value and remove the variable at cutover |
 | The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone                                                                                                                            | Step 8b                                                            |
 
+## Check on the real copy before the day
+
+- Migration `20261129200000_notification_template_scopes` stops if the platform has two email templates with the same key and version. The rehearsal on invented data cannot show this; the rehearsal on a copy of production (P6-1) will. If it stops, keep the newest of each pair and run it again.
+
 ## Old addresses and fields to retire with `apps/web`
 
 Every API field and address kept only so the current web app, or the payment account in use today, keeps working.

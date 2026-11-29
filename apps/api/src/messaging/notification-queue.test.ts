@@ -50,13 +50,13 @@ describe('retrying notification scheduling', () => {
     db.notificationLog.findUnique.mockResolvedValue(null);
     db.notificationLog.create.mockResolvedValue({ id: 'log-1' });
     const sendNotification = vi.fn().mockRejectedValue(new Error('Queue unavailable'));
-    const resolveActiveTemplate = vi.fn().mockResolvedValue({
+    const resolveForSending = vi.fn().mockResolvedValue({
       subject: 'Receipt',
       bodyHtml: '<p>Receipt</p>',
       version: 2,
     });
     const service = new NotificationService(
-      { resolveActiveTemplate } as never,
+      { resolveForSending } as never,
       { sendNotification } as never,
     );
     await expect(service.enqueue(input)).rejects.toThrow('Queue unavailable');
@@ -69,7 +69,7 @@ describe('retrying notification scheduling', () => {
     const html = '<a href="https://example.test/decline#token=synthetic-secret">Decline</a>';
     const service = new NotificationService(
       {
-        resolveActiveTemplate: vi.fn().mockResolvedValue({
+        resolveForSending: vi.fn().mockResolvedValue({
           subject: 'Invitation',
           bodyHtml: html,
           bodyText: 'synthetic-secret',
@@ -93,7 +93,7 @@ describe('retrying notification scheduling', () => {
     const sendNotification = vi.fn().mockResolvedValue('job-1');
     const service = new NotificationService(
       {
-        resolveActiveTemplate: vi.fn().mockResolvedValue({
+        resolveForSending: vi.fn().mockResolvedValue({
           subject: 'Custom invitation',
           bodyHtml: '<p>Original organization branding</p>',
           bodyText: 'Original plain text',

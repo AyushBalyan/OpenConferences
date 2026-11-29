@@ -8,12 +8,12 @@ type DbClient = Pick<PrismaClient, 'notificationTemplate'>;
 export async function syncPlatformNotificationTemplates(client: DbClient): Promise<void> {
   for (const template of PLATFORM_NOTIFICATION_TEMPLATES) {
     await client.notificationTemplate.updateMany({
-      where: { organizationId: null, key: template.key },
+      where: { organizationId: null, conferenceId: null, key: template.key },
       data: { isActive: false },
     });
 
     const existing = await client.notificationTemplate.findFirst({
-      where: { organizationId: null, key: template.key, version: 2 },
+      where: { organizationId: null, conferenceId: null, key: template.key, version: 2 },
     });
 
     if (existing) {
