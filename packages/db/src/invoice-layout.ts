@@ -1,3 +1,4 @@
+import { majorAmount, minorUnitDigits } from '@openconferences/schemas';
 /** Shared, platform-independent invoice layout for API, worker and local previews. */
 type TextOptions = {
   width?: number;
@@ -169,7 +170,7 @@ export function drawRegistrationInvoice(
     doc.moveTo(x, y).lineTo(end, y).lineWidth(weight).strokeColor(color).stroke();
   const label = (value: string, x: number, y: number, opts: TextOptions = {}) =>
     text(value, x, y, 9, { bold: true, ...opts });
-  const amount = `${input.currency} ${(input.amountMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const amount = `${input.currency} ${majorAmount(input.amountMinor, input.currency).toLocaleString('en-US', { minimumFractionDigits: minorUnitDigits(input.currency), maximumFractionDigits: minorUnitDigits(input.currency) })}`;
   doc
     .roundedRect(28, 26, W - 56, H - 52, 20)
     .lineWidth(1.1)

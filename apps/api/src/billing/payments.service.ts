@@ -1,3 +1,4 @@
+import { formatMoney } from '@openconferences/schemas';
 import {
   BadRequestException,
   ConflictException,
@@ -28,7 +29,6 @@ import { PaymentProviderRegistry } from './payment-provider.registry';
 import { RegistrationsService } from './registrations.service';
 import { InvoicesService } from './invoices.service';
 import { parseFeeSchedule } from './fee-resolver';
-import { RazorpayProvider } from './razorpay.provider';
 import type { ParsedWebhookEvent } from './payment-provider.interface';
 
 @Injectable()
@@ -43,7 +43,6 @@ export class PaymentsService {
     private readonly notifications: NotificationPublisher,
     private readonly queue: QueueService,
     private readonly invoices: InvoicesService,
-    private readonly razorpay: RazorpayProvider,
   ) {}
 
   async initiatePayment(
@@ -268,15 +267,19 @@ export class PaymentsService {
     if (!payment?.providerOrderId) throw new NotFoundException('Payment order not found');
     // Use the order ID saved by the server, never an untrusted client ID in isolation.
     if (
-      !this.razorpay.verifyCheckoutSignature(
-        payment.providerOrderId,
-        input.razorpay_payment_id,
-        input.razorpay_signature,
-      )
+      !this.providerRegistry
+        .byName(payment.provider)
+        .verifyCheckoutSignature(
+          payment.providerOrderId,
+          input.razorpay_payment_id,
+          input.razorpay_signature,
+        )
     ) {
       throw new BadRequestException('Invalid payment signature');
     }
-    const entity = await this.razorpay.fetchPayment(input.razorpay_payment_id);
+    const entity = await this.providerRegistry
+      .byName(payment.provider)
+      .fetchPayment(input.razorpay_payment_id);
     if (
       entity.id !== input.razorpay_payment_id ||
       entity.order_id !== payment.providerOrderId ||
@@ -684,7 +687,9 @@ export class PaymentsService {
       status: string;
     };
     if (intent.providerPaymentId && intent.provider === 'razorpay') {
-      entity = await this.razorpay.fetchRefund(capture.providerPaymentId, intent.providerPaymentId);
+      entity = await this.providerRegistry
+        .byName(intent.provider)
+        .fetchRefund(capture.providerPaymentId, intent.providerPaymentId);
     } else {
       const result = await provider.refund({
         paymentId: capture.providerPaymentId,
@@ -831,7 +836,8 @@ export class PaymentsService {
       try {
         if (payment.kind === 'REFUND') await this.executeRefundIntent(payment);
         else if (payment.provider === 'razorpay' && payment.providerOrderId) {
-          for (const entity of await this.razorpay.fetchOrderPayments(payment.providerOrderId)) {
+          const provider = this.providerRegistry.byName(payment.provider);
+          for (const entity of await provider.fetchOrderPayments(payment.providerOrderId)) {
             if (
               entity.order_id !== payment.providerOrderId ||
               entity.amount !== payment.amountMinor ||
@@ -928,7 +934,7 @@ export class PaymentsService {
       return;
     }
 
-    const amountFormatted = `${(payment.amountMinor / 100).toFixed(2)} ${payment.currency}`;
+    const amountFormatted = formatMoney(payment.amountMinor, payment.currency);
 
     await this.notifications.publishPaymentCaptured({
       to,

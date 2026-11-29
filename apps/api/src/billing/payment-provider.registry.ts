@@ -24,6 +24,13 @@ export class PaymentProviderRegistry {
     return this.razorpay;
   }
 
+  /** The provider a stored payment was taken with. */
+  byName(name: string): PaymentProvider {
+    if (name === this.razorpay.name) return this.razorpay;
+    if (name === this.mock.name) return this.mock;
+    throw new ServiceUnavailableException(`Payment provider ${name} is not available`);
+  }
+
   getKeyId(): string {
     const config = getConfig();
     if (config.isTest || !config.razorpay.keyId) {
