@@ -60,12 +60,12 @@ Three things stay settings inside a block, not modules, because they have no scr
 
 ## Phase 2 progress
 
-| Module                                                                                     | Switch enforced                                                 | Step |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ---- |
-| Reviewer bidding, conflict declaration, outreach campaigns, integrations, reminder digests | Yes. Checked by `apps/api/test/integration/modules-off.test.ts` | 5a   |
-| Author response, revisions, final versions                                                 | Not yet                                                         | 5b   |
-| Multiple tracks, student rate                                                              | Not yet                                                         | 5c   |
-| Registration and payment                                                                   | Not yet                                                         | 6a   |
+| Module                                                                                     | Switch enforced                                                                                                                                                                                                                  | Step |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Reviewer bidding, conflict declaration, outreach campaigns, integrations, reminder digests | Yes. Checked by `apps/api/test/integration/modules-off.test.ts`                                                                                                                                                                  | 5a   |
+| Author response, revisions, final versions                                                 | Yes. Checked by `apps/api/test/integration/paper-flow-modules.test.ts`. Off refuses author responses, revision decisions, and uploads of revised and final files; reminders for final versions stop because the phase has no row | 5b   |
+| Multiple tracks, student rate                                                              | Not yet                                                                                                                                                                                                                          | 5c   |
+| Registration and payment                                                                   | Not yet                                                                                                                                                                                                                          | 6a   |
 
 The names, defaults and dependencies are defined once in `packages/schemas/src/modules.ts`. Modules are switched through `PATCH /conferences/:id/configuration`.
 

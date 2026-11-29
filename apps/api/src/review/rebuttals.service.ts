@@ -10,6 +10,7 @@ import type { RebuttalDto, SubmitRebuttalInput } from '@openconferences/schemas'
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapRebuttal } from './review.mapper';
 import { lockReviewRound } from './rounds.service';
@@ -29,6 +30,7 @@ export class RebuttalsService {
     roundId?: string,
   ): Promise<RebuttalDto | null> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'authorResponse');
     const paper = await this.loadPaper(userId, conferenceId, paperId);
 
     const targetRoundId =
@@ -70,6 +72,7 @@ export class RebuttalsService {
     roles: RoleKind[],
   ): Promise<{ rebuttal: RebuttalDto; message: string }> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'authorResponse');
     const paper = await this.loadPaper(userId, conferenceId, paperId);
 
     if (!this.isCorrespondingAuthor(paper, userId)) {

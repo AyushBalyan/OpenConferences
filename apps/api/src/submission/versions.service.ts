@@ -11,6 +11,7 @@ import type { CompleteVersionInput, InitiateVersionInput } from '@openconference
 import { FilesService, manuscriptDownloadFilename } from '../files/files.service';
 import { assertCfpOpen } from '../tenancy/cfp-window';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { PapersService } from './papers.service';
 import { isPrivilegedReader, mapPaperVersion } from './submission.mapper';
 
@@ -197,6 +198,10 @@ export class VersionsService {
     roles: RoleKind[],
   ): Promise<void> {
     if (kind === 'CAMERA_READY') {
+      requireModule(
+        await this.conferences.loadConference(userId, conferenceId, roles),
+        'finalVersions',
+      );
       this.assertAuthorOnly(userId, paper);
       await this.assertCameraReadyEligible(userId, conferenceId, paper, roles);
       return;
@@ -212,6 +217,10 @@ export class VersionsService {
     }
 
     if (kind === 'REVISION') {
+      requireModule(
+        await this.conferences.loadConference(userId, conferenceId, roles),
+        'revisions',
+      );
       this.assertAuthorOnly(userId, paper, 'Only paper authors can upload a revised manuscript');
       await this.assertRevisionEligible(userId, conferenceId, paper);
       return;
