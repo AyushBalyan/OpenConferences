@@ -4,7 +4,9 @@ import type { PrismaClient } from '@prisma/client';
 
 type DbClient = Pick<PrismaClient, 'outreachTemplate'>;
 
-const PLATFORM_VERSION = 1;
+/** Raise with every change to the wording, with a migration that writes it. */
+export const PLATFORM_OUTREACH_VERSION = 2;
+const PLATFORM_VERSION = PLATFORM_OUTREACH_VERSION;
 
 /** Upsert platform default outreach templates. */
 export async function syncPlatformOutreachTemplates(client: DbClient): Promise<void> {

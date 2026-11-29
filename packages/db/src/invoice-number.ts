@@ -1,8 +1,9 @@
 import type { Prisma } from '@prisma/client';
 
-export function invoiceIssueDate(issuedAt: Date): string {
+/** The calendar day an invoice is issued on, in the issuing organisation's time zone. */
+export function invoiceIssueDate(issuedAt: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'Asia/Kolkata',
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -13,7 +14,7 @@ export function invoiceIssueDate(issuedAt: Date): string {
 }
 
 export function invoiceConferencePrefix(name: string): string {
-  // The date already contains the year: ICAMCDS-2026 becomes ICAMCDS.
+  // The date already contains the year: "Example Conference 2026" becomes "Example-Conference".
   return (
     name
       .normalize('NFKC')
@@ -26,12 +27,18 @@ export function invoiceConferencePrefix(name: string): string {
   );
 }
 
-/** One atomic reservation shared by API and worker, scoped to conference + India date. */
+/**
+ * One atomic reservation shared by API and worker, scoped to the conference
+ * and the issue day in the organisation's time zone.
+ */
 export async function reserveRegistrationInvoiceNumber(
   tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
   input: { organizationId: string; conferenceId: string; conferenceName: string; issuedAt: Date },
 ): Promise<string> {
-  const issueDate = invoiceIssueDate(input.issuedAt);
+  const [organization] = await tx.$queryRaw<Array<{ timeZone: string }>>`
+    SELECT "timeZone" FROM organizations WHERE id = ${input.organizationId}::uuid
+  `;
+  const issueDate = invoiceIssueDate(input.issuedAt, organization?.timeZone ?? 'UTC');
   const rows = await tx.$queryRaw<Array<{ lastNumber: bigint }>>`
     INSERT INTO invoice_daily_counters ("organizationId", "conferenceId", "issueDate", "lastNumber")
     VALUES (${input.organizationId}::uuid, ${input.conferenceId}::uuid, ${issueDate}, 1)

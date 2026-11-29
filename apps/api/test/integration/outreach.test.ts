@@ -190,7 +190,9 @@ describe('Academic outreach', () => {
       .get(`/api/v1/conferences/${confId}/outreach/campaigns/${campaignId}/preview`)
       .set('Cookie', organizerCookie);
     expect(preview.status).toBe(200);
-    expect(preview.body.subject).toContain('Technical Program Committee');
+    // The neutral default names the conference the campaign belongs to.
+    expect(preview.body.subject).toContain('programme committee');
+    expect(preview.body.subject).not.toContain('{{conferenceName}}');
     expect(preview.body.bodyHtml).toContain('Dr. John Smith');
     expect(preview.body.bodyHtml).toContain('Artificial Intelligence');
     expect(preview.body.fromEmail).toBeTruthy();

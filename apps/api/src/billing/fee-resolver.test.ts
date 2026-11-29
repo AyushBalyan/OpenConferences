@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CONFERENCE_2026_FEES } from '@openconferences/schemas';
 import { quoteRegistration } from './fee-resolver';
+
+// A fee table shaped like a live conference's, in minor units.
+const CONFERENCE_2026_FEES = {
+  currency: 'USD',
+  earlyBirdEndsAt: '2026-11-19T18:30:00.000Z',
+  additionalPaperMinor: 5000,
+  matrix: {
+    REGULAR: { EARLY: 12500, REGULAR: 15000 },
+    STUDENT: { EARLY: 7500, REGULAR: 10000 },
+  },
+} as const;
 
 const early = new Date('2026-11-19T18:29:59.999Z');
 const regular = new Date('2026-11-19T18:30:00.000Z');

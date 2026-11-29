@@ -36,7 +36,10 @@ export async function processOutreachCampaignJob(
   // Outreach switched off after the campaign was queued: send nothing, and do
   // not retry. The campaign stays as it is and can be sent if outreach returns.
   const conference = await withTenantContext({}, async (tx) =>
-    tx.conference.findUnique({ where: { id: campaign.conferenceId }, select: { modules: true } }),
+    tx.conference.findUnique({
+      where: { id: campaign.conferenceId },
+      select: { modules: true, name: true },
+    }),
   );
   if (!isModuleOn(conference?.modules, 'outreach')) return;
 
@@ -124,7 +127,12 @@ export async function processOutreachCampaignJob(
       continue;
     }
 
-    const context = { name: recipient.name, topic: recipient.topic, paper: recipient.paper };
+    const context = {
+      name: recipient.name,
+      topic: recipient.topic,
+      paper: recipient.paper,
+      conferenceName: conference?.name ?? '',
+    };
     const subject = renderOutreachTemplate(subjectTemplate, context);
     const html = withMailDisclaimer(
       renderOutreachTemplate(bodyTemplate, context),
