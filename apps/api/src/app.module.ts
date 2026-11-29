@@ -19,7 +19,6 @@ import { SubmissionModule } from './submission/submission.module';
 import { ReviewModule } from './review/review.module';
 import { BillingModule } from './billing/billing.module';
 import { AuditModule } from './audit/audit.module';
-import { MailerModule } from './mailer/mailer.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { OutreachModule } from './outreach/outreach.module';
 import { TurnstileModule } from './turnstile/turnstile.module';
@@ -61,7 +60,6 @@ const config = getConfig();
     RedisModule,
     QueueModule,
     AuditModule,
-    MailerModule,
     MessagingModule,
     TurnstileModule,
     AuthModule,

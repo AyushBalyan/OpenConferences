@@ -68,6 +68,8 @@ Each item names the finding to start from. The proposal is what the tables below
 
 ## Proposed for deletion
 
+**Progress:** step 10a of Phase 2 removed the deliverability test tool (C-377), the unused email drafts folder (C-032), the email job that only logged and the mailer behind it (C-319), and the one-event manuscript template file and button (C-495). Those findings now point at files that no longer exist on `redesign`.
+
 93 findings are marked cut. The ones that are more than a tidy-up:
 
 | What                                                                      | Start at | Replaced by                                       |

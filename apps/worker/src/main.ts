@@ -10,7 +10,6 @@ import { assertSafeDatabaseRole, pruneIntegrationAccessLogs } from '@openconfere
 import {
   REVIEWER_DIGEST_JOB_NAME,
   reviewerDigestJobSchema,
-  EMAIL_SEND_JOB_NAME,
   FILE_SCAN_JOB_NAME,
   INVOICE_GENERATE_JOB_NAME,
   DISCARD_SWEEP_JOB_NAME,
@@ -18,7 +17,6 @@ import {
   NOTIFICATION_SEND_JOB_NAME,
   REMINDER_SWEEP_JOB_NAME,
   OUTREACH_SEND_JOB_NAME,
-  emailJobPayloadSchema,
   fileScanJobPayloadSchema,
   invoiceGenerateJobPayloadSchema,
   discardSweepJobPayloadSchema,
@@ -45,7 +43,6 @@ const WORKER_QUEUES = [
   REVIEWER_DIGEST_JOB_NAME,
   NOOP_JOB_NAME,
   INTEGRATION_ACCESS_RETENTION_JOB_NAME,
-  EMAIL_SEND_JOB_NAME,
   NOTIFICATION_SEND_JOB_NAME,
   REMINDER_SWEEP_JOB_NAME,
   FILE_SCAN_JOB_NAME,
@@ -263,30 +260,6 @@ async function startWorker(): Promise<void> {
     boss!.work(NOOP_JOB_NAME, async (jobs) => {
       for (const job of jobs) {
         logger.info({ jobId: job.id, name: job.name }, 'Processed noop job');
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${EMAIL_SEND_JOB_NAME}`, () =>
-    boss!.work(EMAIL_SEND_JOB_NAME, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = emailJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid email job payload');
-          continue;
-        }
-
-        // Dev log adapter — production uses Zepto in Phase 9
-        logger.info(
-          {
-            jobId: job.id,
-            to: parsed.data.to,
-            subject: parsed.data.subject,
-            replyTo: parsed.data.replyTo,
-            tags: parsed.data.tags,
-          },
-          'Email sent (dev log adapter)',
-        );
       }
     }),
   );
