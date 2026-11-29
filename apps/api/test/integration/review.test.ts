@@ -13,7 +13,7 @@ import { ensureNotificationTemplates } from '../helpers/notifications.ts';
 import { AppModule } from '../../src/app.module.ts';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from '../../src/common/filters/problem-exception.filter.ts';
-import { createUserWithSession } from '../kit/index.ts';
+import { createUserWithSession, setModules } from '../kit/index.ts';
 
 const config = getConfig();
 
@@ -825,13 +825,16 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('allows chair to view paper pool in oversight mode', async () => {
+    // Oversight exists only while the conference uses reviewer bidding.
+    await setModules(confId, { reviewerBidding: true });
     const res = await request(app.getHttpServer())
       .get(`/api/v1/conferences/${confId}/review/paper-pool`)
       .set('Cookie', chairCookie);
+    await setModules(confId, { reviewerBidding: false });
 
     expect(res.status).toBe(200);
     expect(res.body.mode).toBe('oversight');
@@ -846,7 +849,7 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('rejects reviewer bids while bidding is disabled', async () => {
@@ -856,7 +859,7 @@ describe('Reviewer management & assignment integration', () => {
       .send({ value: 'YES' });
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('rejects reviewer COI declaration targets while COI is disabled', async () => {
@@ -865,7 +868,7 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/conflict declaration is disabled/i);
+    expect(res.body.detail).toMatch(/conflict declaration is switched off/i);
   });
 
   it('blocks assignment when reviewer is paper author (COI authorship)', async () => {
@@ -879,6 +882,8 @@ describe('Reviewer management & assignment integration', () => {
   });
 
   it('blocks assignment when declared COI exists', async () => {
+    // Declared conflicts count from here on: the conference uses conflict declaration.
+    await setModules(confId, { conflictDeclaration: true });
     const declare = await request(app.getHttpServer())
       .post(`/api/v1/conferences/${confId}/conflicts-of-interest`)
       .set('Cookie', chairCookie)

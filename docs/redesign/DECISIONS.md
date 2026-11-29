@@ -10,6 +10,18 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D18. A module that is off is off for organisers too
+
+**Date:** 2026-11-29
+
+**Decision:** When a module is off, every route that belongs to it is refused for everyone, with the code `MODULE_OFF`. There is no organiser-only view of a feature the conference does not use. Existing conferences keep reviewer bidding and conflict declaration off.
+
+**Why:** Decision D14 says a module that is off is gone for everyone. Until now, bidding and conflict declaration were "off" in a narrower sense: reviewers were refused, but organisers could still open the oversight screens and declare a conflict themselves. Keeping that would mean a third state for two modules.
+
+**Rejected:** Giving existing conferences the two modules switched on, which would let reviewers bid and declare conflicts where they cannot today. A special "organisers only" state.
+
+**Consequence:** This is the one place where an existing conference does not behave exactly as before (D17): on `redesign`, the organiser's bidding oversight and conflict screens in the current web app answer "switched off". Production holds one bid and no conflict declaration, and the audit already marks those screens as not carried over (D15). Declared conflicts are ignored when assigning reviewers while the module is off; being an author of the paper always blocks an assignment.
+
 ## D17. How Phase 2 is carried out
 
 **Date:** 2026-11-29

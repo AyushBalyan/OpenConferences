@@ -6,6 +6,7 @@
  * Safe to run again: it creates what is missing and changes nothing else.
  * Loading the database client refuses any DATABASE_URL that is not local.
  */
+import { DEFAULT_CONFERENCE_MODULES } from '@openconferences/schemas';
 import { generateId, prisma, withTenantContext } from '../src/index.js';
 
 const ORGANISATION = {
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
           authorJoinToken: generateId(),
           // Product defaults, as a conference created through the API gets.
           settings: {},
+          modules: [...DEFAULT_CONFERENCE_MODULES],
           ...CONFERENCE,
         },
       });

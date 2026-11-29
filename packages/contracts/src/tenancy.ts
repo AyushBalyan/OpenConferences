@@ -186,8 +186,10 @@ export const conferencesContract = c.router({
       403: problemEnvelopeSchema,
       404: problemEnvelopeSchema,
       409: problemEnvelopeSchema,
+      422: problemEnvelopeSchema,
     },
-    summary: 'Change settings of a conference; a key sent as null goes back to its default',
+    summary:
+      'Change settings and switch modules of a conference; a setting sent as null goes back to its default',
   },
   transitionStatus: {
     method: 'PATCH',

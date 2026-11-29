@@ -58,6 +58,17 @@ Three things stay settings inside a block, not modules, because they have no scr
 - **Withdrawal for non-payment** (registration module): off by default; when off, an unpaid paper is only flagged (C-184).
 - **Local price for one country** (registration module): off by default (ST-14).
 
+## Phase 2 progress
+
+| Module                                                                                     | Switch enforced                                                 | Step |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ---- |
+| Reviewer bidding, conflict declaration, outreach campaigns, integrations, reminder digests | Yes. Checked by `apps/api/test/integration/modules-off.test.ts` | 5a   |
+| Author response, revisions, final versions                                                 | Not yet                                                         | 5b   |
+| Multiple tracks, student rate                                                              | Not yet                                                         | 5c   |
+| Registration and payment                                                                   | Not yet                                                         | 6a   |
+
+The names, defaults and dependencies are defined once in `packages/schemas/src/modules.ts`. Modules are switched through `PATCH /conferences/:id/configuration`.
+
 ## What "off" has to mean
 
 The customisation audit found each of these today, so they are the tests a module switch has to pass.

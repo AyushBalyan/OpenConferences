@@ -1,3 +1,4 @@
+import { isModuleOn } from '@openconferences/schemas';
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../common/types/transaction-client';
 
@@ -48,6 +49,14 @@ export class CoiCheckService {
         ...paper.authorships.map((a) => a.userId).filter((id): id is string => id !== null),
       ]),
     ];
+
+    // Declared conflicts only count while the conference uses conflict
+    // declaration. Being an author of the paper, checked above, always counts.
+    const conference = await tx.conference.findUnique({
+      where: { id: conferenceId },
+      select: { modules: true },
+    });
+    if (!isModuleOn(conference?.modules, 'conflictDeclaration')) return { hasConflict: false };
 
     const declaredCoi = await tx.conflictOfInterest.findFirst({
       where: {

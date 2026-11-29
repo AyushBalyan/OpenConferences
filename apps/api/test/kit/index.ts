@@ -14,6 +14,7 @@ export {
   createOrganization,
   grantRoles,
   legacyFeeSchedule,
+  setModules,
   uniqueSuffix,
   type ConferenceOverrides,
   type ConferencePreset,

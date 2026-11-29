@@ -5,7 +5,9 @@ import { CoiCheckService } from './coi-check.service';
 const paper = vi.fn();
 const user = vi.fn();
 const declared = vi.fn();
+const conference = vi.fn();
 const tx = {
+  conference: { findUnique: conference },
   paper: { findFirst: paper },
   user: { findUnique: user },
   conflictOfInterest: { findFirst: declared },
@@ -18,6 +20,18 @@ describe('shared reviewer authorship conflicts', () => {
     paper.mockReset().mockResolvedValue({ submittedById: 'submitter', authorships: [] });
     user.mockReset().mockResolvedValue({ email: 'reviewer@example.com' });
     declared.mockReset().mockResolvedValue(null);
+    conference.mockReset().mockResolvedValue({ modules: ['conflictDeclaration'] });
+  });
+  it('ignores declared conflicts while the conference does not use conflict declaration', async () => {
+    conference.mockResolvedValue({ modules: [] });
+    declared.mockResolvedValue({ id: 'declared' });
+    expect(await check()).toEqual({ hasConflict: false });
+    expect(declared).not.toHaveBeenCalled();
+  });
+  it('still counts authorship while conflict declaration is off', async () => {
+    conference.mockResolvedValue({ modules: [] });
+    paper.mockResolvedValue({ submittedById: 'reviewer', authorships: [] });
+    expect(await check()).toEqual({ hasConflict: true, reason: 'AUTHORSHIP' });
   });
   it('checks the submitting account even without a linked authorship', async () => {
     paper.mockResolvedValue({ submittedById: 'reviewer', authorships: [] });

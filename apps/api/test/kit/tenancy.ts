@@ -1,4 +1,10 @@
 import { generateId, withTenantContext, type Prisma } from '@openconferences/db';
+import {
+  DEFAULT_CONFERENCE_MODULES,
+  LEGACY_CONFERENCE_MODULES,
+  applyConferenceModulesPatch,
+  type ConferenceModulesPatch,
+} from '@openconferences/schemas';
 
 const DAY_MS = 86_400_000;
 
@@ -70,10 +76,11 @@ export function legacyFeeSchedule(): Prisma.InputJsonObject {
 
 function presetData(preset: ConferencePreset): ConferenceOverrides {
   // A new conference starts from the registry defaults, as the API creates it.
-  if (preset === 'default') return { settings: {} };
+  if (preset === 'default') return { settings: {}, modules: [...DEFAULT_CONFERENCE_MODULES] };
   return {
     // What existing conferences were given when each fixed value became a setting.
     settings: { 'submission.maxPapersPerCorrespondingAuthor': 2 },
+    modules: [...LEGACY_CONFERENCE_MODULES],
     status: 'CFP_CLOSED',
     blindingMode: 'SINGLE',
     cfpOpensAt: daysFromNow(-60),
@@ -153,4 +160,20 @@ export async function grantRoles(input: {
     }),
   );
   return membershipId;
+}
+
+/** Switches modules on or off for a conference, straight in the database. */
+export async function setModules(
+  conferenceId: string,
+  changes: ConferenceModulesPatch,
+): Promise<void> {
+  await withTenantContext({}, async (tx) => {
+    const conference = await tx.conference.findUniqueOrThrow({
+      where: { id: conferenceId },
+      select: { modules: true },
+    });
+    const { modules, problems } = applyConferenceModulesPatch(conference.modules, changes);
+    if (problems.length > 0) throw new Error(problems.join('. '));
+    await tx.conference.update({ where: { id: conferenceId }, data: { modules } });
+  });
 }

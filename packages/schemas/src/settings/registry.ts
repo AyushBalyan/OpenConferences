@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { conferenceModuleStatesSchema, conferenceModulesPatchSchema } from '../modules.js';
 
 /**
  * The settings registry: every value that changes how a conference behaves,
@@ -193,6 +194,8 @@ export const conferenceConfigurationSchema = z.object({
   version: z.number().int(),
   settings: conferenceSettingsSchema,
   overridden: z.array(z.string()),
+  /** Every module, on or off. */
+  modules: conferenceModuleStatesSchema,
 });
 
 export type ConferenceConfigurationDto = z.infer<typeof conferenceConfigurationSchema>;
@@ -200,7 +203,9 @@ export type ConferenceConfigurationDto = z.infer<typeof conferenceConfigurationS
 export const updateConferenceConfigurationSchema = z.object({
   /** The version the change was based on. A stale version is refused. */
   version: z.number().int().nonnegative(),
-  settings: conferenceSettingsPatchSchema,
+  settings: conferenceSettingsPatchSchema.optional(),
+  /** Modules to switch: true on, false off. Modules that are not sent stay as they are. */
+  modules: conferenceModulesPatchSchema.optional(),
 });
 
 export type UpdateConferenceConfigurationInput = z.infer<

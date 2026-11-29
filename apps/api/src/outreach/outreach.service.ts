@@ -23,6 +23,7 @@ import type {
 import { AuditService } from '../audit/audit.service';
 import { paginateItems, prismaCursorArgs, resolveLimit } from '../common/pagination/cursor';
 import { QueueService } from '../queue/queue.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
 import { mapOutreachCampaign, mapOutreachRecipient, mapOutreachTemplate } from './outreach.mapper';
 import { validateRecipientRows } from './recipient-import';
@@ -39,6 +40,13 @@ export class OutreachService {
     private readonly queue: QueueService,
   ) {}
 
+  /** Every outreach route goes through here, so the module is checked in one place. */
+  private async loadOutreachConference(userId: string, conferenceId: string, roles: RoleKind[]) {
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'outreach');
+    return conference;
+  }
+
   private senderFromEnv(): OutreachSenderDto {
     const { outreach } = getConfig();
     return {
@@ -51,9 +59,9 @@ export class OutreachService {
   }
 
   getSender(userId: string, conferenceId: string, roles: RoleKind[]): Promise<OutreachSenderDto> {
-    return this.conferences
-      .loadConference(userId, conferenceId, roles)
-      .then(() => this.senderFromEnv());
+    return this.loadOutreachConference(userId, conferenceId, roles).then(() =>
+      this.senderFromEnv(),
+    );
   }
 
   async listTemplates(
@@ -61,7 +69,7 @@ export class OutreachService {
     conferenceId: string,
     roles: RoleKind[],
   ): Promise<{ data: OutreachTemplateDto[] }> {
-    await this.conferences.loadConference(userId, conferenceId, roles);
+    await this.loadOutreachConference(userId, conferenceId, roles);
     const templates = await withTenantContext({ userId, conferenceId }, async (tx) =>
       tx.outreachTemplate.findMany({
         where: {
@@ -93,7 +101,7 @@ export class OutreachService {
       type?: OutreachCampaign['type'];
     },
   ): Promise<OutreachCampaignListDto> {
-    await this.conferences.loadConference(userId, conferenceId, roles);
+    await this.loadOutreachConference(userId, conferenceId, roles);
     const limit = resolveLimit(query.limit);
     const rows = await withTenantContext({ userId, conferenceId }, async (tx) =>
       tx.outreachCampaign.findMany({
@@ -117,7 +125,7 @@ export class OutreachService {
     roles: RoleKind[],
     input: CreateOutreachCampaignInput,
   ): Promise<OutreachCampaignDto> {
-    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const conference = await this.loadOutreachConference(userId, conferenceId, roles);
     const id = generateId();
 
     const campaign = await withTenantContext(
@@ -458,7 +466,7 @@ export class OutreachService {
     campaignId: string,
     roles: RoleKind[],
   ): Promise<OutreachCampaign> {
-    await this.conferences.loadConference(userId, conferenceId, roles);
+    await this.loadOutreachConference(userId, conferenceId, roles);
     const campaign = await withTenantContext({ userId, conferenceId }, async (tx) =>
       tx.outreachCampaign.findFirst({
         where: { id: campaignId, conferenceId },

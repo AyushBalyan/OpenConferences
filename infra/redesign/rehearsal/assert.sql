@@ -83,3 +83,28 @@ BEGIN
     RAISE EXCEPTION '% organisation(s) were given settings by a migration', problem;
   END IF;
 END $$;
+
+-- 5. Modules (step 5a): each existing conference keeps what it could really
+--    do. Registration and the student rate only where a fee table exists;
+--    several tracks and integrations only where they are in use; bidding and
+--    conflict declaration for nobody, as before.
+DO $$
+DECLARE
+  problem text;
+BEGIN
+  SELECT string_agg(c.slug || ' has ' || array_to_string(c.modules, ','), '; ')
+  INTO problem
+  FROM conferences c
+  JOIN (VALUES
+    ('shape-full',       ARRAY['authorResponse','revisions','finalVersions','registration','studentRate','outreach','reminderDigests']),
+    ('shape-partial',    ARRAY['authorResponse','revisions','finalVersions','registration','studentRate','outreach','reminderDigests']),
+    ('shape-empty',      ARRAY['authorResponse','revisions','finalVersions','outreach','reminderDigests']),
+    ('shape-trackless',  ARRAY['authorResponse','revisions','finalVersions','outreach','reminderDigests']),
+    ('shape-full-small', ARRAY['authorResponse','revisions','finalVersions','registration','studentRate','outreach','reminderDigests'])
+  ) AS expected(slug, modules) ON expected.slug = c.slug
+  WHERE c.modules <> expected.modules::text[];
+
+  IF problem IS NOT NULL THEN
+    RAISE EXCEPTION 'Modules were not backfilled as expected: %', problem;
+  END IF;
+END $$;
