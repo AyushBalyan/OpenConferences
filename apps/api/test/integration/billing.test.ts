@@ -487,7 +487,35 @@ describe('Billing integration (Phase 8)', () => {
     });
   });
 
+  it('answers 404 on the address of a payment account that does not exist', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/webhooks/payments/${generateId()}`)
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({})
+      .expect(404);
+  });
+
   it('regular author completes early-bird payment', async () => {
+    // The organisation's payment account. The order must record it.
+    const account = await prisma.paymentAccount.create({
+      data: { organizationId: orgId, provider: 'mock', mode: 'TEST', label: 'Test account' },
+    });
+    await prisma.conference.update({
+      where: { id: confId },
+      data: { paymentAccountId: account.id },
+    });
+    // A notification sent to the account's own address is checked like any other.
+    const refused = await request(app.getHttpServer())
+      .post(`/api/v1/webhooks/payments/${account.id}`)
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({});
+    const refusedOnSharedAddress = await request(app.getHttpServer())
+      .post('/api/v1/webhooks/razorpay')
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({});
+    expect(refused.status).toBe(refusedOnSharedAddress.status);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+
     await request(app.getHttpServer())
       .post(`/api/v1/conferences/${confId}/papers/${paperRegularId}/registration`)
       .set('Cookie', authorRegularCookie)
@@ -500,6 +528,12 @@ describe('Billing integration (Phase 8)', () => {
       .set('Idempotency-Key', generateId())
       .send({})
       .expect(200);
+
+    expect(payRes.body.paymentAccountId).toBe(account.id);
+    expect(
+      (await prisma.payment.findUniqueOrThrow({ where: { id: payRes.body.paymentId } }))
+        .paymentAccountId,
+    ).toBe(account.id);
 
     const orderId = payRes.body.orderId as string;
     const transactionId = `pay_regular_${Date.now()}`;

@@ -180,3 +180,30 @@ BEGIN
     RAISE EXCEPTION '% existing review(s) were not stamped with form version 1', problem;
   END IF;
 END $$;
+
+-- 8. Payment accounts (step 8b): an organisation gets one account only if it
+--    takes registrations or has taken a payment; its registration conferences
+--    point at it; no secret is stored.
+DO $$
+DECLARE
+  problem bigint;
+BEGIN
+  SELECT count(*) INTO problem
+  FROM conferences c
+  WHERE ('registration' = ANY (c.modules)) <> (c."paymentAccountId" IS NOT NULL);
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% conference(s) have a payment account without registration, or the reverse', problem;
+  END IF;
+
+  SELECT count(*) INTO problem
+  FROM organizations o
+  WHERE (SELECT count(*) FROM payment_accounts a WHERE a."organizationId" = o.id) > 1;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation(s) were given more than one payment account', problem;
+  END IF;
+
+  SELECT count(*) INTO problem FROM payments WHERE provider = 'razorpay' AND "paymentAccountId" IS NULL;
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% existing payment(s) were not tied to an account', problem;
+  END IF;
+END $$;

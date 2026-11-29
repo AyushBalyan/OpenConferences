@@ -186,17 +186,33 @@ export const paymentSchema = z.object({
 
 export const initiatePaymentSchema = z.object({});
 
-export const verifyPaymentSchema = z.object({
-  razorpay_payment_id: z
-    .string()
-    .regex(/^pay_[A-Za-z0-9]+$/)
-    .max(100),
-  razorpay_order_id: z
-    .string()
-    .regex(/^order_[A-Za-z0-9]+$/)
-    .max(100),
-  razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
-});
+/**
+ * What the browser reports after a checkout. New clients send the three
+ * provider-neutral names; the older names, which carry one provider's name,
+ * are still accepted and mean the same.
+ */
+export const verifyPaymentSchema = z.preprocess(
+  (value) => {
+    if (!value || typeof value !== 'object') return value;
+    const input = value as Record<string, unknown>;
+    return {
+      razorpay_payment_id: input.razorpay_payment_id ?? input.providerPaymentId,
+      razorpay_order_id: input.razorpay_order_id ?? input.providerOrderId,
+      razorpay_signature: input.razorpay_signature ?? input.signature,
+    };
+  },
+  z.object({
+    razorpay_payment_id: z
+      .string()
+      .regex(/^pay_[A-Za-z0-9]+$/)
+      .max(100),
+    razorpay_order_id: z
+      .string()
+      .regex(/^order_[A-Za-z0-9]+$/)
+      .max(100),
+    razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+);
 export const verifyPaymentResponseSchema = z.object({
   verified: z.literal(true),
   captured: z.boolean(),
@@ -206,6 +222,8 @@ export const verifyPaymentResponseSchema = z.object({
 export const initiatePaymentResponseSchema = z.object({
   paymentId: z.string().uuid(),
   provider: z.string(),
+  /** The organisation's account the order was created with, when it has one. */
+  paymentAccountId: z.string().uuid().nullable().optional(),
   orderId: z.string(),
   amountMinor: z.number().int().nonnegative(),
   currency: z.string().length(3),
