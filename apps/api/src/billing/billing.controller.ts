@@ -10,6 +10,7 @@ import { RequireMembership } from '../common/decorators/require-membership.decor
 import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { RegistrationsService } from './registrations.service';
 import { PaymentsService } from './payments.service';
 import { StudentVerificationService } from './student-verification.service';
@@ -124,6 +125,7 @@ export class BillingController {
   getInvoice(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.getInvoice, async ({ params }) => {
       const conference = await this.conferences.loadConference(user.id, params.conferenceId, roles);
+      requireModule(conference, 'registration');
       const invoice = await this.invoices.getInvoiceDownload(
         user.id,
         params.conferenceId,

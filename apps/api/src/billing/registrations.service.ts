@@ -31,6 +31,7 @@ import { isModuleOn, registrationSetupProblems } from '@openconferences/schemas'
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration } from './billing.mapper';
@@ -228,6 +229,7 @@ export class RegistrationsService {
     roles: RoleKind[],
   ): Promise<RegistrationDetailDto> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
     const registration = await this.loadRegistration(userId, conferenceId, paperId);
@@ -327,6 +329,7 @@ export class RegistrationsService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
     await this.assertPaperAccepted(paper.id, conferenceId, userId);
@@ -436,6 +439,7 @@ export class RegistrationsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const limit = resolveLimit(options.limit);
     const now = new Date();
 
@@ -614,6 +618,7 @@ export class RegistrationsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
 
     const updated = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
@@ -707,6 +712,7 @@ export class RegistrationsService {
       throw new BadRequestException('Choose an early-bird date in the future');
     }
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const registrationIds = [...new Set(input.registrationIds)];
 
     const result = await withTenantContext(

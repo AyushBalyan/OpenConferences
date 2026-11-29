@@ -33,6 +33,7 @@ describe('Modules that are off', () => {
     method: 'get' | 'post' | 'put';
     path: (id: string) => string;
     body?: object;
+    headers?: Record<string, string>;
     /** Who makes the request. An organiser unless the route is only for reviewers. */
     as?: 'reviewer';
   };
@@ -58,6 +59,20 @@ describe('Modules that are off', () => {
         body: { paperId: anyId, type: 'PERSONAL' },
       },
     ],
+    registration: [
+      { method: 'get', path: (id) => `/conferences/${id}/registrations` },
+      { method: 'get', path: (id) => `/conferences/${id}/papers/${anyId}/registration` },
+      {
+        method: 'get',
+        path: (id) => `/conferences/${id}/papers/${anyId}/registration/invoice`,
+      },
+      {
+        method: 'post',
+        path: (id) => `/conferences/${id}/papers/${anyId}/registration/payment`,
+        body: {},
+        headers: { 'Idempotency-Key': 'modules-off-test-key-0001' },
+      },
+    ],
     outreach: [
       { method: 'get', path: (id) => `/conferences/${id}/outreach/campaigns` },
       { method: 'get', path: (id) => `/conferences/${id}/outreach/templates` },
@@ -73,6 +88,7 @@ describe('Modules that are off', () => {
       'Cookie',
       route.as === 'reviewer' ? reviewerCookie : organizerCookie,
     );
+    if (route.headers) req.set(route.headers);
     return route.body ? req.send(route.body) : req;
   };
 
@@ -90,7 +106,11 @@ describe('Modules that are off', () => {
   beforeAll(async () => {
     app = await bootTestApp();
     organizationId = (await createOrganization()).id;
-    conference = await createConference({ organizationId });
+    // Fees are set so that registration can be switched on; the modules stay off.
+    conference = await createConference({
+      organizationId,
+      overrides: { feeSchedule: legacyFeeSchedule() },
+    });
 
     const organizer = await createUserWithSession(
       app,
@@ -230,6 +250,7 @@ describe('Modules that are off', () => {
     });
 
     it('refuses registration until fees and a deadline are set, and says what is missing', async () => {
+      await prisma.conference.update({ where: { id: conference.id }, data: { feeSchedule: {} } });
       const res = await switchModules({ registration: true });
 
       expect(res.status).toBe(422);
