@@ -18,6 +18,8 @@ vi.mock('@openconferences/db', async (importOriginal) => {
   return {
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    conferencePhasesSelect: actual.conferencePhasesSelect,
+    phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
     withTenantContext: (_: unknown, callback: (tx: unknown) => unknown) =>
       callback({
@@ -76,7 +78,7 @@ describe('early-bird reminders', () => {
       {
         id: 'conference',
         settings: { 'reminders.leadDays': 10 },
-        feeSchedule: { earlyBirdEndsAt: inDays(-6).toISOString() },
+        phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(-6) }],
       },
     ]);
     mocks.registrations.mockResolvedValue([registration('extended', inDays(8))]);
@@ -89,7 +91,7 @@ describe('early-bird reminders', () => {
 
   it('sends nothing eight days ahead when the lead time is the default three', async () => {
     mocks.conferences.mockResolvedValue([
-      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(8).toISOString() } },
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(8) }] },
     ]);
     mocks.registrations.mockResolvedValue([registration('plain', null)]);
 
@@ -98,7 +100,7 @@ describe('early-bird reminders', () => {
 
   it('reminds a paper about its own extended cut-off after the conference one has passed', async () => {
     mocks.conferences.mockResolvedValue([
-      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(-6).toISOString() } },
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(-6) }] },
     ]);
     mocks.registrations.mockResolvedValue([registration('extended', inDays(2))]);
 
@@ -121,7 +123,7 @@ describe('early-bird reminders', () => {
 
   it('uses each paper’s later date while the conference cut-off is close', async () => {
     mocks.conferences.mockResolvedValue([
-      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(1).toISOString() } },
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(1) }] },
     ]);
     mocks.registrations.mockResolvedValue([
       registration('plain', null),

@@ -1,8 +1,10 @@
 import type PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import {
+  conferencePhasesSelect,
   generateId,
   nameWithoutTitle,
+  phaseClosesAt,
   renderEmailTemplate,
   withTenantContext,
 } from '@openconferences/db';
@@ -142,7 +144,9 @@ export async function processReminderSweepJob(
                 reviewRounds: { select: { id: true }, orderBy: { roundNumber: 'desc' }, take: 1 },
               },
             },
-            conference: { select: { name: true, reviewDueAt: true, settings: true } },
+            conference: {
+              select: { name: true, settings: true, phases: conferencePhasesSelect },
+            },
             round: { select: { reviewDueAt: true } },
           },
         }),
@@ -153,7 +157,7 @@ export async function processReminderSweepJob(
         const dueAt = effectiveReviewDeadline(
           assignment,
           assignment.round.reviewDueAt,
-          assignment.conference.reviewDueAt,
+          phaseClosesAt(assignment.conference, 'REVIEW'),
         );
         if (!dueSoon(dueAt, assignment.conference)) continue;
 
@@ -186,13 +190,15 @@ export async function processReminderSweepJob(
           },
           include: {
             authorships: true,
-            conference: { select: { cameraReadyDueAt: true, name: true, settings: true } },
+            conference: {
+              select: { name: true, settings: true, phases: conferencePhasesSelect },
+            },
           },
         }),
       );
 
       for (const paper of papers) {
-        const deadlineAt = paper.conference.cameraReadyDueAt;
+        const deadlineAt = phaseClosesAt(paper.conference, 'FINAL_VERSION');
         if (!deadlineAt || !dueSoon(deadlineAt, paper.conference)) continue;
 
         const author = paper.authorships.find((a) => a.isCorresponding) ?? paper.authorships[0];
@@ -263,14 +269,12 @@ export async function processReminderSweepJob(
       const conferences = await withTenantContext({}, async (tx) =>
         tx.conference.findMany({
           where: payload.conferenceId ? { id: payload.conferenceId } : {},
+          include: { phases: conferencePhasesSelect },
         }),
       );
 
       for (const conference of conferences) {
-        const feeSchedule = conference.feeSchedule as { earlyBirdEndsAt?: string };
-        const conferenceEndsAt = feeSchedule.earlyBirdEndsAt
-          ? new Date(feeSchedule.earlyBirdEndsAt)
-          : null;
+        const conferenceEndsAt = phaseClosesAt(conference, 'EARLY_PRICE');
         const endingSoon = (date: Date | null): date is Date => dueSoon(date, conference);
         const conferenceEndingSoon = endingSoon(conferenceEndsAt);
 
@@ -346,12 +350,15 @@ export async function processReminderSweepJob(
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
             conference: {
               status: 'CFP_OPEN',
-              OR: [{ cfpClosesAt: null }, { cfpClosesAt: { gt: now } }],
+              // Submission has not closed: no submission phase that closed by now.
+              phases: { none: { kind: 'SUBMISSION', closesAt: { lte: now } } },
             },
           },
           include: {
             submittedBy: { select: { email: true } },
-            conference: { select: { name: true, status: true, cfpClosesAt: true } },
+            conference: {
+              select: { name: true, status: true, phases: conferencePhasesSelect },
+            },
           },
           take: 200,
         }),
@@ -367,8 +374,8 @@ export async function processReminderSweepJob(
           context: {
             paperTitle: paper.title.trim() || 'Untitled draft',
             conferenceName: paper.conference.name,
-            deadlineAt: paper.conference.cfpClosesAt
-              ? paper.conference.cfpClosesAt.toISOString()
+            deadlineAt: submissionCloses(paper.conference)
+              ? submissionCloses(paper.conference)!.toISOString()
               : 'Not set',
             draftUrl: `${webUrl}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
           },
@@ -397,17 +404,24 @@ export function leadDays(conference: { settings?: unknown }): number {
 /** A draft left untouched this long gets one nudge. Not a deadline reminder, so not the lead time. */
 const THREE_DAYS_MS = 3 * DAY_MS;
 
+type SubmissionPhases = { kind: string; opensAt: Date | null; closesAt: Date | null }[];
+
+function submissionCloses(conference: { phases: SubmissionPhases }): Date | null {
+  return phaseClosesAt(conference, 'SUBMISSION');
+}
+
 export function isAbandonedDraft(
   paper: {
     status: string;
     createdAt: Date;
-    conference: { status: string; cfpClosesAt: Date | null };
+    conference: { status: string; phases: SubmissionPhases };
   },
   now: Date,
 ): boolean {
   if (paper.status !== 'DRAFT') return false;
   if (paper.conference.status !== 'CFP_OPEN') return false;
-  if (paper.conference.cfpClosesAt && paper.conference.cfpClosesAt.getTime() <= now.getTime()) {
+  const closesAt = submissionCloses(paper.conference);
+  if (closesAt && closesAt.getTime() <= now.getTime()) {
     return false;
   }
   return now.getTime() - paper.createdAt.getTime() >= THREE_DAYS_MS;

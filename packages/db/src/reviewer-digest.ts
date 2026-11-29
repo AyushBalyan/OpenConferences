@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { conferencePhasesSelect, phaseClosesAt } from './conference-runtime.js';
 import { effectiveReviewDeadline, type ReviewerDigestSnapshot } from '@openconferences/schemas';
 
 export function prismaQueueAdapter(tx: Prisma.TransactionClient) {
@@ -30,7 +31,7 @@ export async function validateDigestTargets(
     where: { conferenceId, reviewerUserId, id: { in: targets.map((t) => t.id) } },
     include: {
       review: { select: { submittedAt: true } },
-      conference: { select: { reviewDueAt: true, name: true } },
+      conference: { select: { name: true, phases: conferencePhasesSelect } },
       round: {
         select: {
           reviewDueAt: true,
@@ -65,7 +66,11 @@ export async function validateDigestTargets(
         a.paper.reviewRounds[0]?.id !== a.roundId
       )
         throw new Error('Assignments changed or are no longer open. Refresh and preview again.');
-      const dueAt = effectiveReviewDeadline(a, a.round.reviewDueAt, a.conference.reviewDueAt);
+      const dueAt = effectiveReviewDeadline(
+        a,
+        a.round.reviewDueAt,
+        phaseClosesAt(a.conference, 'REVIEW'),
+      );
       return {
         id: a.id,
         version: a.version,

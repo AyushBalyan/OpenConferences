@@ -14,7 +14,9 @@ function paper(overrides: {
     createdAt: overrides.createdAt ?? new Date('2026-09-25T00:00:00.000Z'),
     conference: {
       status: overrides.conferenceStatus ?? 'CFP_OPEN',
-      cfpClosesAt: overrides.cfpClosesAt === undefined ? null : overrides.cfpClosesAt,
+      phases: overrides.cfpClosesAt
+        ? [{ kind: 'SUBMISSION', opensAt: null, closesAt: overrides.cfpClosesAt }]
+        : [],
     },
   };
 }
