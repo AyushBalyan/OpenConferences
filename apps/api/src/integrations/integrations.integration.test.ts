@@ -1147,7 +1147,12 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           isCorresponding: true,
         },
       });
-    if (kind === 'declared')
+    if (kind === 'declared') {
+      // A declared conflict only counts while the conference uses conflict declaration.
+      await owner.conference.update({
+        where: { id: conf },
+        data: { modules: { push: 'conflictDeclaration' } },
+      });
       await owner.conflictOfInterest.create({
         data: {
           id: id(),
@@ -1159,6 +1164,7 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           source: 'SELF',
         },
       });
+    }
     if (kind === 'bid')
       await owner.bid.create({
         data: {
