@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { generateId, withTenantContext, type RoleKind } from '@openconferences/db';
+import {
+  generateId,
+  withTenantContext,
+  type Organization,
+  type RoleKind,
+} from '@openconferences/db';
 import type { CreateOrganizationInput, UpdateOrganizationInput } from '@openconferences/schemas';
 import { mapOrganization } from './tenancy.mapper';
 import { AuditService } from '../audit/audit.service';
@@ -55,7 +60,11 @@ export class OrganizationService {
     };
   }
 
-  async getById(userId: string, organizationId: string, _userRoles: RoleKind[]) {
+  async getById(
+    userId: string,
+    organizationId: string,
+    _userRoles: RoleKind[],
+  ): Promise<Organization> {
     const org = await withTenantContext({ userId, organizationId }, async (tx) =>
       tx.organization.findFirst({
         where: { id: organizationId, deletedAt: null },
@@ -69,7 +78,11 @@ export class OrganizationService {
     return org;
   }
 
-  async create(actorUserId: string, input: CreateOrganizationInput, userRoles: RoleKind[]) {
+  async create(
+    actorUserId: string,
+    input: CreateOrganizationInput,
+    userRoles: RoleKind[],
+  ): Promise<Organization> {
     if (!userRoles.includes('PLATFORM_ADMIN')) {
       throw new ForbiddenException('Only platform administrators can create organizations');
     }
@@ -108,7 +121,7 @@ export class OrganizationService {
     organizationId: string,
     input: UpdateOrganizationInput,
     userRoles: RoleKind[],
-  ) {
+  ): Promise<Organization> {
     const grantorMax = maxRoleRank(userRoles);
     if (grantorMax < maxRoleRank(['ORG_ADMIN'])) {
       throw new ForbiddenException('Insufficient permissions');

@@ -25,6 +25,8 @@ import {
   authorJoinTokenSchema,
   joinAsAuthorResponseSchema,
   authorJoinLinkSchema,
+  conferenceConfigurationSchema,
+  updateConferenceConfigurationSchema,
 } from '@openconferences/schemas';
 import { z } from 'zod';
 
@@ -159,6 +161,33 @@ export const conferencesContract = c.router({
       409: problemEnvelopeSchema,
     },
     summary: 'Update conference settings (phases, blinding, fees, review config)',
+  },
+  getConfiguration: {
+    method: 'GET',
+    path: '/conferences/:id/configuration',
+    pathParams: conferenceIdParams,
+    responses: {
+      200: conferenceConfigurationSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Read every setting of a conference, with defaults filled in',
+  },
+  updateConfiguration: {
+    method: 'PATCH',
+    path: '/conferences/:id/configuration',
+    pathParams: conferenceIdParams,
+    body: updateConferenceConfigurationSchema,
+    responses: {
+      200: conferenceConfigurationSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+      409: problemEnvelopeSchema,
+    },
+    summary: 'Change settings of a conference; a key sent as null goes back to its default',
   },
   transitionStatus: {
     method: 'PATCH',

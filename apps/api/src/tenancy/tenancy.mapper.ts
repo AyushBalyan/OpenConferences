@@ -1,7 +1,8 @@
-import { effectiveConferenceStatus } from '@openconferences/schemas';
+import { effectiveConferenceStatus, resolveConferenceSettings } from '@openconferences/schemas';
 import type { Conference, ConferenceStatus, Organization, Track } from '@openconferences/db';
 import type {
   BlindingMode as SchemaBlindingMode,
+  ConferenceConfigurationDto,
   ConferenceDto,
   ConferenceStatus as SchemaConferenceStatus,
   OrganizationDto,
@@ -59,6 +60,18 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
         REGULAR: Number((matrix.STUDENT as JsonValue)?.REGULAR ?? 0),
       },
     },
+  };
+}
+
+/** Every setting of a conference with defaults filled in, and its version. */
+export function mapConferenceConfiguration(
+  conference: Pick<Conference, 'settings' | 'version'>,
+): ConferenceConfigurationDto {
+  const resolved = resolveConferenceSettings(conference.settings);
+  return {
+    version: conference.version,
+    settings: resolved.settings,
+    overridden: resolved.overridden,
   };
 }
 
