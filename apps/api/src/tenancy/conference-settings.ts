@@ -26,3 +26,21 @@ function legacyMinimumReviews(reviewConfig: unknown): number | null {
   const value = (reviewConfig as { minimumReviews?: unknown }).minimumReviews;
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
 }
+
+/**
+ * Extra days to pay the difference after a student rate is refused.
+ *
+ * The conference's own setting wins once it has been changed. Until then the
+ * deployment-wide value is used, as it always was, so nothing moves for
+ * existing conferences. The deployment value goes at cutover
+ * (docs/redesign/CUTOVER.md).
+ */
+export function registrationGraceDays(
+  conference: { settings: unknown },
+  deploymentDefault: number,
+): number {
+  const resolved = resolveConferenceSettings(conference.settings);
+  return resolved.overridden.includes('registration.graceDays')
+    ? resolved.settings['registration.graceDays']
+    : deploymentDefault;
+}

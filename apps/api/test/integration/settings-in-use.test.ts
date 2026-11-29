@@ -146,6 +146,42 @@ describe('Settings in use', () => {
     });
   });
 
+  describe('largest manuscript an author may upload', () => {
+    const MEGABYTE = 1_048_576;
+
+    /** Starts an upload of the given size for a fresh paper. */
+    async function startUpload(conference: TestConference, megabytes: number) {
+      const paper = await createPaper(conference, `Upload ${megabytes} MB`);
+      expect(paper.status).toBe(201);
+      return request(app.getHttpServer())
+        .post(`/api/v1/conferences/${conference.id}/papers/${paper.body.id}/versions/initiate`)
+        .set('Cookie', author.cookie)
+        .send({
+          originalFilename: 'paper.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: megabytes * MEGABYTE,
+        });
+    }
+
+    it('is 50 MB unless the setting is changed', async () => {
+      const conference = await openConference('default', {});
+
+      expect((await startUpload(conference, 40)).status).toBe(200);
+    });
+
+    it('follows the setting, and says the limit when it refuses', async () => {
+      const conference = await openConference('default', {
+        settings: { 'submission.manuscriptMaxMegabytes': 5 },
+      });
+
+      expect((await startUpload(conference, 4)).status).toBe(200);
+
+      const tooLarge = await startUpload(conference, 6);
+      expect(tooLarge.status).toBe(400);
+      expect(tooLarge.body.detail).toMatch(/maximum upload size of 5 MB/);
+    });
+  });
+
   describe('minimum reviews before a decision', () => {
     const minimumFor = async (conference: TestConference) => {
       const res = await request(app.getHttpServer())

@@ -42,11 +42,12 @@ Each of these keeps existing conferences, test fixtures and code merged from `ma
 
 Each of these moves from a deployment variable or a fixed value in code to an organisation or a conference. The existing organisation and its conferences need today's value written in, so they behave as they do now. The step that switches the reader over writes the script.
 
-| Today                                                      | Goes to                    | Reader switches in |
-| ---------------------------------------------------------- | -------------------------- | ------------------ |
-| `MAIL_CONTACT_EMAIL`                                       | Conference contact address | Step 7b            |
-| `MAIL_FROM_NAME`                                           | Organisation sender name   | Step 7b            |
-| The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone     | Step 8b            |
+| Today                                                      | Goes to                                                                                                                                           | Reader switches in                                                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `MAIL_CONTACT_EMAIL`                                       | Conference contact address                                                                                                                        | Step 7b                                                            |
+| `MAIL_FROM_NAME`                                           | Organisation sender name                                                                                                                          | Step 7b                                                            |
+| `REGISTRATION_ADDITIONAL_GRACE_DAYS`                       | Conference setting `registration.graceDays`. Used as the fallback until a conference sets its own (`apps/api/src/tenancy/conference-settings.ts`) | Done in step 2b; copy the value and remove the variable at cutover |
+| The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone                                                                                                                            | Step 8b                                                            |
 
 ## Old addresses and fields to retire with `apps/web`
 

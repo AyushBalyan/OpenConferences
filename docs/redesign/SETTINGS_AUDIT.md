@@ -22,13 +22,13 @@ A setting here means any value that changes how a conference behaves, wherever i
 
 Which settings Phase 2 has dealt with so far. "Stored" means the value has a home and can be saved through the API; "in use" means the code reads it from there.
 
-| Settings                                                                          | State                                                                                                 | Step |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
-| ST-36 organisation legal name, address and tax number                             | Stored. Not yet printed on invoices                                                                   | 1    |
-| ST-30, ST-31 sender name and contact address                                      | Stored on the organisation and the conference. Emails still read the server environment until step 7b | 1    |
-| ST-37, ST-53 time zone, locale and invoice prefix                                 | Stored. Invoices and emails still use the fixed values until steps 7b and 8b                          | 1    |
-| ST-04 minimum reviews, ST-07 review window, ST-27 papers per corresponding author | In use. Existing conferences keep 2 papers per corresponding author; a new conference has no limit    | 2b   |
-| ST-16 grace days, ST-28 manuscript size, ST-50 reminder lead time                 | Defined and changeable. The code still reads the fixed values until the second part of step 2b        | 2a   |
+| Settings                                                                          | State                                                                                                                              | Step |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| ST-36 organisation legal name, address and tax number                             | Stored. Not yet printed on invoices                                                                                                | 1    |
+| ST-30, ST-31 sender name and contact address                                      | Stored on the organisation and the conference. Emails still read the server environment until step 7b                              | 1    |
+| ST-37, ST-53 time zone, locale and invoice prefix                                 | Stored. Invoices and emails still use the fixed values until steps 7b and 8b                                                       | 1    |
+| ST-04 minimum reviews, ST-07 review window, ST-27 papers per corresponding author | In use. Existing conferences keep 2 papers per corresponding author; a new conference has no limit                                 | 2b   |
+| ST-16 grace days, ST-28 manuscript size, ST-50 reminder lead time                 | In use. Grace days still falls back to the deployment variable until a conference sets its own. The manuscript type stays PDF only | 2b   |
 
 ## What production holds
 

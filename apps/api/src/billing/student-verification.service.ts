@@ -30,6 +30,7 @@ import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration, mapStudentVerification } from './billing.mapper';
 import { parseFeeSchedule, resolveMatrixAmount } from './fee-resolver';
+import { registrationGraceDays } from '../tenancy/conference-settings';
 import { computePaidState, lockRegistrationForUpdate } from './paid-state';
 import { RegistrationsService } from './registrations.service';
 
@@ -402,7 +403,11 @@ export class StudentVerificationService {
 
         const graceUntil = new Date(
           registration.deadlineAt.getTime() +
-            config.billing.additionalGraceDays * 24 * 60 * 60 * 1000,
+            registrationGraceDays(conference, config.billing.additionalGraceDays) *
+              24 *
+              60 *
+              60 *
+              1000,
         );
 
         const updated = await tx.registration.update({

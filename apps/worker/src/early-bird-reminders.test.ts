@@ -71,6 +71,31 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('early-bird reminders', () => {
+  it('looks as far ahead as the conference has set its reminder lead time', async () => {
+    mocks.conferences.mockResolvedValue([
+      {
+        id: 'conference',
+        settings: { 'reminders.leadDays': 10 },
+        feeSchedule: { earlyBirdEndsAt: inDays(-6).toISOString() },
+      },
+    ]);
+    mocks.registrations.mockResolvedValue([registration('extended', inDays(8))]);
+
+    expect((await sweep()).enqueued).toBe(1);
+    expect(mocks.registrations.mock.calls[0]![0].where).toMatchObject({
+      earlyBirdExtendedUntil: { gte: now, lte: inDays(10) },
+    });
+  });
+
+  it('sends nothing eight days ahead when the lead time is the default three', async () => {
+    mocks.conferences.mockResolvedValue([
+      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(8).toISOString() } },
+    ]);
+    mocks.registrations.mockResolvedValue([registration('plain', null)]);
+
+    expect((await sweep()).enqueued).toBe(0);
+  });
+
   it('reminds a paper about its own extended cut-off after the conference one has passed', async () => {
     mocks.conferences.mockResolvedValue([
       { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(-6).toISOString() } },

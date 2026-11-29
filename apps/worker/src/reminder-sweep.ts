@@ -7,7 +7,12 @@ import {
   withTenantContext,
 } from '@openconferences/db';
 import type { ReminderSweepJobPayload } from '@openconferences/schemas';
-import { NOTIFICATION_SEND_JOB_NAME, effectiveReviewDeadline } from '@openconferences/schemas';
+import {
+  CONFERENCE_SETTINGS,
+  NOTIFICATION_SEND_JOB_NAME,
+  effectiveReviewDeadline,
+  resolveConferenceSettings,
+} from '@openconferences/schemas';
 
 async function enqueueDirect(
   boss: PgBoss,
@@ -111,7 +116,12 @@ export async function processReminderSweepJob(
   const webUrl = getConfig().webUrl.replace(/\/$/, '');
   const registrationUrl = (registration: { conferenceId: string; paperId: string }) =>
     `${webUrl}/dashboard/conferences/${registration.conferenceId}/submissions/${registration.paperId}?section=registration`;
-  const inThreeDays = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  // How far ahead of a deadline a reminder goes out is a conference setting.
+  // Queries look as far ahead as any conference may ask for; each row is then
+  // checked against its own conference's lead time.
+  const horizon = new Date(now.getTime() + MAX_LEAD_DAYS * DAY_MS);
+  const dueSoon = (date: Date | null | undefined, conference: { settings?: unknown }): boolean =>
+    Boolean(date && date >= now && date.getTime() <= now.getTime() + leadDays(conference) * DAY_MS);
 
   for (const kind of kinds) {
     if (kind === 'review.reminder') {
@@ -132,7 +142,7 @@ export async function processReminderSweepJob(
                 reviewRounds: { select: { id: true }, orderBy: { roundNumber: 'desc' }, take: 1 },
               },
             },
-            conference: { select: { name: true, reviewDueAt: true } },
+            conference: { select: { name: true, reviewDueAt: true, settings: true } },
             round: { select: { reviewDueAt: true } },
           },
         }),
@@ -145,7 +155,7 @@ export async function processReminderSweepJob(
           assignment.round.reviewDueAt,
           assignment.conference.reviewDueAt,
         );
-        if (!dueAt || dueAt > inThreeDays || dueAt < now) continue;
+        if (!dueSoon(dueAt, assignment.conference)) continue;
 
         const sent = await enqueueDirect(boss, {
           templateKey: 'review.reminder',
@@ -176,14 +186,14 @@ export async function processReminderSweepJob(
           },
           include: {
             authorships: true,
-            conference: { select: { cameraReadyDueAt: true, name: true } },
+            conference: { select: { cameraReadyDueAt: true, name: true, settings: true } },
           },
         }),
       );
 
       for (const paper of papers) {
         const deadlineAt = paper.conference.cameraReadyDueAt;
-        if (!deadlineAt || deadlineAt > inThreeDays || deadlineAt < now) continue;
+        if (!deadlineAt || !dueSoon(deadlineAt, paper.conference)) continue;
 
         const author = paper.authorships.find((a) => a.isCorresponding) ?? paper.authorships[0];
         if (!author?.email) continue;
@@ -214,16 +224,17 @@ export async function processReminderSweepJob(
             // Only registrations that still owe money; a paid student awaiting approval does not.
             status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
-            deadlineAt: { lte: inThreeDays, gte: now },
+            deadlineAt: { lte: horizon, gte: now },
           },
           include: {
             paper: { include: { authorships: true } },
-            conference: { select: { name: true } },
+            conference: { select: { name: true, settings: true } },
           },
         }),
       );
 
       for (const registration of registrations) {
+        if (!dueSoon(registration.deadlineAt, registration.conference)) continue;
         const author =
           registration.paper.authorships.find((a) => a.isCorresponding) ??
           registration.paper.authorships[0];
@@ -260,8 +271,7 @@ export async function processReminderSweepJob(
         const conferenceEndsAt = feeSchedule.earlyBirdEndsAt
           ? new Date(feeSchedule.earlyBirdEndsAt)
           : null;
-        const endingSoon = (date: Date | null): date is Date =>
-          Boolean(date && date <= inThreeDays && date >= now);
+        const endingSoon = (date: Date | null): date is Date => dueSoon(date, conference);
         const conferenceEndingSoon = endingSoon(conferenceEndsAt);
 
         const registrations = await withTenantContext({}, async (tx) =>
@@ -274,7 +284,13 @@ export async function processReminderSweepJob(
               // Outside the conference's own window, only papers given their own cut-off qualify.
               ...(conferenceEndingSoon
                 ? {}
-                : { earlyBirdExtendedUntil: { gte: now, lte: inThreeDays } }),
+                : {
+                    earlyBirdExtendedUntil: {
+                      gte: now,
+                      // One conference at a time here, so its own lead time is used.
+                      lte: new Date(now.getTime() + leadDays(conference) * DAY_MS),
+                    },
+                  }),
             },
             include: {
               paper: { include: { authorships: true } },
@@ -370,7 +386,16 @@ export async function processReminderSweepJob(
   return { enqueued };
 }
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_LEAD_DAYS = CONFERENCE_SETTINGS['reminders.leadDays'].schema.maxValue ?? 30;
+
+/** Days before a deadline that this conference wants its reminders sent. */
+export function leadDays(conference: { settings?: unknown }): number {
+  return resolveConferenceSettings(conference.settings).settings['reminders.leadDays'];
+}
+
+/** A draft left untouched this long gets one nudge. Not a deadline reminder, so not the lead time. */
+const THREE_DAYS_MS = 3 * DAY_MS;
 
 export function isAbandonedDraft(
   paper: {
