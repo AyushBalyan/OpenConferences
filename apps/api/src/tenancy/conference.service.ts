@@ -9,11 +9,15 @@ import type { Conference, ConferenceStatus, Prisma, RoleKind } from '@openconfer
 import { generateId, withTenantContext } from '@openconferences/db';
 import {
   DEFAULT_CONFERENCE_MODULES,
+  CONFERENCE_PHASES,
   applyConferenceModulesPatch,
   applyConferenceSettingsPatch,
+  orderedPhases,
 } from '@openconferences/schemas';
 import type {
   ConferenceConfigurationDto,
+  ConferencePhasesDto,
+  SetConferencePhasesInput,
   CreateConferenceInput,
   UpdateConferenceConfigurationInput,
   UpdateConferenceInput,
@@ -27,6 +31,7 @@ import { AuditService } from '../audit/audit.service';
 import { LifecycleService } from './lifecycle.service';
 import { mapConference, mapConferenceConfiguration, parseOptionalDate } from './tenancy.mapper';
 import { maxRoleRank } from './role-hierarchy';
+import { requireModule } from './conference-modules';
 
 function toSchemaRoles(roles: RoleKind[]): SchemaRoleKind[] {
   return roles as SchemaRoleKind[];
@@ -382,6 +387,138 @@ export class ConferenceService {
     });
 
     return mapConferenceConfiguration(updated);
+  }
+
+  /** The dated phases of a conference, for anyone who belongs to it. */
+  async getPhases(
+    userId: string,
+    conferenceId: string,
+    userRoles: RoleKind[],
+  ): Promise<ConferencePhasesDto> {
+    const conference = await this.loadConference(userId, conferenceId, userRoles);
+    const rows = await withTenantContext(
+      { userId, organizationId: conference.organizationId, conferenceId },
+      (tx) => tx.conferencePhase.findMany({ where: { conferenceId } }),
+    );
+    return { version: conference.version, phases: orderedPhases(rows) };
+  }
+
+  /**
+   * Changes the dates of the phases that are sent and leaves the rest alone.
+   *
+   * Until cutover the dates are still kept in the older columns and in the fee
+   * schedule, and the database rebuilds the phase rows from those. So this
+   * writes the older places, in one statement, and reads the rows back. The
+   * registration deadline is written to both of its old homes, which is what
+   * stops them drifting apart.
+   */
+  async setPhases(
+    actorUserId: string,
+    conferenceId: string,
+    input: SetConferencePhasesInput,
+    userRoles: RoleKind[],
+  ): Promise<ConferencePhasesDto> {
+    if (maxRoleRank(userRoles) < maxRoleRank(['ORGANIZER'])) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+
+    const conference = await this.loadConference(actorUserId, conferenceId, userRoles);
+    const stale = 'These dates were changed by someone else. Reload them and try again.';
+    if (conference.version !== input.version) throw new ConflictException(stale);
+
+    const context = {
+      userId: actorUserId,
+      organizationId: conference.organizationId,
+      conferenceId,
+    };
+    const before = orderedPhases(
+      await withTenantContext(context, (tx) =>
+        tx.conferencePhase.findMany({ where: { conferenceId } }),
+      ),
+    );
+    const current = new Map(before.map((row) => [row.kind, row]));
+
+    const data: Prisma.ConferenceUpdateManyMutationInput = {};
+    const feeSchedule: Record<string, unknown> =
+      conference.feeSchedule && typeof conference.feeSchedule === 'object'
+        ? { ...(conference.feeSchedule as Record<string, unknown>) }
+        : {};
+    let feeScheduleChanged = false;
+
+    for (const change of input.phases) {
+      const definition = CONFERENCE_PHASES[change.kind];
+      if (definition.module) requireModule(conference, definition.module);
+
+      const existing = current.get(change.kind);
+      const opensAt = change.opensAt === undefined ? (existing?.opensAt ?? null) : change.opensAt;
+      const closesAt =
+        change.closesAt === undefined ? (existing?.closesAt ?? null) : change.closesAt;
+
+      if (opensAt && !definition.hasOpening) {
+        throw new UnprocessableEntityException(`${definition.label} has no opening date`);
+      }
+      if (opensAt && closesAt && new Date(opensAt) >= new Date(closesAt)) {
+        throw new UnprocessableEntityException(`${definition.label} must open before it closes`);
+      }
+
+      const opens = opensAt ? new Date(opensAt) : null;
+      const closes = closesAt ? new Date(closesAt) : null;
+      switch (change.kind) {
+        case 'SUBMISSION':
+          data.cfpOpensAt = opens;
+          data.cfpClosesAt = closes;
+          break;
+        case 'BIDDING':
+          data.biddingOpensAt = opens;
+          data.biddingClosesAt = closes;
+          break;
+        case 'REVIEW':
+          data.reviewDueAt = closes;
+          break;
+        case 'AUTHOR_RESPONSE':
+          data.rebuttalDueAt = closes;
+          break;
+        case 'DECISION':
+          data.decisionDueAt = closes;
+          break;
+        case 'FINAL_VERSION':
+          data.cameraReadyDueAt = closes;
+          break;
+        case 'EARLY_PRICE':
+          feeSchedule.earlyBirdEndsAt = closes ? closes.toISOString() : null;
+          feeScheduleChanged = true;
+          break;
+        case 'REGISTRATION':
+          data.registrationDueAt = closes;
+          feeSchedule.registrationDeadlineAt = closes ? closes.toISOString() : null;
+          feeScheduleChanged = true;
+          break;
+      }
+    }
+    if (feeScheduleChanged) data.feeSchedule = feeSchedule as Prisma.InputJsonObject;
+
+    const after = await withTenantContext(context, async (tx) => {
+      // The version is part of the condition, so a save that raced this one loses.
+      const { count } = await tx.conference.updateMany({
+        where: { id: conferenceId, version: input.version },
+        data: { ...data, version: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      return orderedPhases(await tx.conferencePhase.findMany({ where: { conferenceId } }));
+    });
+    if (!after) throw new ConflictException(stale);
+
+    await this.audit.log({
+      actorUserId,
+      organizationId: conference.organizationId,
+      conferenceId,
+      action: 'conference.phases_updated',
+      entity: 'conference',
+      entityId: conferenceId,
+      diff: { before, after } as unknown as Prisma.InputJsonObject,
+    });
+
+    return { version: conference.version + 1, phases: after };
   }
 
   async updateSettings(

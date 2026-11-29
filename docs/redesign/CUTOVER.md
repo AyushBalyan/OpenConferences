@@ -29,6 +29,14 @@ Each of these is no longer read or written by any code. It stays until the redes
 | -------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `users."organizationId"` and its foreign key | Step 9                | A person belongs to an organisation only through a membership. One row holds a value in production; it has a membership too |
 
+## Old columns that are still written until cutover
+
+These are different from the list above: they are still the place that is written, and the new rows are rebuilt from them. Dropping them is one change, made together.
+
+| What                                                                                                                                                  | New home                               | Change to make                                                                                                                                                                                                                                                              | From         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| The nine date columns on `conferences` (`cfpOpensAt` to `registrationDueAt`), and `earlyBirdEndsAt` and `registrationDeadlineAt` inside `feeSchedule` | `conference_phases`, one row per phase | Make `PUT /conferences/:id/phases` write the rows directly, check there that a phase's module is on, drop the trigger `conferences_sync_phases` and its two functions, then drop the columns and the two fee schedule keys. After that a phase can be given an opening date | Step 3a, D19 |
+
 ## Defaults and fallbacks to switch after cutover
 
 Each of these keeps existing conferences, test fixtures and code merged from `main` behaving as they did. Once `redesign` is the only line, each one goes.

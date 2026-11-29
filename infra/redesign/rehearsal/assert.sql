@@ -108,3 +108,53 @@ BEGIN
     RAISE EXCEPTION 'Modules were not backfilled as expected: %', problem;
   END IF;
 END $$;
+
+-- 6. Phases (step 3a): each existing conference gets one row per date it
+--    already had, and no row for a phase whose module is off. The registration
+--    deadline is the fee schedule's where it has one, whichever way round the
+--    two stored values disagree. The old columns are untouched (section 2).
+DO $$
+DECLARE
+  problem text;
+BEGIN
+  SELECT string_agg(
+           expected.slug || ' has [' || COALESCE(actual.summary, '') || ']', '; '
+         )
+  INTO problem
+  FROM (VALUES
+    ('shape-full',
+     'SUBMISSION 2027-01-10 00:00..2027-03-01 23:59, REVIEW ..2027-04-01 23:59, '
+     || 'AUTHOR_RESPONSE ..2027-04-08 23:59, DECISION ..2027-04-15 23:59, '
+     || 'FINAL_VERSION ..2027-05-15 23:59, EARLY_PRICE ..2027-05-20 23:59, '
+     || 'REGISTRATION ..2027-05-31 23:59'),
+    ('shape-partial',
+     'SUBMISSION 2027-02-01 00:00..2027-08-01 23:59, REVIEW ..2027-09-01 23:59, '
+     || 'DECISION ..2027-09-15 23:59'),
+    ('shape-empty', NULL),
+    ('shape-trackless', NULL),
+    ('shape-full-small',
+     'SUBMISSION 2027-01-05 00:00..2027-10-01 23:59, REVIEW ..2027-10-20 23:59, '
+     || 'AUTHOR_RESPONSE ..2027-10-25 23:59, DECISION ..2027-10-30 23:59, '
+     || 'FINAL_VERSION ..2027-11-10 23:59, EARLY_PRICE ..2027-11-18 14:33, '
+     || 'REGISTRATION ..2027-11-28 14:33')
+  ) AS expected(slug, summary)
+  JOIN conferences c ON c.slug = expected.slug
+  LEFT JOIN LATERAL (
+    SELECT string_agg(
+             p.kind || ' ' || COALESCE(to_char(p."opensAt", 'YYYY-MM-DD HH24:MI'), '')
+               || '..' || COALESCE(to_char(p."closesAt", 'YYYY-MM-DD HH24:MI'), ''),
+             ', '
+             ORDER BY array_position(ARRAY[
+               'SUBMISSION', 'BIDDING', 'REVIEW', 'AUTHOR_RESPONSE', 'DECISION',
+               'FINAL_VERSION', 'EARLY_PRICE', 'REGISTRATION'
+             ], p.kind)
+           ) AS summary
+    FROM conference_phases p
+    WHERE p."conferenceId" = c.id
+  ) actual ON true
+  WHERE actual.summary IS DISTINCT FROM expected.summary;
+
+  IF problem IS NOT NULL THEN
+    RAISE EXCEPTION 'Phases were not built as expected: %', problem;
+  END IF;
+END $$;

@@ -120,9 +120,10 @@ export { generateId } from './id.js';
 export {
   conferenceRuntimeFrom,
   conferenceRuntimeSelect,
+  phaseOf,
   loadConferenceRuntime,
 } from './conference-runtime.js';
-export type { ConferenceRuntime } from './conference-runtime.js';
+export type { ConferencePhaseDates, ConferenceRuntime } from './conference-runtime.js';
 export { conferenceCodePrefix, generateSubmissionNumber } from './submission-number.js';
 export { rollupOutreachCampaignCounts } from './outreach-rollup.js';
 export { syncPlatformNotificationTemplates } from './sync-notification-templates.js';
