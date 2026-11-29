@@ -10,6 +10,11 @@
 #   infra/testing/local-test-db.sh migrate    # apply new Prisma migrations
 #   infra/testing/local-test-db.sh env        # print exports for manual use
 #   infra/testing/local-test-db.sh test [vitest args...]   # start, migrate, run API tests
+#
+# Tests that sign in also need Redis on 127.0.0.1:6379. "start" and "test" start
+# one if a Redis server is installed and none is listening; "stop" stops it
+# again if this script started it. Redis is looked for in REDIS_BIN, then in
+# ~/.openconferences/redis/bin, then on PATH. It keeps nothing on disk.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -20,7 +25,61 @@ DB=release_test
 MARKER=selective-release-test
 URL="postgresql://openconferences@127.0.0.1:${PORT}/${DB}"
 SERVER="postgresql://openconferences@127.0.0.1:${PORT}"
+REDIS_HOME="${OPENCONFERENCES_TEST_REDIS:-$HOME/.openconferences/redis}"
+REDIS_PORT=6379
 export LANG=C LC_ALL=C
+
+# Prints the path of a Redis program ("redis-server" or "redis-cli"), or nothing.
+find_redis() {
+  local name="$1" dir
+  for dir in "${REDIS_BIN:-}" "$REDIS_HOME/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/$name" ]; then
+      echo "$dir/$name"
+      return
+    fi
+  done
+  command -v "$name" 2>/dev/null || true
+}
+
+redis_answers() {
+  local cli
+  cli="$(find_redis redis-cli)"
+  [ -n "$cli" ] && [ "$("$cli" -h 127.0.0.1 -p "$REDIS_PORT" ping 2>/dev/null)" = "PONG" ]
+}
+
+start_redis() {
+  if redis_answers; then return; fi
+  local server
+  server="$(find_redis redis-server)"
+  if [ -z "$server" ]; then
+    echo "Redis is not installed, so tests that sign in will fail here. CI still runs them." >&2
+    return
+  fi
+  mkdir -p "$REDIS_HOME/run"
+  # Loopback only, nothing saved to disk: it is a scratch store for test sessions.
+  "$server" --port "$REDIS_PORT" --bind 127.0.0.1 --save '' --appendonly no \
+    --daemonize yes --dir "$REDIS_HOME/run" --pidfile "$REDIS_HOME/run/redis.pid" \
+    --logfile "$REDIS_HOME/run/redis.log" >/dev/null
+  local tries=0
+  until redis_answers; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 50 ]; then
+      echo "Redis did not start. See $REDIS_HOME/run/redis.log" >&2
+      return 1
+    fi
+    sleep 0.1
+  done
+}
+
+# Stops Redis only when this script started it.
+stop_redis() {
+  local pidfile="$REDIS_HOME/run/redis.pid" cli
+  cli="$(find_redis redis-cli)"
+  if [ -f "$pidfile" ] && [ -n "$cli" ]; then
+    "$cli" -h 127.0.0.1 -p "$REDIS_PORT" shutdown nosave >/dev/null 2>&1 || true
+    rm -f "$pidfile"
+  fi
+}
 
 psql_local() { "$PG_BIN/psql" -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$PORT" -U openconferences "$@"; }
 
@@ -71,14 +130,21 @@ EOF
 }
 
 case "${1:-}" in
-  start) start ;;
-  stop) running && "$PG_BIN/pg_ctl" -D "$DATA_DIR" -m fast stop || echo "Not running" ;;
+  start)
+    start
+    start_redis
+    ;;
+  stop)
+    stop_redis
+    running && "$PG_BIN/pg_ctl" -D "$DATA_DIR" -m fast stop || echo "Not running"
+    ;;
   status) running && echo "Running at $URL" || echo "Stopped" ;;
   migrate) running || start; migrate ;;
   env) print_env ;;
   test)
     shift
     running || start
+    start_redis
     migrate
     eval "$(print_env)"
     # Some test files insist on their own database; without these they are skipped.
@@ -88,7 +154,7 @@ case "${1:-}" in
     npx vitest run --config vitest.integration.config.ts "$@"
     ;;
   *)
-    sed -n '2,13p' "$0"
+    sed -n '2,17p' "$0"
     exit 1
     ;;
 esac

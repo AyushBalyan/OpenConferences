@@ -29,4 +29,4 @@ The tests connect as the database owner, which bypasses row-level security. A te
 infra/testing/local-test-db.sh test
 ```
 
-Tests that sign in need Redis on `127.0.0.1:6379`. CI provides it.
+Tests that sign in need Redis on `127.0.0.1:6379`. The script starts one if a Redis server is installed; CI provides its own.
