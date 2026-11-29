@@ -16,6 +16,7 @@ import { conferencePhasesSelect, generateId, withTenantContext } from '@openconf
 import {
   DEFAULT_CONFERENCE_MODULES,
   CONFERENCE_PHASES,
+  isModuleOn,
   applyConferenceModulesPatch,
   applyConferenceSettingsPatch,
   orderedPhases,
@@ -743,6 +744,15 @@ export class ConferenceService {
     }
 
     const conference = await this.loadConferenceRow(actorUserId, conferenceId, userRoles);
+
+    // Every conference has one track. More than one needs the module.
+    if (!isModuleOn(conference.modules, 'multipleTracks')) {
+      const existing = await withTenantContext(
+        { userId: actorUserId, organizationId: conference.organizationId, conferenceId },
+        (tx) => tx.track.count({ where: { conferenceId, deletedAt: null } }),
+      );
+      if (existing >= 1) requireModule(conference, 'multipleTracks');
+    }
 
     try {
       const track = await withTenantContext(

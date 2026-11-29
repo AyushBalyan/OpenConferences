@@ -330,6 +330,7 @@ export class RegistrationsService {
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     requireModule(conference, 'registration');
+    if (input.audience === 'STUDENT') requireModule(conference, 'studentRate');
     const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
     await this.assertPaperAccepted(paper.id, conferenceId, userId);
