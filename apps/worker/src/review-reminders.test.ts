@@ -13,6 +13,8 @@ vi.mock('@openconferences/db', async (importOriginal) => {
     // The real renderer and name helper, so the test reads what is actually sent.
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    conferencePhasesSelect: actual.conferencePhasesSelect,
+    phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
     withTenantContext: (_: unknown, callback: (tx: unknown) => unknown) =>
       callback({
@@ -42,7 +44,10 @@ function assignment(id: string, roundId = 'current', dueAt = new Date('2026-10-0
     reviewer: { email: `${id}@example.test`, name: 'Dr. Arun Mehta' },
     paper: { title: 'Paper', reviewRounds: [{ id: 'current' }] },
     round: { reviewDueAt: new Date('2026-10-01') },
-    conference: { name: 'Conference', reviewDueAt: new Date('2026-10-01') },
+    conference: {
+      name: 'Conference',
+      phases: [{ kind: 'REVIEW', opensAt: null, closesAt: new Date('2026-10-01') }],
+    },
   };
 }
 beforeEach(() => {
