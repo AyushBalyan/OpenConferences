@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
 import { Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
-import { effectiveReviewDeadline } from '@openconferences/schemas';
+import { NO_CURRENCY, effectiveReviewDeadline, reportingPairOf } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { minimumReviewsFor } from '../review/review-stage';
@@ -253,12 +253,16 @@ export function aggregateRevenue(
     currency: string;
     registration: { audience: string; lockedTiming: string | null };
   }[],
-  schedule: { currency?: string; domesticInrPerUsd?: number },
+  schedule: RevenueSchedule,
+  /** The currency to report in. The conference currency unless stated. */
+  reportCurrency?: string,
 ) {
-  const currency = schedule.currency ?? 'INR';
-  const rate = schedule.domesticInrPerUsd;
-  const inrPerUsd =
-    typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= 1000 ? rate : null;
+  // A conference with no currency of its own is reported in the currency of
+  // the money it actually took, if it took any.
+  const currency = reportCurrency ?? schedule.currency ?? payments[0]?.currency ?? NO_CURRENCY;
+  // Money taken at the local price can be shown in either of the two currencies.
+  const pair = reportingPairOf(schedule);
+  const inrPerUsd = pair ? pair.rate : null;
   const timing = new Map<string, number>(),
     audience = new Map<string, number>();
   const sources = new Map<
@@ -275,10 +279,10 @@ export function aggregateRevenue(
     const factor =
       payment.currency === currency
         ? new Prisma.Decimal(1)
-        : inrPerUsd && currency === 'USD' && payment.currency === 'INR'
-          ? new Prisma.Decimal(1).div(inrPerUsd)
-          : inrPerUsd && currency === 'INR' && payment.currency === 'USD'
-            ? new Prisma.Decimal(inrPerUsd)
+        : pair && currency === pair.base && payment.currency === pair.local
+          ? new Prisma.Decimal(1).div(pair.rate)
+          : pair && currency === pair.local && payment.currency === pair.base
+            ? new Prisma.Decimal(pair.rate)
             : null;
     const converted = factor
       ? new Prisma.Decimal(Math.abs(original))
@@ -333,18 +337,19 @@ export function aggregateRevenue(
   };
 }
 
+type RevenueSchedule = { currency?: string; localPrice?: unknown; domesticInrPerUsd?: unknown };
+
 export function aggregateRevenueReports(
   payments: Parameters<typeof aggregateRevenue>[0],
   schedule: Parameters<typeof aggregateRevenue>[1],
 ) {
   const report = aggregateRevenue(payments, schedule);
   const currencyReports = [report];
-  if (report.revenueConversion.inrPerUsd && ['USD', 'INR'].includes(report.currency)) {
+  // A second report in the local currency, where the conference has a local price.
+  const pair = reportingPairOf(schedule);
+  if (pair && [pair.base, pair.local].includes(report.currency)) {
     currencyReports.push(
-      aggregateRevenue(payments, {
-        ...schedule,
-        currency: report.currency === 'USD' ? 'INR' : 'USD',
-      }),
+      aggregateRevenue(payments, schedule, report.currency === pair.base ? pair.local : pair.base),
     );
   }
   return { ...report, currencyReports };
@@ -361,10 +366,7 @@ export class AnalyticsService {
     if (!canCoordinateReview(roles))
       throw new ForbiddenException('Insufficient permissions to view analytics');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
-    const feeSchedule = (conference.feeSchedule ?? {}) as {
-      currency?: string;
-      domesticInrPerUsd?: number;
-    };
+    const feeSchedule = (conference.feeSchedule ?? {}) as RevenueSchedule;
     const tenant = { userId, conferenceId, organizationId: conference.organizationId };
     return withTenantContext(
       tenant,

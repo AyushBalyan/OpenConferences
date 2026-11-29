@@ -1,5 +1,7 @@
 import {
   billingFeeScheduleSchema,
+  legacyLocalPriceProblem,
+  localPriceOf,
   type FeeAudience,
   type FeeTiming,
   type BillingFeeSchedule,
@@ -103,18 +105,22 @@ export function quoteRegistration(
     ? schedule.additionalPaperMinor!
     : resolveMatrixAmount(schedule, 'REGULAR', timing);
   let currency = schedule.currency;
-  if (currency === 'USD') {
+  const local = localPriceOf(schedule);
+  if (local) {
+    // The price depends on where the payer is billed, so that must be known.
     if (!country) throw new Error('Save your billing country before payment.');
-    if (country === 'IN') {
-      if (!schedule.domesticInrPerUsd) {
-        throw new Error(
-          'INR registration pricing is not configured. Please contact the organizers.',
-        );
-      }
-      // USD cents × INR per USD = INR paise; snapshot the rounded amount per order.
-      amountMinor = Math.round(amountMinor * schedule.domesticInrPerUsd);
-      regularAmountMinor = Math.round(regularAmountMinor * schedule.domesticInrPerUsd);
-      currency = 'INR';
+    if (country === local.country) {
+      // Minor units of one currency × rate = minor units of the other. The
+      // rounded amount is fixed on the order when it is created.
+      amountMinor = Math.round(amountMinor * local.rate);
+      regularAmountMinor = Math.round(regularAmountMinor * local.rate);
+      currency = local.currency;
+    }
+  } else {
+    const problem = legacyLocalPriceProblem(schedule, country);
+    if (problem === 'COUNTRY_NEEDED') throw new Error('Save your billing country before payment.');
+    if (problem === 'RATE_NEEDED') {
+      throw new Error('INR registration pricing is not configured. Please contact the organizers.');
     }
   }
   if (

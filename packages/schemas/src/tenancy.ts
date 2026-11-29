@@ -60,6 +60,14 @@ export const feeScheduleSchema = z.object({
   registrationDeadlineAt: z.string().datetime().nullable().optional(),
   additionalPaperMinor: z.number().int().positive().optional(),
   domesticInrPerUsd: z.number().positive().max(1000).optional(),
+  /** Payers billed in one country are charged in its currency, at this rate. */
+  localPrice: z
+    .object({
+      country: z.string().length(2),
+      currency: z.string().length(3),
+      rate: z.number().positive().max(100_000),
+    })
+    .optional(),
   matrix: z.record(
     z.enum(['REGULAR', 'STUDENT']),
     z.record(z.enum(['EARLY', 'REGULAR']), z.number().int().nonnegative()),

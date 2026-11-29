@@ -1,4 +1,5 @@
 import {
+  NO_CURRENCY,
   effectiveConferenceStatus,
   moduleStates,
   resolveConferenceSettings,
@@ -44,7 +45,7 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
   const obj = (value ?? {}) as JsonValue;
   const matrix = (obj.matrix ?? {}) as JsonValue;
   return {
-    currency: typeof obj.currency === 'string' ? obj.currency : 'INR',
+    currency: typeof obj.currency === 'string' ? obj.currency : NO_CURRENCY,
     ...(typeof obj.additionalPaperMinor === 'number'
       ? { additionalPaperMinor: obj.additionalPaperMinor }
       : {}),
