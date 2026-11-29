@@ -104,7 +104,7 @@ When a later phase needs them, any local Redis on port 6379 and MinIO on port 90
 
 - `pnpm test` in a package runs its tests. In `apps/api` that means the integration tests, which need a database, so run them through the script below.
 - API tests run against the local test database, never the redesign database and never production: `infra/testing/local-test-db.sh test`. Add a file path to run one file. The script also prepares four separately named databases that some test files insist on; without them those files are skipped without a word.
-- Tests that sign in need Redis on `127.0.0.1:6379`. Without it they fail locally and are checked by CI.
+- Tests that sign in need Redis on `127.0.0.1:6379`. The script starts one if a Redis server is installed and none is listening, and stops it again on `stop`. It looks in `REDIS_BIN`, then `~/.openconferences/redis/bin`, then on `PATH`. Without Redis those tests fail locally and are checked by CI.
 - New API tests start from the shared helpers in `apps/api/test/kit` (see its README).
 
 ## Safety checks
