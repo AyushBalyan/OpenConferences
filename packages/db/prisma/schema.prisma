@@ -222,6 +222,7 @@ model Organization {
   memberships           Membership[]
   tracks                Track[]
   conferencePhases      ConferencePhase[]
+  reviewForms           ReviewForm[]
   papers                Paper[]
   fileAssets            FileAsset[]
   reviewRounds          ReviewRound[]
@@ -283,6 +284,7 @@ model User {
   reviewerAssignments          ReviewerAssignment[]  @relation("ReviewerAssignments")
   reviewerInvitations          ReviewerInvitation[]  @relation("InvitedReviewer")
   reviews                      Review[]              @relation("ReviewerReviews")
+  reviewFormsCreated           ReviewForm[]          @relation("ReviewFormCreator")
   rebuttals                    Rebuttal[]            @relation("AuthoredRebuttals")
   decisionsMade                Decision[]            @relation("DecidedDecisions")
   registrationsPaid            Registration[]        @relation("RegistrationPayer")
@@ -398,6 +400,7 @@ model Conference {
   organization        Organization               @relation(fields: [organizationId], references: [id])
   tracks              Track[]
   phases              ConferencePhase[]
+  reviewForms         ReviewForm[]
   memberships         Membership[]
   papers              Paper[]
   reviewRounds        ReviewRound[]
@@ -418,6 +421,25 @@ model Conference {
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@map("conferences")
+}
+
+/// One version of what a conference asks its reviewers. Never changed once it
+/// exists; a change to the form is a new version.
+model ReviewForm {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @db.Uuid
+  conferenceId   String   @db.Uuid
+  version        Int
+  definition     Json
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  conference   Conference   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User?        @relation("ReviewFormCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([conferenceId, version])
+  @@map("review_forms")
 }
 
 /// One dated phase of a conference. Kept in step with the older date columns on
@@ -763,6 +785,8 @@ model Review {
   confidence        Int?
   commentsToAuthors String?
   commentsToChairs  String?
+  /// The version of the conference's review form this was written against.
+  formVersion       Int              @default(1)
   visibility        ReviewVisibility @default(HIDDEN)
   submittedAt       DateTime?
   pendingEdit       Json?

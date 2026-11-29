@@ -167,6 +167,7 @@ export function mapReview(review: Review, options?: { hideReviewer?: boolean }):
     confidence: review.confidence,
     commentsToAuthors: review.commentsToAuthors,
     commentsToChairs: review.commentsToChairs,
+    formVersion: review.formVersion,
     visibility: review.visibility,
     submittedAt: review.submittedAt?.toISOString() ?? null,
     version: review.version,

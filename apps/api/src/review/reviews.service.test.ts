@@ -36,6 +36,7 @@ vi.mock('@openconferences/db', () => ({
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
     callback({
       $queryRaw: lockRound,
+      reviewForm: { findFirst: async () => null },
       reviewRound: {
         findFirst: async () => ({ reviewsReleasedAt: new Date(), decisions: [] }),
         updateMany: transitionRound,

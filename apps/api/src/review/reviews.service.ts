@@ -26,6 +26,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
+import { currentReviewForm } from './review-form.service';
 import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { CoiCheckService } from './coi-check.service';
@@ -316,10 +317,12 @@ export class ReviewsService {
           });
         }
 
+        const form = await currentReviewForm(tx, conferenceId);
         const created = await tx.review.createMany({
           skipDuplicates: true,
           data: {
             id: generateId(),
+            formVersion: form.version,
             organizationId: conference.organizationId,
             conferenceId,
             assignmentId: assignment.id,

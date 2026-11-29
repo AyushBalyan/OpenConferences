@@ -437,6 +437,8 @@ export const reviewSchema = z.object({
   confidence: z.number().int().min(1).max(5).nullable(),
   commentsToAuthors: z.string().nullable(),
   commentsToChairs: z.string().nullable().optional(),
+  /** The version of the review form this review was written against. */
+  formVersion: z.number().int().positive().optional(),
   visibility: reviewVisibilitySchema,
   submittedAt: z.string().datetime().nullable(),
   hasPendingEdit: z.boolean().optional(),

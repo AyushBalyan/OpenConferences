@@ -1,6 +1,7 @@
 import { initContract } from '@ts-rest/core';
 import {
   invitationOperationSchema,
+  reviewFormSchema,
   reviewerInvitationSchema,
   reviewCoordinationSchema,
   reviewerOverviewQuerySchema,
@@ -581,6 +582,18 @@ export const reviewContract = c.router({
       409: problemEnvelopeSchema,
     },
     summary: 'Release all or selected submitted reviews to authors and open rebuttal window',
+  },
+  getReviewForm: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/review-form',
+    pathParams: z.object({ conferenceId: z.string().uuid() }),
+    responses: {
+      200: reviewFormSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Read the review form new reviews are written against',
   },
   getRebuttal: {
     method: 'GET',
