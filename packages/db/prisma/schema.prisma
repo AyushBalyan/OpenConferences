@@ -223,6 +223,7 @@ model Organization {
   tracks                Track[]
   conferencePhases      ConferencePhase[]
   reviewForms           ReviewForm[]
+  paymentAccounts       PaymentAccount[]
   papers                Paper[]
   fileAssets            FileAsset[]
   reviewRounds          ReviewRound[]
@@ -386,6 +387,8 @@ model Conference {
   timeZone                String?
   locale                  String?
   invoicePrefix           String?
+  /// The account this conference takes money with.
+  paymentAccountId        String?                  @db.Uuid
   // The default is today's behaviour, not the product default: see the
   // migration 20261129120000_settings_legacy_values and docs/redesign/CUTOVER.md.
   settings                Json                     @default("{\"submission.maxPapersPerCorrespondingAuthor\": 2}")
@@ -401,6 +404,7 @@ model Conference {
   tracks              Track[]
   phases              ConferencePhase[]
   reviewForms         ReviewForm[]
+  paymentAccount      PaymentAccount?            @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
   memberships         Membership[]
   papers              Paper[]
   reviewRounds        ReviewRound[]
@@ -421,6 +425,26 @@ model Conference {
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@map("conferences")
+}
+
+/// An organisation's account with a payment provider. Secret keys are not
+/// stored here; they stay in the server environment until Phase 5.
+model PaymentAccount {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @db.Uuid
+  provider       String
+  mode           String
+  label          String?
+  publicKeyId    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  conferences  Conference[]
+  payments     Payment[]
+
+  @@unique([organizationId, provider, mode])
+  @@map("payment_accounts")
 }
 
 /// One version of what a conference asks its reviewers. Never changed once it
@@ -914,20 +938,24 @@ model Payment {
   kind              PaymentKind
   idempotencyKey    String?
   refundOfPaymentId String?       @db.Uuid
+  /// The account the money was taken with. Fixed when the order is created.
+  paymentAccountId  String?       @db.Uuid
   rawPayload        Json?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
-  invoice      Invoice?
-  refundOf     Payment?     @relation("CaptureRefunds", fields: [refundOfPaymentId], references: [id])
-  refunds      Payment[]    @relation("CaptureRefunds")
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  registration   Registration    @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  invoice        Invoice?
+  refundOf       Payment?        @relation("CaptureRefunds", fields: [refundOfPaymentId], references: [id])
+  refunds        Payment[]       @relation("CaptureRefunds")
+  paymentAccount PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   @@unique([provider, providerPaymentId])
   @@index([registrationId])
   @@index([idempotencyKey])
   @@index([refundOfPaymentId])
+  @@index([paymentAccountId])
   @@map("payments")
 }
 

@@ -62,4 +62,12 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 
 ## Old addresses and fields to retire with `apps/web`
 
-Nothing yet. Phase 2 adds here every API field and address it keeps only so the current web app keeps working.
+Every API field and address kept only so the current web app, or the payment account in use today, keeps working.
+
+| What                                                                                                      | Replaced by                                                                           | When it can go                                                         | From    |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------- |
+| The nine date fields on the conference response, and the date fields of `PATCH /conferences/:id/settings` | `GET` and `PUT /conferences/:id/phases`                                               | With `apps/web`                                                        | Step 3a |
+| `reviewConfig` on the conference response and in the old settings save                                    | `GET` and `PUT /conferences/:id/review-form`, and the setting `review.minimumReviews` | With `apps/web`                                                        | Step 4b |
+| `razorpay_payment_id`, `razorpay_order_id` and `razorpay_signature` when confirming a payment             | `providerPaymentId`, `providerOrderId` and `signature`, which are accepted now        | With `apps/web`                                                        | Step 8b |
+| The shared notification address `/webhooks/razorpay`                                                      | `/webhooks/payments/:accountId`, one per payment account                              | After the provider's dashboard is pointed at the account's own address | Step 8b |
+| The payment account rows labelled "Platform account", which stand for the keys in the server environment  | An account each organisation connects itself, with its keys stored encrypted          | Phase 5                                                                | Step 8b |

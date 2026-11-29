@@ -5,7 +5,11 @@ import {
   Req,
   ForbiddenException,
   BadRequestException,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { withTenantContext } from '@openconferences/db';
 import type { Request } from 'express';
 import { getConfig } from '@openconferences/config/env';
 import { verifyReconciliationRequest } from './reconciliation-auth';
@@ -27,6 +31,26 @@ export class WebhookController {
     const result = await this.payments.handleWebhook(rawBody, signature ?? '', timestamp);
     return result;
   }
+  /**
+   * The address an organisation's own payment account sends its notifications
+   * to. The account must exist; the notification is then handled exactly as on
+   * the older shared address above, which stays for the account in use today.
+   */
+  @Post('webhooks/payments/:accountId')
+  async accountWebhook(
+    @Param('accountId', new ParseUUIDPipe()) accountId: string,
+    @Req() req: RawBodyRequest,
+    @Headers('x-razorpay-signature') signature: string,
+    @Headers('x-razorpay-event-timestamp') timestamp?: string,
+  ) {
+    const account = await withTenantContext({}, (tx) =>
+      tx.paymentAccount.findUnique({ where: { id: accountId }, select: { id: true } }),
+    );
+    if (!account) throw new NotFoundException('Payment account not found');
+    const rawBody = req.rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
+    return this.payments.handleWebhook(rawBody, signature ?? '', timestamp);
+  }
+
   @Post('internal/billing/reconcile')
   async reconcile(
     @Req() req: RawBodyRequest,
