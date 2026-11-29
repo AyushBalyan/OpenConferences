@@ -14,7 +14,6 @@ FROM unnest(
     'reviewer.reminder_digest.prepare',
     'reviewer.invitation_batch',
     'integration.access-retention',
-    'email.send',
     'notification.send',
     'notification.reminder_sweep',
     'file.scan',
