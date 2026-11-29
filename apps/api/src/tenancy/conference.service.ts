@@ -592,7 +592,11 @@ export class ConferenceService {
               ? { invitationLifetimeDays: input.invitationLifetimeDays }
               : {}),
             ...(input.blindingMode !== undefined ? { blindingMode: input.blindingMode } : {}),
-            ...(input.reviewConfig !== undefined ? { reviewConfig: input.reviewConfig } : {}),
+            // Only the minimum number of reviews is still read from here. The
+            // rest of the old review configuration is replaced by the review form.
+            ...(input.reviewConfig !== undefined
+              ? { reviewConfig: { minimumReviews: input.reviewConfig.minimumReviews } }
+              : {}),
             ...(input.feeSchedule !== undefined ? { feeSchedule: input.feeSchedule } : {}),
             ...(input.cfpOpensAt !== undefined
               ? { cfpOpensAt: parseOptionalDate(input.cfpOpensAt) }

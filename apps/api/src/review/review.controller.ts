@@ -13,6 +13,7 @@ import {
   RequireConferenceOrganizer,
 } from '../common/decorators/require-review-coordination.decorator';
 import { RequireRole } from '../common/decorators/require-role.decorator';
+import { RequireMfa } from '../common/decorators/require-mfa.decorator';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { AssignmentsService } from './assignments.service';
@@ -448,6 +449,16 @@ export class ReviewController {
   getReviewForm(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.getReviewForm, async ({ params }) => {
       const form = await this.reviewForms.getCurrent(user.id, params.conferenceId, roles);
+      return { status: 200 as const, body: form };
+    });
+  }
+
+  @TsRestHandler(reviewContract.updateReviewForm)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  @RequireMfa()
+  updateReviewForm(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.updateReviewForm, async ({ params, body }) => {
+      const form = await this.reviewForms.update(user.id, params.conferenceId, body, roles);
       return { status: 200 as const, body: form };
     });
   }
