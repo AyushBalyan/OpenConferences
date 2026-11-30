@@ -1,20 +1,25 @@
 /*
- * Only what the health page needs to be readable on a phone and a desktop, in
- * light and dark. Design tokens and components arrive with the design system
- * (Phase 3); nothing here is meant to survive it.
+ * Base styles. Every colour, size and corner comes from the design tokens in
+ * src/design/themes.ts, which the root layout writes out as custom properties.
+ * Components arrive with the next Phase 3 card.
  */
 :root {
-  color-scheme: light dark;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font-family: var(--font-body);
+  font-size: 100%;
   line-height: 1.5;
 }
 
 body {
   margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-strong);
 }
 
 main {
@@ -43,7 +48,7 @@ p {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top: 1px solid var(--line);
 }
 
 .checks li {
@@ -52,7 +57,7 @@ p {
   justify-content: space-between;
   gap: 0.25rem 1rem;
   padding: 0.625rem 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-bottom: 1px solid var(--line);
 }
 
 .checks .detail {
