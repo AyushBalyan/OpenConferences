@@ -1,0 +1,183 @@
+'use client';
+
+import {
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { cx } from './buttons';
+import styles from './ui.module.css';
+
+interface FieldText {
+  /** Sits above the field. */
+  label: string;
+  /** A short note on what to enter. */
+  hint?: string;
+  /** Says what to do to fix the value. Shown under the field it belongs to. */
+  error?: string;
+}
+
+function describedBy(id: string, hint?: string, error?: string): string | undefined {
+  const ids = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean);
+  return ids.length > 0 ? ids.join(' ') : undefined;
+}
+
+function FieldShell({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: FieldText & { id: string; children: ReactNode }) {
+  return (
+    <div className={styles.fieldWrap}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      {children}
+      {hint ? (
+        <span id={`${id}-hint`} className={styles.hint}>
+          {hint}
+        </span>
+      ) : null}
+      {error ? (
+        <span id={`${id}-error`} className={styles.error}>
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function TextField({
+  label,
+  hint,
+  error,
+  ...rest
+}: FieldText & InputHTMLAttributes<HTMLInputElement>) {
+  const generated = useId();
+  const id = rest.id ?? generated;
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <input
+        type="text"
+        {...rest}
+        id={id}
+        className={styles.field}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+      />
+    </FieldShell>
+  );
+}
+
+export function TextArea({
+  label,
+  hint,
+  error,
+  ...rest
+}: FieldText & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const generated = useId();
+  const id = rest.id ?? generated;
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <textarea
+        rows={3}
+        {...rest}
+        id={id}
+        className={cx(styles.field, styles.textarea)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+      />
+    </FieldShell>
+  );
+}
+
+export function SelectField({
+  label,
+  hint,
+  error,
+  children,
+  ...rest
+}: FieldText & SelectHTMLAttributes<HTMLSelectElement>) {
+  const generated = useId();
+  const id = rest.id ?? generated;
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <select
+        {...rest}
+        id={id}
+        className={styles.field}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+      >
+        {children}
+      </select>
+    </FieldShell>
+  );
+}
+
+/** A checkbox or radio button with its label beside it. */
+export function Choice({
+  label,
+  type = 'checkbox',
+  ...rest
+}: { label: string; type?: 'checkbox' | 'radio' } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type'
+>) {
+  return (
+    <label className={styles.choice}>
+      <input type={type} {...rest} />
+      {label}
+    </label>
+  );
+}
+
+/** A box to drop one file on, which also opens the file chooser when pressed. */
+export function FileDrop({
+  label,
+  hint,
+  accept,
+  onFile,
+}: {
+  label: string;
+  hint?: string;
+  accept?: string;
+  onFile: (file: File) => void;
+}) {
+  const [over, setOver] = useState(false);
+  const [name, setName] = useState<string | null>(null);
+  const take = (file: File | undefined) => {
+    if (!file) return;
+    setName(file.name);
+    onFile(file);
+  };
+  return (
+    <label
+      className={cx(styles.fileDrop, over && styles.fileDropOver)}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        take(event.dataTransfer.files[0]);
+      }}
+    >
+      <input
+        type="file"
+        accept={accept}
+        className={styles.fileInput}
+        onChange={(event) => take(event.target.files?.[0])}
+      />
+      <span className={styles.label}>{name ?? label}</span>
+      {hint ? <span className={styles.hint}>{hint}</span> : null}
+    </label>
+  );
+}

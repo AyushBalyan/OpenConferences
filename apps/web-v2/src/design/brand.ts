@@ -38,3 +38,6 @@ export function brandStyle(fitted: FittedBrand): Record<string, string> {
     [`--${cssName('onAccent')}`]: fitted.onAccent,
   };
 }
+
+/** Colours offered as examples wherever a brand colour is chosen. */
+export const BRAND_SAMPLES = ['#0F6E6E', '#B3261E', '#D9730D'] as const;

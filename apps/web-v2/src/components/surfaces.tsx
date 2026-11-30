@@ -1,0 +1,189 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { CloseIcon, cx, IconButton } from './buttons';
+import styles from './ui.module.css';
+
+/** The title of a screen, with one line under it and room for a control beside it. */
+export function PageHeader({
+  title,
+  lead,
+  children,
+}: {
+  title: string;
+  lead?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={styles.pageHeader}>
+      <div>
+        <h1 className={styles.pageTitle}>{title}</h1>
+        {lead ? <p className={styles.pageLead}>{lead}</p> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/** A card with a title. Differs by style: Ink and line draws a line round it. */
+export function SectionCard({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className={styles.card}>
+      <div className={styles.cardBody}>
+        {title ? <h2 className={styles.cardTitle}>{title}</h2> : null}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The header of a conference's overview. Differs by style: a colour block, or a lined card. */
+export function OverviewHeader({
+  kicker,
+  title,
+  text,
+  children,
+}: {
+  kicker: string;
+  title: string;
+  text?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={styles.overview}>
+      <div>
+        <p className={styles.overviewText}>{kicker}</p>
+        <h2 className={styles.overviewTitle}>{title}</h2>
+        {text ? <p className={styles.overviewText}>{text}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Details beside a list. The list stays usable while it is open. */
+export function SidePanel({
+  kicker,
+  title,
+  onClose,
+  children,
+}: {
+  kicker?: string;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <aside className={styles.panel} aria-labelledby={titleId}>
+      <div className={styles.panelHead}>
+        <div>
+          {kicker ? <div className={styles.panelKicker}>{kicker}</div> : null}
+          <h2 id={titleId} className={styles.panelTitle}>
+            {title}
+          </h2>
+        </div>
+        <IconButton label="Close details" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </div>
+      <div className={styles.panelBody}>{children}</div>
+    </aside>
+  );
+}
+
+/**
+ * A modal, only for warnings and final confirmations (decision D21). Built on
+ * the browser's own dialog, which keeps the keyboard inside it and closes on Escape.
+ */
+export function Modal({
+  open,
+  warning = false,
+  kicker,
+  title,
+  onClose,
+  actions,
+  children,
+}: {
+  open: boolean;
+  /** A warning uses the late colour in its header. */
+  warning?: boolean;
+  kicker?: string;
+  title: string;
+  onClose: () => void;
+  /** The buttons, with the one that goes ahead last. */
+  actions: ReactNode;
+  children?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog ref={ref} className={styles.modal} aria-labelledby={titleId} onClose={onClose}>
+      <div className={cx(styles.panelHead, warning && styles.panelHeadWarning)}>
+        <div>
+          {kicker ? <div className={styles.panelKicker}>{kicker}</div> : null}
+          <h2 id={titleId} className={styles.panelTitle}>
+            {title}
+          </h2>
+        </div>
+        <IconButton label="Cancel" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </div>
+      {children ? <div className={styles.panelBody}>{children}</div> : null}
+      <div className={styles.modalActions}>{actions}</div>
+    </dialog>
+  );
+}
+
+export interface NavEntry {
+  href: string;
+  label: string;
+  /** One of the four section colours, for the small square. */
+  section?: 'submissions' | 'reviews' | 'decisions' | 'registration';
+  /** Shown as a badge, such as the number of papers needing reviewers. */
+  count?: number;
+}
+
+/** The menu inside a conference. The current item is marked for screen readers too. */
+export function NavMenu({
+  label,
+  entries,
+  currentHref,
+}: {
+  label: string;
+  entries: ReadonlyArray<NavEntry>;
+  currentHref: string;
+}) {
+  return (
+    <nav aria-label={label} className={styles.nav}>
+      {entries.map((entry) => (
+        <Link
+          key={entry.href}
+          href={entry.href}
+          className={styles.navItem}
+          aria-current={entry.href === currentHref ? 'page' : undefined}
+        >
+          <span
+            className={styles.navDot}
+            aria-hidden="true"
+            style={entry.section ? { background: `var(--section-${entry.section})` } : undefined}
+          />
+          <span className={styles.navLabel}>{entry.label}</span>
+          {entry.count === undefined ? null : (
+            <span className={cx(styles.badge, styles.badgeAttention)}>{entry.count}</span>
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+}
