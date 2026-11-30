@@ -6,7 +6,7 @@ Sections are added as each Phase 3 card is agreed:
 
 1. Roles and permissions (this section, decision D22)
 2. Navigation per role (section 2, card P3-1)
-3. The paper page (card P3-12)
+3. The paper page (section 3, card P3-12)
 4. Missing screens (card P3-13)
 
 The reviewer assignment workspace has its own document, [ASSIGNMENT_WORKSPACE.md](ASSIGNMENT_WORKSPACE.md).
@@ -202,3 +202,57 @@ Registering and paying stay on the author's paper page; an author has no Registr
 | Manage who has which role                                     | Members                                          |
 | Connect a bot or the phone app                                | Settings: Integrations                           |
 | Look up what was done and when                                | Settings: Audit log                              |
+
+## 3. The paper page
+
+Agreed with the owner on 2026-11-30 (card P3-12). The boards as approved are on the "Paper page" page of the Redesign Directions canvas, in four states: an author just after submitting, asked to revise, and after acceptance, and a chair during review.
+
+This is the busiest screen in the product and where most emails link. Today it is six tabs that all show, even when empty or not yet available.
+
+### One page, top to bottom
+
+| Part               | What it shows                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header             | The paper's number, track, status, title and authors                                                                                                                     |
+| Where the paper is | A strip of steps: submitted, in review, decision, and whichever of revise, register and final version apply. Done steps, the current step and later steps look different |
+| Next step          | One card with the single thing to do and its deadline, or a plain statement that there is nothing to do now                                                              |
+| Sections           | Only the ones that apply, newest and most urgent first                                                                                                                   |
+| The submission     | Abstract, keywords and the PDF, always last                                                                                                                              |
+| Withdraw           | A quiet button at the bottom                                                                                                                                             |
+
+### Sections, and when each exists
+
+| Section       | Exists when                                                  | Who sees it                                                                                                   |
+| ------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Reviewers     | The paper is in review                                       | Chair and above. Names, status, and a link into the Reviews workspace                                         |
+| Decision      | A decision has been sent to the authors                      | Authors; chair and above see it as soon as it is recorded                                                     |
+| Your revision | A revision has been requested and the revisions module is on | Authors. The upload and a note on what changed, saved as it is typed                                          |
+| Your response | The author response module is on and the response is open    | Authors                                                                                                       |
+| Registration  | The paper is accepted and the registration module is on      | Authors. Chairs do not see money (decision D22)                                                               |
+| Final version | The paper is accepted and the final versions module is on    | Authors; chair and above                                                                                      |
+| Reviews       | Reviews have been shared with the authors                    | Authors, without reviewer names. Chair and above see every review with names, and whether they are shared yet |
+
+A section whose module is off does not exist, for anyone (decision D18). The steps strip follows the same rule.
+
+### Rules
+
+- **The next step card is the only place that tells the reader what to do.** Its button jumps to the section that does it.
+- **A link from an email lands on the section it is about,** not at the top of the page.
+- **Authors never see reviewer names.** An organiser or chair who is an author of the paper sees it as an author.
+- **Withdrawing opens a warning modal that asks for a reason.** It replaces typing the word WITHDRAW. Where an author may not withdraw at that stage, the button is replaced by a line saying who to contact.
+- **Earlier cycles** of reviews and versions sit inside their section, collapsed, newest first.
+
+### What it replaces
+
+| Today                                         | In the new page                                                            |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| Overview tab (S-045)                          | The header, the steps strip and the next step card                         |
+| Submission tab (S-046)                        | The submission, at the bottom                                              |
+| Revised manuscript form (S-047)               | The "Your revision" section                                                |
+| Reviews tab (S-048)                           | The Reviews section                                                        |
+| Rebuttal tab (S-049)                          | The "Your response" section, with autosave                                 |
+| Camera-ready tab (S-050)                      | The Final version section                                                  |
+| Registration tab (S-051) and checkout (S-052) | The Registration section. The payment provider's own window stays as it is |
+| Withdraw form (S-053)                         | The Withdraw modal                                                         |
+
+Not drawn on the canvas: the "Your response" section. It follows the same pattern as "Your revision".
