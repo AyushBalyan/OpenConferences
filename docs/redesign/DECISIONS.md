@@ -10,6 +10,33 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D22. What each role may do, and the shell of the new app
+
+**Date:** 2026-11-30
+
+**Decision:** Decided by the owner with the Phase 3 plan (card P3-11).
+
+- **Roles.** There are five roles in a conference: author, reviewer, chair, organiser and organisation admin. A chair runs reviews and decisions only. The full table is in [INFORMATION_ARCHITECTURE.md](INFORMATION_ARCHITECTURE.md).
+- **A chair gains** inviting reviewers, and sending messages to authors and reviewers with the email log.
+- **A chair loses** registrations, invoices, refunds, payment deadline extensions, student proof checks, revenue figures, and integrations and API keys.
+- **The menu follows the table.** Nobody is shown an item the server would refuse.
+- **Structure.** Direction A, the lifecycle workspace, is the shell of the new app: a sidebar per conference and an overview built around the conference's phases. Dense lists such as Submissions and Reviews work like direction B: one searchable list with queue chips and a side panel.
+- **Illustrations** are drawn as simple SVG, once per visual style, and recoloured by each theme. This closes the question left open in D9.
+
+**Why:**
+
+- **Chair.** Nobody holds the role in production, so it can be given a clear meaning now. A chair who assigns reviewers needs to be able to invite them. Refunds and revenue belong to whoever runs the conference's money, and a chair could already create an API key that reads registrations.
+- **Structure.** The Colour blocks and Ink and line screens the owner approved already use a sidebar per conference, and the assignment workspace (D21) is direction B's list with a side panel.
+- **Illustrations.** Drawn shapes need no licence and can follow both styles and every theme.
+
+**Rejected:**
+
+- Keeping today's chair permissions and only fixing the menu. Leaving the chair role out of the first version.
+- Direction A without queue chips, and direction B throughout.
+- An open-licence illustration set, and commissioned illustrations.
+
+**Consequence:** The server changes are listed in `INFORMATION_ARCHITECTURE.md` and made in Phase 4; until then the server behaves as today. The second sign-in step is extended to every chair and organiser action, where today some routes skip it.
+
 ## D21. One reviewer assignment workspace
 
 **Date:** 2026-11-30
