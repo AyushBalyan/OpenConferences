@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import flow from '@/flow/flow.module.css';
+import shell from '@/shell/shell.module.css';
 import { PaperView } from '@/flow/paper';
 
 export const metadata: Metadata = { title: 'Your paper' };
@@ -11,10 +11,8 @@ export default async function PaperPage({
 }) {
   const { conferenceId, paperId } = await params;
   return (
-    <main className={flow.page}>
-      <div className={flow.column}>
-        <PaperView conferenceId={conferenceId} paperId={paperId} />
-      </div>
-    </main>
+    <div className={`${shell.column} ${shell.narrow}`}>
+      <PaperView conferenceId={conferenceId} paperId={paperId} />
+    </div>
   );
 }

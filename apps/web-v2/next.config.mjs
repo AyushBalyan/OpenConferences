@@ -30,10 +30,6 @@ if (process.env.SKIP_ENV_FILE !== 'true') {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: monorepoRoot,
-  // The health page is the only screen for now, so the root address leads to it.
-  async redirects() {
-    return [{ source: '/', destination: '/health', permanent: false }];
-  },
 };
 
 export default nextConfig;

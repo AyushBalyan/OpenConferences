@@ -7,6 +7,7 @@ import { Button, Message, SectionCard, TextField } from '@/components';
 import { authClient, authProblem } from '@/lib/auth';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { isSubmitToken } from '@/lib/submit-link';
+import { safeNext } from '@/shell/nav';
 import flow from './flow.module.css';
 
 /** Where a new author's affiliation waits until their first paper is created. */
@@ -17,15 +18,22 @@ function useSubmitToken(): string | null {
   return isSubmitToken(value) ? value : null;
 }
 
+/** The address someone was on their way to when they were asked to sign in. */
+function useNext(): string | null {
+  return safeNext(useSearchParams().get('next'));
+}
+
 /**
  * After signing in from a submit link: join the conference as an author and go
- * to its submission form. Without a link there is nowhere to go yet.
+ * to its submission form. Without a link, go back to where the person was
+ * heading, or to Home.
  */
 function useContinue(token: string | null) {
   const router = useRouter();
+  const next = useNext();
   return async (): Promise<string | null> => {
     if (!token) {
-      router.replace('/account/signed-in');
+      router.replace(next ?? '/');
       return null;
     }
     try {
