@@ -1,0 +1,400 @@
+/**
+ * The design tokens: every colour, size and corner the product may use.
+ *
+ * Screens use the names (as CSS custom properties such as `var(--ink)`), never
+ * the values. The values were agreed on the design canvas; see
+ * docs/redesign/DESIGN_SYSTEM.md before changing one.
+ */
+
+export const STYLE_KEYS = ['blocks', 'ink'] as const;
+export type StyleKey = (typeof STYLE_KEYS)[number];
+
+export const THEME_KEYS = ['classic', 'lighter', 'pastel', 'dark', 'paper', 'slate'] as const;
+export type ThemeKey = (typeof THEME_KEYS)[number];
+
+/** One value per colour role. The comments say what each role is used for. */
+export interface ThemeColours {
+  /** The background behind everything. */
+  page: string;
+  /** Cards, panels, modals and fields. */
+  surface: string;
+  /** Main text. */
+  ink: string;
+  /** Supporting text. */
+  ink2: string;
+  /** Hints and small labels. */
+  ink3: string;
+  /** Dividers and field borders. */
+  line: string;
+  /** Overview header and selected menu item. The one colour an organiser can replace. */
+  accent: string;
+  onAccent: string;
+  /** Main buttons, links and selected chips. */
+  action: string;
+  onAction: string;
+  /** Links and quiet buttons, on a surface. */
+  actionText: string;
+  /** Table headers, panel headers and selected rows. */
+  actionTint: string;
+  /** The one thing to look at: counts and the current queue. */
+  attention: string;
+  onAttention: string;
+  /** Notes that ask for a decision. */
+  attentionSoft: string;
+  /** Submitted, paid, accepted. */
+  goodText: string;
+  goodTint: string;
+  /** Overdue, declined, needs action. */
+  lateText: string;
+  lateTint: string;
+  /** Buttons that remove or refuse. */
+  danger: string;
+  onDanger: string;
+  /** Error messages. */
+  dangerText: string;
+  dangerTint: string;
+  /** The small square beside each menu item. Decoration only, never text. */
+  sectionSubmissions: string;
+  sectionReviews: string;
+  sectionDecisions: string;
+  sectionRegistration: string;
+}
+
+export interface Theme {
+  name: string;
+  style: StyleKey;
+  /** Whether the theme is dark, for the browser's own controls and scrollbars. */
+  dark: boolean;
+  colours: ThemeColours;
+}
+
+export const THEMES: Record<ThemeKey, Theme> = {
+  classic: {
+    name: 'Classic',
+    style: 'blocks',
+    dark: false,
+    colours: {
+      page: '#F0EFF6',
+      surface: '#FFFFFF',
+      ink: '#1B1840',
+      ink2: '#3A3760',
+      ink3: '#55527A',
+      line: '#C9C7DB',
+      accent: '#2A2470',
+      onAccent: '#FFFFFF',
+      action: '#5A3BD1',
+      onAction: '#FFFFFF',
+      actionText: '#43299F',
+      actionTint: '#E5DEFF',
+      attention: '#FFC83D',
+      onAttention: '#1B1840',
+      attentionSoft: '#FFF3D1',
+      goodText: '#12603F',
+      goodTint: '#D5F2E1',
+      lateText: '#8A3B08',
+      lateTint: '#FFE3CF',
+      danger: '#B3261E',
+      onDanger: '#FFFFFF',
+      dangerText: '#A3271C',
+      dangerTint: '#FBE4E1',
+      sectionSubmissions: '#2F7BEA',
+      sectionReviews: '#6C4EE0',
+      sectionDecisions: '#E0711F',
+      sectionRegistration: '#1F9A66',
+    },
+  },
+  lighter: {
+    name: 'Lighter',
+    style: 'blocks',
+    dark: false,
+    colours: {
+      page: '#F7F6FB',
+      surface: '#FFFFFF',
+      ink: '#2A2758',
+      ink2: '#4A4775',
+      ink3: '#64618C',
+      line: '#D8D6E6',
+      accent: '#4A42B8',
+      onAccent: '#FFFFFF',
+      action: '#775CE6',
+      onAction: '#FFFFFF',
+      actionText: '#5B41C2',
+      actionTint: '#F0EBFF',
+      attention: '#FFD86E',
+      onAttention: '#2A2758',
+      attentionSoft: '#FFF8E3',
+      goodText: '#1A7A51',
+      goodTint: '#E6F7EE',
+      lateText: '#A6500F',
+      lateTint: '#FFEEE0',
+      danger: '#C23B2E',
+      onDanger: '#FFFFFF',
+      dangerText: '#B03A2E',
+      dangerTint: '#FDECEA',
+      sectionSubmissions: '#5C9AF2',
+      sectionReviews: '#8B73EE',
+      sectionDecisions: '#F08F45',
+      sectionRegistration: '#35B37E',
+    },
+  },
+  pastel: {
+    name: 'Pastel',
+    style: 'blocks',
+    dark: false,
+    colours: {
+      page: '#FBF6EF',
+      surface: '#FFFFFF',
+      ink: '#2B2940',
+      ink2: '#47445F',
+      ink3: '#5F5C78',
+      line: '#CFCBDC',
+      accent: '#D9D0FF',
+      onAccent: '#2B2940',
+      action: '#C9BEFF',
+      onAction: '#2B2940',
+      actionText: '#5946B0',
+      actionTint: '#ECE6FF',
+      attention: '#FFE08A',
+      onAttention: '#2B2940',
+      attentionSoft: '#FFF5DB',
+      goodText: '#2B6E52',
+      goodTint: '#DDF3E7',
+      lateText: '#8F4A1E',
+      lateTint: '#FFE8D9',
+      danger: '#F2B8B1',
+      onDanger: '#2B2940',
+      dangerText: '#8F2F26',
+      dangerTint: '#FBE3DF',
+      sectionSubmissions: '#8DB8F5',
+      sectionReviews: '#A596EE',
+      sectionDecisions: '#F0A06A',
+      sectionRegistration: '#6CCBA0',
+    },
+  },
+  dark: {
+    name: 'Dark',
+    style: 'blocks',
+    dark: true,
+    colours: {
+      page: '#12111C',
+      surface: '#1D1C2B',
+      ink: '#F2F1FA',
+      ink2: '#CFCDE3',
+      ink3: '#A9A6C4',
+      line: '#45435E',
+      accent: '#4A42B8',
+      onAccent: '#FFFFFF',
+      action: '#6548DB',
+      onAction: '#FFFFFF',
+      actionText: '#BDB0FF',
+      actionTint: '#2B2654',
+      attention: '#FFC83D',
+      onAttention: '#1B1840',
+      attentionSoft: '#3B3216',
+      goodText: '#86DDB3',
+      goodTint: '#16392B',
+      lateText: '#FFB98A',
+      lateTint: '#41271A',
+      danger: '#C23B2E',
+      onDanger: '#FFFFFF',
+      dangerText: '#FFA79E',
+      dangerTint: '#43201D',
+      sectionSubmissions: '#5C9AF2',
+      sectionReviews: '#8B73EE',
+      sectionDecisions: '#F08F45',
+      sectionRegistration: '#35B37E',
+    },
+  },
+  paper: {
+    name: 'Paper',
+    style: 'ink',
+    dark: false,
+    colours: {
+      page: '#F2F3F1',
+      surface: '#FFFFFF',
+      ink: '#1C2026',
+      ink2: '#454B54',
+      ink3: '#5A616B',
+      line: '#D5D8D2',
+      accent: '#C23B22',
+      onAccent: '#FFFFFF',
+      action: '#1C2026',
+      onAction: '#FFFFFF',
+      actionText: '#1C2026',
+      actionTint: '#FAFAF8',
+      attention: '#C23B22',
+      onAttention: '#FFFFFF',
+      attentionSoft: '#FBE3DC',
+      goodText: '#1C2026',
+      goodTint: '#FAFAF8',
+      lateText: '#1C2026',
+      lateTint: '#FBE3DC',
+      danger: '#9E2A16',
+      onDanger: '#FFFFFF',
+      dangerText: '#9E2A16',
+      dangerTint: '#FBE3DC',
+      sectionSubmissions: '#7C858F',
+      sectionReviews: '#7C858F',
+      sectionDecisions: '#7C858F',
+      sectionRegistration: '#7C858F',
+    },
+  },
+  slate: {
+    name: 'Slate',
+    style: 'ink',
+    dark: true,
+    colours: {
+      page: '#14171B',
+      surface: '#1D2126',
+      ink: '#ECEEF0',
+      ink2: '#C3C8CE',
+      ink3: '#9BA2AB',
+      line: '#3A4048',
+      accent: '#C23B22',
+      onAccent: '#FFFFFF',
+      action: '#ECEEF0',
+      onAction: '#14171B',
+      actionText: '#ECEEF0',
+      actionTint: '#22272D',
+      attention: '#C23B22',
+      onAttention: '#FFFFFF',
+      attentionSoft: '#382521',
+      goodText: '#ECEEF0',
+      goodTint: '#22272D',
+      lateText: '#ECEEF0',
+      lateTint: '#382521',
+      danger: '#E5604A',
+      onDanger: '#14171B',
+      dangerText: '#FF9F8E',
+      dangerTint: '#382521',
+      sectionSubmissions: '#7C858F',
+      sectionReviews: '#7C858F',
+      sectionDecisions: '#7C858F',
+      sectionRegistration: '#7C858F',
+    },
+  },
+};
+
+/** The theme a conference starts on, and the first theme of each style (decision D9). */
+export const DEFAULT_THEME: ThemeKey = 'classic';
+export const FIRST_THEME_OF_STYLE: Record<StyleKey, ThemeKey> = { blocks: 'classic', ink: 'paper' };
+
+/** What differs between the two visual styles apart from colour. */
+export interface StyleShape {
+  name: string;
+  fontBody: string;
+  fontHeading: string;
+  radiusCard: string;
+  radiusControl: string;
+  radiusField: string;
+  radiusChip: string;
+  /** Ink and line draws a line round cards; Colour blocks does not. */
+  cardBorderWidth: string;
+  weightStrong: string;
+  weightMedium: string;
+}
+
+export const STYLES: Record<StyleKey, StyleShape> = {
+  blocks: {
+    name: 'Colour blocks',
+    fontBody: "'Plus Jakarta Sans', system-ui, sans-serif",
+    fontHeading: "'Plus Jakarta Sans', system-ui, sans-serif",
+    radiusCard: '22px',
+    radiusControl: '999px',
+    radiusField: '12px',
+    radiusChip: '999px',
+    cardBorderWidth: '0px',
+    weightStrong: '800',
+    weightMedium: '600',
+  },
+  ink: {
+    name: 'Ink and line',
+    fontBody: 'Inter, system-ui, sans-serif',
+    fontHeading: "'Space Grotesk', Inter, system-ui, sans-serif",
+    radiusCard: '6px',
+    radiusControl: '6px',
+    radiusField: '4px',
+    radiusChip: '3px',
+    cardBorderWidth: '1px',
+    weightStrong: '700',
+    weightMedium: '500',
+  },
+};
+
+/** The one scale for every gap and padding, in pixels. */
+export const SPACE = [4, 8, 12, 16, 20, 24, 32, 48] as const;
+
+/** Text sizes in pixels. Nothing is smaller than 12. */
+export const TEXT_SIZES = { xs: 12, sm: 13, md: 14, lg: 15, xl: 18, '2xl': 22, '3xl': 30 } as const;
+
+/** Anything that can be pressed is at least this tall, in pixels. */
+export const MIN_TARGET = 44;
+
+/**
+ * Every pair of roles where text of the first sits on the second. Each must be
+ * readable in every theme; the test in themes.test.ts checks them.
+ */
+export const TEXT_ON_BACKGROUND: ReadonlyArray<readonly [keyof ThemeColours, keyof ThemeColours]> =
+  [
+    ['ink', 'page'],
+    ['ink', 'surface'],
+    ['ink2', 'page'],
+    ['ink2', 'surface'],
+    ['ink3', 'page'],
+    ['ink3', 'surface'],
+    ['onAccent', 'accent'],
+    ['onAction', 'action'],
+    ['actionText', 'surface'],
+    ['actionText', 'actionTint'],
+    ['ink', 'actionTint'],
+    ['onAttention', 'attention'],
+    ['ink', 'attentionSoft'],
+    ['ink2', 'attentionSoft'],
+    ['goodText', 'goodTint'],
+    ['lateText', 'lateTint'],
+    ['onDanger', 'danger'],
+    ['dangerText', 'dangerTint'],
+    ['dangerText', 'surface'],
+  ];
+
+/** `sectionReviews` becomes `section-reviews`, `ink2` becomes `ink-2`. */
+export function cssName(role: string): string {
+  return role.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
+}
+
+function block(selector: string, declarations: Record<string, string>): string {
+  const lines = Object.entries(declarations).map(([name, value]) => `  --${name}: ${value};`);
+  return `${selector} {\n${lines.join('\n')}\n}`;
+}
+
+/**
+ * The stylesheet that defines every token as a CSS custom property. The scales
+ * sit on `:root`, each style on `[data-style]` and each theme on `[data-theme]`.
+ */
+export function tokenCss(): string {
+  const scales: Record<string, string> = { 'min-target': `${MIN_TARGET}px` };
+  SPACE.forEach((px, index) => {
+    scales[`space-${index + 1}`] = `${px}px`;
+  });
+  for (const [name, px] of Object.entries(TEXT_SIZES)) scales[`text-${name}`] = `${px / 16}rem`;
+
+  const styles = STYLE_KEYS.map((key) => {
+    const declarations = Object.fromEntries(
+      Object.entries(STYLES[key])
+        .filter(([role]) => role !== 'name')
+        .map(([role, value]) => [cssName(role), value]),
+    );
+    return block(`[data-style='${key}']`, declarations);
+  });
+
+  const themes = THEME_KEYS.map((key) => {
+    const theme = THEMES[key];
+    const declarations: Record<string, string> = {
+      'color-scheme': theme.dark ? 'dark' : 'light',
+    };
+    for (const [role, value] of Object.entries(theme.colours)) declarations[cssName(role)] = value;
+    return block(`[data-theme='${key}']`, declarations).replace('--color-scheme:', 'color-scheme:');
+  });
+
+  return [block(':root', scales), ...styles, ...themes].join('\n\n');
+}

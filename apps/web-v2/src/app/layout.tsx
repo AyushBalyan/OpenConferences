@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { DEFAULT_THEME, THEMES, tokenCss } from '@/design/themes';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,7 +15,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-style={THEMES[DEFAULT_THEME].style} data-theme={DEFAULT_THEME}>
+      <head>
+        {/* The design tokens, generated from src/design/themes.ts. */}
+        <style dangerouslySetInnerHTML={{ __html: tokenCss() }} />
+      </head>
       <body>{children}</body>
     </html>
   );
