@@ -5,7 +5,7 @@ Who uses the product, what each role may do, and where every screen sits. This i
 Sections are added as each Phase 3 card is agreed:
 
 1. Roles and permissions (this section, decision D22)
-2. Navigation per role (card P3-1)
+2. Navigation per role (section 2, card P3-1)
 3. The paper page (card P3-12)
 4. Missing screens (card P3-13)
 
@@ -89,3 +89,116 @@ For Phase 4; none of it is made in Phase 3. Until then the server behaves as it 
 
 - The home dashboard's organiser filter appears to pass only for platform admins (`apps/api/src/auth/me-dashboard.service.ts`). Not confirmed by running it. The same code is on `main`.
 - The current web app hides paper downloads from chairs and organisers although the server allows them, and hides the members list from chairs although the server allows it.
+
+## 2. Navigation per role
+
+Agreed with the owner on 2026-11-30 (card P3-1). The boards as approved are on the "Roles and navigation" page of the Redesign Directions canvas. The shell is direction A, the lifecycle workspace, with direction B's lists (decision D22).
+
+### The shell
+
+- **Home** comes before any conference: one card per conference, with what is waiting for the person there. Pending reviewer invitations appear here (decision D20). Someone with one conference and one role skips Home and lands inside the conference.
+- **One sidebar per conference.** Its items depend on the person's roles and on which modules the conference has switched on.
+- **Top bar, for everyone:** the conference switcher, Updates as a bell, and the account menu with Profile and security and Sign out.
+- **Several roles in one conference:** someone who runs the conference and also has papers or reviews gets a "My work" group at the top of the sidebar, with My papers and My reviews.
+- **Analytics is not a menu item.** Review figures sit on Overview and Reviews; revenue sits on Overview and Registration.
+
+### The sidebar
+
+| Item           | Under it                                                                             | Author | Reviewer | Chair                  | Organiser and organisation admin        |
+| -------------- | ------------------------------------------------------------------------------------ | ------ | -------- | ---------------------- | --------------------------------------- |
+| My papers      | Each paper opens its paper page                                                      | Yes    |          |                        |                                         |
+| Submit a paper |                                                                                      | Yes    |          |                        |                                         |
+| My reviews     | Each opens the review form                                                           |        | Yes      |                        |                                         |
+| Overview       | Phases, what needs attention, figures                                                |        |          | Yes                    | Yes, with revenue                       |
+| Submissions    |                                                                                      |        |          | Yes                    | Yes                                     |
+| Reviews        | The assignment workspace                                                             |        |          | Yes                    | Yes                                     |
+| Decisions      |                                                                                      |        |          | Yes                    | Yes                                     |
+| Registration   | All registrations; Student proof                                                     |        |          |                        | If the module is on                     |
+| Messages       | Send a message; Email log                                                            |        |          | Yes                    | Yes, with Templates, and Outreach if on |
+| People         | Reviewers and invitations; Members                                                   |        |          | Yes, members view only | Yes, with roles                         |
+| Settings       | Dates and phases; Features; Review form; Fees; Tracks; Look; Integrations; Audit log |        |          |                        | Yes                                     |
+
+An author lands on My papers, a reviewer on My reviews, and everyone else on Overview. An organisation admin has the organiser's sidebar in every conference, and on Home also has Create a conference and Organisation (profile, payment accounts, admins).
+
+Registering and paying stay on the author's paper page; an author has no Registration item.
+
+### Every screen
+
+"New" does not exist today. "Kept" is carried over and restyled (decision D6). The codes are from `SCREEN_INVENTORY.md`.
+
+| Screen                            | Who sees it                               | Replaces today                                                               |
+| --------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| **Before signing in**             |                                           |                                                                              |
+| Sign in                           | Everyone                                  | S-002, S-007                                                                 |
+| Create an account                 | Everyone                                  | S-003, S-004                                                                 |
+| Reset password                    | Everyone                                  | S-005, S-006                                                                 |
+| Submit to a conference            | Anyone with a submit link                 | S-016. Names the conference and links to its website (D16)                   |
+| Reviewer invitation               | Anyone with an invitation                 | S-017 to S-021 (D20)                                                         |
+| Decline an invitation             | Anyone with an invitation                 | S-022                                                                        |
+| Privacy; Terms (kept)             | Everyone                                  | S-012, S-013                                                                 |
+| **Home and account**              |                                           |                                                                              |
+| Home                              | Everyone signed in                        | S-027                                                                        |
+| Updates                           | Everyone signed in                        | S-030, opened from the bell                                                  |
+| Profile and security (new)        | Everyone signed in                        | S-008. Adds name, password, research fields, and switching sign-in codes off |
+| Create a conference               | Organisation admin                        | S-028                                                                        |
+| Organisation (new)                | Organisation admin                        | Nothing. Profile, payment accounts and admins                                |
+| **Author**                        |                                           |                                                                              |
+| My papers                         | Author                                    | S-036, the author's view                                                     |
+| Submit a paper                    | Author                                    | S-040                                                                        |
+| Paper page                        | Author; chair and above                   | S-044. Sections appear only when they apply                                  |
+| **Reviewer**                      |                                           |                                                                              |
+| My reviews                        | Reviewer                                  | S-054. Adds declining a paper (D21)                                          |
+| Review form (kept)                | Reviewer                                  | S-055                                                                        |
+| **Running reviews and decisions** |                                           |                                                                              |
+| Overview                          | Chair and above                           | S-060, S-070                                                                 |
+| Submissions                       | Chair and above                           | S-036, the organiser's view                                                  |
+| Reviews                           | Chair and above                           | S-083, S-087, S-095, S-101 (D21)                                             |
+| Decisions (kept)                  | Chair and above                           | S-103, S-110                                                                 |
+| Send a message (new)              | Chair and above                           | Nothing. A message to chosen authors or reviewers                            |
+| Email log                         | Chair and above                           | S-142                                                                        |
+| Reviewers and invitations         | Chair and above                           | S-098, S-130                                                                 |
+| Members                           | Chair (view); organiser and above (roles) | S-129, S-131, S-132. Adds search by name or email                            |
+| **Running the conference**        |                                           |                                                                              |
+| Registration (kept)               | Organiser and above, if on                | S-114                                                                        |
+| Student proof                     | Organiser and above, if on                | S-117                                                                        |
+| Email templates                   | Organiser and above                       | S-143                                                                        |
+| Outreach                          | Organiser and above, if on                | S-134, S-135, S-141                                                          |
+| Settings: Dates and phases        | Organiser and above                       | S-121                                                                        |
+| Settings: Features (new)          | Organiser and above                       | Nothing. Switches each module on or off                                      |
+| Settings: Review form (new)       | Organiser and above                       | Nothing. The form builder                                                    |
+| Settings: Fees; Tracks            | Organiser and above, if on                | S-122, S-127                                                                 |
+| Settings: Look (new)              | Organiser and above                       | Nothing. Style, theme and brand colour (D9)                                  |
+| Settings: Integrations; Audit log | Organiser and above                       | S-123, S-144                                                                 |
+
+### Not built
+
+- **Bidding and conflicts:** S-075, S-079, S-080, S-082 and S-097 (decision D15).
+- **Pages that only forward somewhere else:** S-026, S-078, S-094, S-102, S-113, S-119, S-120, S-128 and S-133. The local analytics preview S-029 is also cut.
+- **The marketing home page** S-001 is left for Phase 5.
+
+### Every task has a screen
+
+| Task from the screen inventory                                | Screen                                           |
+| ------------------------------------------------------------- | ------------------------------------------------ |
+| Join a conference from its submit link                        | Submit to a conference                           |
+| Create an account and confirm the email address               | Create an account                                |
+| Submit a paper                                                | Submit a paper                                   |
+| Find my papers                                                | Home; My papers                                  |
+| Follow one paper through to registration and payment          | Paper page                                       |
+| Catch up on what changed                                      | Updates                                          |
+| Accept or decline an invitation                               | Reviewer invitation; Decline an invitation; Home |
+| Set a name and password after arriving by invitation          | Reviewer invitation; Profile and security        |
+| See what I have to review and what is due first               | My reviews; Home                                 |
+| Read a paper and write the review                             | Review form                                      |
+| Create a conference                                           | Create a conference                              |
+| Set dates, blinding and fees                                  | Settings: Dates and phases; Fees; Tracks         |
+| See where the conference stands                               | Overview                                         |
+| Invite reviewers                                              | Reviewers and invitations                        |
+| Assign papers to reviewers; track reviews and chase late ones | Reviews                                          |
+| Decide on papers and send the decisions                       | Decisions                                        |
+| Follow registrations and check student proofs                 | Registration; Student proof                      |
+| Promote the conference                                        | Outreach                                         |
+| Check and edit the emails the product sends                   | Email log; Email templates                       |
+| Manage who has which role                                     | Members                                          |
+| Connect a bot or the phone app                                | Settings: Integrations                           |
+| Look up what was done and when                                | Settings: Audit log                              |
