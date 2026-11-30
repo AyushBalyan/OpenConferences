@@ -32,6 +32,7 @@ import type {
   UpdateConferenceSettingsInput,
   ConferenceDto,
   ConferenceListDto,
+  PublicSubmitLink,
   RoleKind as SchemaRoleKind,
 } from '@openconferences/schemas';
 import { assertScope } from '../common/scope/assert-scope';
@@ -900,6 +901,56 @@ export class ConferenceService {
       entity: 'track',
       entityId: trackId,
     });
+  }
+
+  /**
+   * What the public submit page may show for one submit link. No sign-in is
+   * needed, so this returns only the conference's name, its organiser, its
+   * website and when submissions open and close.
+   */
+  async publicSubmitLink(token: string): Promise<PublicSubmitLink> {
+    const rows = await withTenantContext(
+      {},
+      async (tx) =>
+        tx.$queryRaw<
+          Array<{
+            conferenceName: string;
+            organizationName: string;
+            websiteUrl: string | null;
+            timeZone: string | null;
+            status: ConferenceStatus;
+            opensAt: Date | null;
+            closesAt: Date | null;
+          }>
+        >`
+        SELECT "conferenceName", "organizationName", "websiteUrl", "timeZone", status,
+          "opensAt", "closesAt"
+        FROM public.app_public_submit_link(${token}::uuid)
+      `,
+    );
+    const found = rows[0];
+    if (!found) {
+      return {
+        state: 'INVALID',
+        conferenceName: null,
+        organizationName: null,
+        websiteUrl: null,
+        timeZone: null,
+        submissionsOpenAt: null,
+        submissionsCloseAt: null,
+      };
+    }
+    const state =
+      found.status === 'CFP_OPEN' ? 'OPEN' : found.status === 'DRAFT' ? 'NOT_OPEN_YET' : 'CLOSED';
+    return {
+      state,
+      conferenceName: found.conferenceName,
+      organizationName: found.organizationName,
+      websiteUrl: found.websiteUrl,
+      timeZone: found.timeZone,
+      submissionsOpenAt: found.opensAt?.toISOString() ?? null,
+      submissionsCloseAt: found.closesAt?.toISOString() ?? null,
+    };
   }
 
   async joinAsAuthor(userId: string, token: string) {
