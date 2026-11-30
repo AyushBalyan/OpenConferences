@@ -68,7 +68,7 @@ Agree the structure and the visual system before building screens.
 - A decision on how reviewer invitations work, after discussion with the owner. **Decided on 2026-11-29 (decision D20).**
 - Roles and permissions, including what a chair may do. **Decided on 2026-11-30 (decision D22).**
 - Design tokens for both visual styles and every theme (decision D9). **Built on 2026-11-30 (`DESIGN_SYSTEM.md`, section 1).**
-- Core components, each with its states documented.
+- Core components, each with its states documented. **Built on 2026-11-30 (`DESIGN_SYSTEM.md`, section 2).**
 - The paper page, the busiest screen.
 - One fully designed reference flow, the author submitting a paper, to prove the system.
 

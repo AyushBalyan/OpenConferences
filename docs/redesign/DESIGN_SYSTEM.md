@@ -5,7 +5,7 @@ The visual system of `apps/web-v2`. This is one of the two documents Phase 3 has
 Sections are added as each Phase 3 card is agreed:
 
 1. Design tokens (this section, card P3-2)
-2. Core components (card P3-3)
+2. Core components (section 2, card P3-3)
 
 ## 1. Design tokens
 
@@ -92,7 +92,7 @@ An organiser may give their own colour. It replaces Accent and nothing else.
 
 Sizes are 12, 13, 14, 15, 18, 22 and 30 pixels, written in `rem` so they follow the reader's own text size. Nothing is smaller than 12.
 
-The fonts themselves are loaded with the components (card P3-3). Until then the product falls back to the system font.
+The fonts are bundled with the app (the `@fontsource-variable` packages), so no page waits on another site for them.
 
 ### Corners
 
@@ -111,5 +111,90 @@ The fonts themselves are loaded with the components (card P3-3). Until then the 
 
 ### Rules
 
-- No colour value, font name or corner size is written outside `apps/web-v2/src/design`. A lint rule for this arrives with the components.
+- No colour value, font name or corner size is written outside `apps/web-v2/src/design`. The test `apps/web-v2/src/design/no-raw-values.test.ts` fails if one is.
 - A theme is added by adding one entry to `THEMES`. It must give every role a value and pass the contrast test.
+
+## 2. Core components
+
+Agreed with the owner on 2026-11-30 (card P3-3). The sheets as approved are on the "Design system" page of the Redesign Directions canvas, in both styles.
+
+Screens are built from these components and nothing else. They live in `apps/web-v2/src/components` and are imported from `@/components`. Their styles are in one file, `ui.module.css`, which uses tokens only.
+
+To see every component in every theme, run `pnpm redesign:dev` and open <http://localhost:3100/design>. That page is a working reference; it is not in the product's menu.
+
+### The components
+
+| Component                              | What it is for                                                               | States                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
+| `Button`, `ButtonLink`                 | An action, or a link that looks like one. Kinds: main, second, quiet, danger | Pointer over, keyboard focus, not available, busy |
+| `IconButton`                           | A button that shows only an icon; its label is read out                      | Keyboard focus                                    |
+| `TextField`, `TextArea`, `SelectField` | A field with its label above, an optional hint, and an error under it        | Focus, error, not available                       |
+| `Choice`                               | A checkbox or radio button with its label                                    | Ticked, focus                                     |
+| `FileDrop`                             | A box to drop one file on, which also opens the file chooser                 | Dragging over, file chosen, focus                 |
+| `QueueChips`                           | Chips that filter a list, each with a count. One is current                  | Current, focus                                    |
+| `Badge`                                | A state said in words. Tones: neutral, good, late, danger, action, attention |                                                   |
+| `ViewSwitch`                           | A choice between two or three views of the same thing                        | Current                                           |
+| `Tabs`                                 | Sections of one screen. Arrow keys move between them                         | Current                                           |
+| `DataList`                             | The one list every dense screen uses                                         | Selected row, loading, empty, "Show more"         |
+| `SidePanel`                            | Details beside a list. The list stays usable                                 |                                                   |
+| `Modal`                                | A warning or a final confirmation only (decision D21)                        | Plain, warning                                    |
+| `Message`                              | A message in the page. Tones: good, danger, attention                        |                                                   |
+| `Toasts`                               | Short messages in the corner after an action                                 |                                                   |
+| `EmptyState`                           | What a screen shows when it has nothing yet                                  |                                                   |
+| `Skeleton`                             | A grey bar that stands in for text while it loads                            |                                                   |
+| `PageHeader`                           | The title of a screen, one line under it, and a control beside it            |                                                   |
+| `NavMenu`                              | The menu inside a conference                                                 | Current item, pointer over, count                 |
+| `SectionCard`                          | A card with a title                                                          | Differs by style                                  |
+| `OverviewHeader`                       | The header of a conference's overview                                        | Differs by style                                  |
+| `Illustration`                         | One of the sixteen drawings                                                  | Differs by style                                  |
+
+### What differs between the two styles
+
+Three parts exist once per style. Everything else is one layout that the tokens restyle.
+
+| Part            | Colour blocks                | Ink and line                      |
+| --------------- | ---------------------------- | --------------------------------- |
+| Overview header | A block of the accent colour | A white card with a line round it |
+| Section card    | No border, large corners     | A line round it, small corners    |
+| Illustrations   | Filled shapes                | The same shapes as outlines       |
+
+### Illustrations
+
+Sixteen drawings, each a few simple shapes. Their colours come from the tokens, so every theme recolours them.
+
+| Name              | Where it appears                            |
+| ----------------- | ------------------------------------------- |
+| `overview`        | The overview header                         |
+| `noPapers`        | My papers; Submissions                      |
+| `noReviewers`     | Reviewers and invitations; "Add a reviewer" |
+| `noReviews`       | My reviews                                  |
+| `noDecisions`     | Decisions                                   |
+| `noRegistrations` | Registration                                |
+| `noMessages`      | Email log; Updates                          |
+| `noResults`       | Any search or filter with no results        |
+| `allDone`         | A queue with nothing left in it             |
+| `startConference` | Create a conference; Dates and phases       |
+| `invited`         | Reviewer invitation                         |
+| `paperSubmitted`  | After Submit a paper                        |
+| `reviewSubmitted` | After the review form                       |
+| `paymentReceived` | After paying a registration                 |
+| `decisionsSent`   | After announcing decisions                  |
+| `notFound`        | Not found; a link that has expired          |
+
+An illustration beside text that says the same thing is hidden from screen readers. One that stands alone carries a short description.
+
+### Rules
+
+- **One main action per screen.** The rest are second or quiet buttons.
+- **A button that is not available says why,** in a line beside it.
+- **Labels sit above fields.** An error says what to do, under the field it belongs to.
+- **A badge says its state in words.** Colour only supports the words.
+- **Details open in a side panel.** A modal is only for a warning or a final confirmation.
+- **An empty screen** names the space, says what will appear there, and offers the next step.
+- **Everything works from the keyboard,** and the focused control always shows a ring.
+- **Anything pressable is at least 44 pixels tall.**
+- **A wide list scrolls sideways inside its own box** on a narrow screen; the page never does.
+
+### Adding a component
+
+A new component goes in `apps/web-v2/src/components`, uses tokens only, has a test, and is added to the `/design` page in the same change.

@@ -297,8 +297,8 @@ export interface StyleShape {
 export const STYLES: Record<StyleKey, StyleShape> = {
   blocks: {
     name: 'Colour blocks',
-    fontBody: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontHeading: "'Plus Jakarta Sans', system-ui, sans-serif",
+    fontBody: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif",
+    fontHeading: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif",
     radiusCard: '22px',
     radiusControl: '999px',
     radiusField: '12px',
@@ -309,8 +309,9 @@ export const STYLES: Record<StyleKey, StyleShape> = {
   },
   ink: {
     name: 'Ink and line',
-    fontBody: 'Inter, system-ui, sans-serif',
-    fontHeading: "'Space Grotesk', Inter, system-ui, sans-serif",
+    fontBody: "'Inter Variable', Inter, system-ui, sans-serif",
+    fontHeading:
+      "'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif",
     radiusCard: '6px',
     radiusControl: '6px',
     radiusField: '4px',

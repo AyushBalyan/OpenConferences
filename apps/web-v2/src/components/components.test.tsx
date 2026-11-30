@@ -1,0 +1,155 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import {
+  Badge,
+  Button,
+  DataList,
+  EmptyState,
+  Illustration,
+  ILLUSTRATION_NAMES,
+  Message,
+  NavMenu,
+  QueueChips,
+  SelectField,
+  Tabs,
+  TextField,
+} from './index';
+
+const html = renderToStaticMarkup;
+
+describe('Button', () => {
+  it('is a plain button unless told otherwise', () => {
+    expect(html(<Button>Save</Button>)).toContain('type="button"');
+  });
+
+  it('says it is busy and shows a spinner', () => {
+    const markup = html(
+      <Button kind="main" busy>
+        Saving
+      </Button>,
+    );
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('<svg');
+  });
+});
+
+describe('fields', () => {
+  it('ties the label, hint and error to the field', () => {
+    const markup = html(
+      <TextField id="email" label="Email" hint="Work address" error="Enter the whole address." />,
+    );
+    expect(markup).toContain('<label for="email"');
+    expect(markup).toContain('aria-invalid="true"');
+    expect(markup).toContain('aria-describedby="email-hint email-error"');
+    expect(markup).toContain('id="email-error"');
+  });
+
+  it('leaves a valid field unmarked', () => {
+    const markup = html(
+      <SelectField id="track" label="Track">
+        <option>Sensing</option>
+      </SelectField>,
+    );
+    expect(markup).not.toContain('aria-invalid');
+    expect(markup).not.toContain('aria-describedby');
+  });
+});
+
+describe('controls', () => {
+  const options = [
+    { key: 'all', label: 'All', count: 142 },
+    { key: 'needs', label: 'Needs reviewers', count: 47 },
+  ] as const;
+
+  it('marks exactly one queue chip as current', () => {
+    const markup = html(
+      <QueueChips label="Filter papers" options={options} current="needs" onChange={() => {}} />,
+    );
+    expect(markup.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Filter papers"');
+  });
+
+  it('lets only the current tab take keyboard focus', () => {
+    const markup = html(
+      <Tabs label="Decisions" options={options} current="all" onChange={() => {}} />,
+    );
+    expect(markup.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
+  });
+
+  it('writes a badge as text', () => {
+    expect(html(<Badge tone="late">Overdue by 3 days</Badge>)).toContain('Overdue by 3 days');
+  });
+});
+
+describe('DataList', () => {
+  const columns = [{ key: 'title', heading: 'Paper', cell: (row: { title: string }) => row.title }];
+  const rows = [{ title: 'First' }, { title: 'Second' }];
+
+  it('marks the selected row and counts what is shown', () => {
+    const markup = html(
+      <DataList
+        caption="Papers"
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.title}
+        selectedKey="Second"
+        onSelect={() => {}}
+        total={47}
+        onShowMore={() => {}}
+      />,
+    );
+    expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(markup).toContain('Showing 2 of 47');
+    expect(markup).toContain('Show more');
+  });
+
+  it('shows the empty state in place of an empty list', () => {
+    const markup = html(
+      <DataList
+        caption="Papers"
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.title}
+        empty={
+          <EmptyState illustration="noPapers" title="No papers yet" text="They appear here." />
+        }
+      />,
+    );
+    expect(markup).toContain('No papers yet');
+    expect(markup).not.toContain('<table');
+  });
+});
+
+describe('messages and menu', () => {
+  it('announces a problem as an alert and a success as a status', () => {
+    expect(html(<Message tone="danger">Couldn&apos;t save.</Message>)).toContain('role="alert"');
+    expect(html(<Message tone="good">Saved.</Message>)).toContain('role="status"');
+  });
+
+  it('marks the current menu item', () => {
+    const markup = html(
+      <NavMenu
+        label="Conference"
+        currentHref="/reviews"
+        entries={[
+          { href: '/submissions', label: 'Submissions' },
+          { href: '/reviews', label: 'Reviews', count: 47 },
+        ]}
+      />,
+    );
+    expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(markup).toContain('47');
+  });
+});
+
+describe('illustrations', () => {
+  it('has sixteen drawings', () => {
+    expect(ILLUSTRATION_NAMES).toHaveLength(16);
+  });
+
+  it.each(ILLUSTRATION_NAMES)('%s is hidden when decorative and named when not', (name) => {
+    expect(html(<Illustration name={name} />)).toContain('aria-hidden="true"');
+    expect(html(<Illustration name={name} decorative={false} />)).toMatch(/aria-label="[A-Z]/);
+  });
+});
