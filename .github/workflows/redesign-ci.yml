@@ -179,6 +179,8 @@ jobs:
       OUTREACH_REPLY_TO_EMAIL: outreach@example.com
       CLAMAV_ENABLED: 'false'
       LOG_LEVEL: warn
+      # The invented demo people sign in with this. A placeholder, not a secret.
+      DEMO_PASSWORD: redesign-demo-only
       E2E_PSQL: psql postgresql://openconferences:openconferences@localhost:5432/openconferences_e2e
 
     services:

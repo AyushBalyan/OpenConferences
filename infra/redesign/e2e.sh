@@ -42,6 +42,13 @@ if [ -z "$E2E_SUBMIT_LINK" ]; then
 fi
 export E2E_SUBMIT_LINK
 
+echo "==> Seeding the demo conference"
+if [ -z "${DEMO_PASSWORD:-}" ]; then
+  DEMO_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' .env.redesign | tail -1)"
+fi
+export DEMO_PASSWORD
+pnpm --silent --filter @openconferences/db seed:demo >/dev/null
+
 up() { curl -sf -m 3 -o /dev/null "$1"; }
 
 SERVERS_PID=""

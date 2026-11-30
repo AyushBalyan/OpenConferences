@@ -28,7 +28,8 @@
     "db:prepare:bot": "node infra/testing/prepare-bot-db.mjs",
     "redesign:dev": "bash infra/redesign/dev.sh",
     "redesign:db": "bash infra/redesign/db.sh",
-    "redesign:e2e": "bash infra/redesign/e2e.sh"
+    "redesign:e2e": "bash infra/redesign/e2e.sh",
+    "redesign:seed:demo": "pnpm --filter @openconferences/db seed:demo"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",

@@ -96,6 +96,12 @@ The seed adds one organisation, "Example Research Society", and one conference, 
 
 The seed keeps submissions open on that conference and prints its submit link each time it runs, for example `http://localhost:3100/submit/<token>`. Open that link to try the author's submit flow. Running the seed again changes nothing else.
 
+### Demo data
+
+`pnpm redesign:seed:demo` adds a second invented conference, "Example Symposium on Coastal Data", in the middle of reviewing: six papers at different points, and ten invented people covering every role. It prints who they are. Everyone signs in with the password in `DEMO_PASSWORD` in `.env.redesign`, which is a local placeholder. Running it again changes nothing.
+
+The demo papers have no file in the file store, so "Open the PDF" fails for them.
+
 ### Trying the submit flow
 
 1. Start Redis and MinIO (see below), then `pnpm redesign:dev`.
