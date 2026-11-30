@@ -74,6 +74,8 @@ Agree the structure and the visual system before building screens.
 
 **Exit criteria:** `INFORMATION_ARCHITECTURE.md` and `DESIGN_SYSTEM.md` are agreed, and the reference flow is built in `apps/web-v2` using only system components.
 
+**Met on 2026-11-30.** Both documents are agreed section by section with the owner. The author's submit flow is built in `apps/web-v2` from the core components only; a test fails if a colour or font is written outside the design folder. `e2e-redesign/submit-flow.spec.ts` drives the flow in a browser against the real API, worker, database, Redis and file store, and runs in CI on every pull request into `redesign`. What Phase 3 found that the server needs is listed in `INFORMATION_ARCHITECTURE.md` and `ASSIGNMENT_WORKSPACE.md` for Phase 4.
+
 ## Phase 4: New frontend
 
 Build `apps/web-v2` one role at a time, each one complete before the next.

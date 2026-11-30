@@ -113,7 +113,7 @@ The seed keeps submissions open on that conference and prints its submit link ea
 The health page works without either. Signing in needs Redis, and uploading a file needs MinIO, so the submit flow needs both.
 
 - **Redis** on port 6379. Any local Redis will do; the redesign uses database 7.
-- **MinIO** on port 9000, for example `docker compose up -d minio` (Docker has to be running). The redesign uses its own bucket, `openconferences-redesign`, which has to be created once before the first upload:
+- **MinIO** on port 9000, for example `docker compose up -d minio` (Docker has to be running). MinIO's image can no longer be pulled from a public registry, so this works only where the image is already on the machine. Anywhere else, use another S3-compatible store on port 9000, as CI does: `docker run -d -p 9000:9090 adobe/s3mock`. The redesign uses its own bucket, `openconferences-redesign`, which has to be created once before the first upload:
 
   ```bash
   docker run --rm --network container:openconferences-minio --entrypoint /bin/sh minio/mc -c "mc alias set local http://127.0.0.1:9000 minioadmin minioadmin && mc mb --ignore-existing local/openconferences-redesign"
