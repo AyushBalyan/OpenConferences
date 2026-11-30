@@ -7,7 +7,7 @@ Sections are added as each Phase 3 card is agreed:
 1. Roles and permissions (this section, decision D22)
 2. Navigation per role (section 2, card P3-1)
 3. The paper page (section 3, card P3-12)
-4. Missing screens (card P3-13)
+4. Missing screens (section 4, card P3-13)
 
 The reviewer assignment workspace has its own document, [ASSIGNMENT_WORKSPACE.md](ASSIGNMENT_WORKSPACE.md).
 
@@ -256,3 +256,65 @@ A section whose module is off does not exist, for anyone (decision D18). The ste
 | Withdraw form (S-053)                         | The Withdraw modal                                                         |
 
 Not drawn on the canvas: the "Your response" section. It follows the same pattern as "Your revision".
+
+## 4. Missing screens
+
+Agreed with the owner on 2026-11-30 (card P3-13). The boards as approved are on the "Missing screens" page of the Redesign Directions canvas. These four screens either do not exist today or exist only in pieces.
+
+### Profile and security
+
+Opened from the account menu by anyone signed in. Today there is only a page to switch sign-in codes on (S-008), and a reviewer who skips the first-visit step has nowhere to set a name or password.
+
+| Part                    | What it does                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Your details            | Name and affiliation. The email address is shown but cannot be changed here; the page says to ask an organiser                |
+| Research fields         | Add and remove fields. Organisers see them when choosing reviewers (decision D21)                                             |
+| Password                | Change it, or set one for the first time after joining from an invitation (decision D20)                                      |
+| Sign-in codes           | Switch the emailed code on or off. It cannot be switched off by a chair, an organiser or an organisation admin (decision D22) |
+| Where you are signed in | Shows the number of devices, with "Sign out everywhere else"                                                                  |
+
+### Members
+
+Under People, for chairs (view only) and organisers and above (roles). It replaces four pages (S-129 to S-132), and granting a role no longer needs a raw user ID.
+
+- **One list of everyone in the conference,** with chips for Everyone, Organisers, Chairs, Reviewers and Authors.
+- **Search by name or email.**
+- **People who were invited and have not answered appear too,** marked as such.
+- **A side panel for one person** shows their roles as tick boxes with one line on what each role does. Author is not a tick box: it comes from submitting a paper.
+- **A warning before giving a role that needs sign-in codes,** saying the person will be asked to switch them on.
+- **Add a person** by email and **Remove from conference.**
+
+### Submit to a conference
+
+The page an author lands on from a conference's submit link, before signing in. It replaces Join as author (S-016), which does not name the conference.
+
+- Names the conference and who is inviting submissions, with its dates and place.
+- Shows when submissions close and when decisions are due.
+- Says in one sentence what submitting involves.
+- Two buttons: create an account, or sign in.
+- Links to the conference's own website for the call for papers, topics and fees (decision D16).
+
+### Reviewer invitation
+
+The one page for a reviewer invitation, as decided in D20. It replaces five pages (S-017 to S-021).
+
+- **After one click on an emailed invitation** the person is signed in and the invitation is accepted. The page confirms it and names the conference and who invited them.
+- **It asks for a name,** and optionally research fields and a password.
+- **"This wasn't meant for me"** leads to declining.
+- **When the link fails,** the same card says why and what to do: the invitation expired, the link was already used, the invitation was withdrawn, or it was sent to a different address from the one signed in.
+
+### What these need on the server
+
+For Phase 4; none of it is made in Phase 3.
+
+| Need                                                                                        | Today                                                                                               |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| A person can change their own name, affiliation and research fields                         | Name only, at first sign-in                                                                         |
+| Set a first password without the "forgot password" route                                    | Not possible                                                                                        |
+| Switch sign-in codes off                                                                    | They can only be switched on                                                                        |
+| List the devices signed in and sign the others out                                          | No such list                                                                                        |
+| Search members by name or email, across roles                                               | Lists per role, no search                                                                           |
+| Add a person who has no account yet                                                         | A role can go only to someone with an account. This needs an invitation by email, which is new work |
+| Remove a person from a conference                                                           | Roles are removed one at a time                                                                     |
+| A place for the conference on its profile                                                   | Dates exist; a place does not                                                                       |
+| The submit link's page can read the conference's name, dates and website without signing in | It reads less than this today                                                                       |
