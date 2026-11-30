@@ -6,6 +6,8 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
 import { Button, EmptyState, ButtonLink, Message, NavMenu, SectionCard } from '@/components';
+import { brandStyle } from '@/design/brand';
+import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { landingPath, navFor, rolesInWords } from './nav';
@@ -114,6 +116,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
   }
 
   const { conference, choices } = loaded.data;
+  const look = conferenceLook(conference.appearance);
   const groups = navFor(conference.id, conference.myRoles, conference.modules);
   const current = groups
     .flatMap((group) => group.entries)
@@ -139,7 +142,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
 
   return (
     <ConferenceContext.Provider value={conference}>
-      <div className={shell.frame}>
+      <div
+        className={shell.frame}
+        data-style={look.style}
+        data-theme={look.theme}
+        style={look.brand ? brandStyle(look.brand) : undefined}
+      >
         {bar(switcher)}
         <div className={shell.body}>
           <aside className={shell.side}>

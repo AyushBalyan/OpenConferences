@@ -69,6 +69,8 @@ describe('Conference configuration', () => {
       'reminders.leadDays': 3,
       'registration.graceDays': 7,
       'registration.withdrawUnpaidPapers': false,
+      'appearance.theme': 'classic',
+      'appearance.brandColour': null,
     });
   });
 
@@ -197,5 +199,50 @@ describe('Conference configuration', () => {
     expect(
       await withTenantContext({}, (tx) => loadConferenceRuntime(tx, organizationId)),
     ).toBeNull();
+  });
+
+  it('returns the look with the conference, and lets an organiser change it', async () => {
+    const conference = () =>
+      request(app.getHttpServer())
+        .get(`/api/v1/conferences/${conferenceId}`)
+        .set('Cookie', organizerCookie);
+
+    // A conference with nothing chosen looks like the default theme.
+    expect((await conference()).body.appearance).toEqual({
+      style: 'blocks',
+      theme: 'classic',
+      brandColour: null,
+    });
+
+    const before = await read(organizerCookie);
+    const changed = await change(organizerCookie, {
+      version: before.body.version,
+      settings: { 'appearance.theme': 'slate', 'appearance.brandColour': '#0f6e6e' },
+    });
+    expect(changed.status).toBe(200);
+    // The style follows from the theme, and the colour is stored in one spelling.
+    expect((await conference()).body.appearance).toEqual({
+      style: 'ink',
+      theme: 'slate',
+      brandColour: '#0F6E6E',
+    });
+
+    const refused = await change(organizerCookie, {
+      version: changed.body.version,
+      settings: { 'appearance.theme': 'neon' },
+    });
+    expect(refused.status).toBe(400);
+    const notAColour = await change(organizerCookie, {
+      version: changed.body.version,
+      settings: { 'appearance.brandColour': 'teal' },
+    });
+    expect(notAColour.status).toBe(400);
+
+    const reset = await change(organizerCookie, {
+      version: changed.body.version,
+      settings: { 'appearance.theme': null, 'appearance.brandColour': null },
+    });
+    expect(reset.status).toBe(200);
+    expect((await conference()).body.appearance.theme).toBe('classic');
   });
 });

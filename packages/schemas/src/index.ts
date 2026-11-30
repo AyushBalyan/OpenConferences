@@ -4,6 +4,7 @@ export * from './auth.js';
 export * from './pagination.js';
 export * from './analytics.js';
 export * from './profile.js';
+export * from './appearance.js';
 export * from './settings/registry.js';
 export * from './modules.js';
 export * from './phases.js';

@@ -2,6 +2,7 @@ import {
   NO_CURRENCY,
   effectiveConferenceStatus,
   moduleStates,
+  appearanceOf,
   resolveConferenceSettings,
 } from '@openconferences/schemas';
 import type { Conference, ConferenceStatus, Organization, Track } from '@openconferences/db';
@@ -102,6 +103,7 @@ export function mapConference(
   conference: Conference,
   myRoles: SchemaRoleKind[] = [],
 ): ConferenceDto {
+  const { settings } = resolveConferenceSettings(conference.settings);
   return {
     id: conference.id,
     organizationId: conference.organizationId,
@@ -127,6 +129,7 @@ export function mapConference(
     locale: conference.locale,
     invoicePrefix: conference.invoicePrefix,
     modules: moduleStates(conference.modules),
+    appearance: appearanceOf(settings['appearance.theme'], settings['appearance.brandColour']),
     version: conference.version,
     myRoles,
     createdAt: conference.createdAt.toISOString(),

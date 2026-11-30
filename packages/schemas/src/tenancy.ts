@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema } from './pagination.js';
+import { appearanceSchema } from './appearance.js';
 import { conferenceModuleStatesSchema } from './modules.js';
 import { conferenceProfileSchema, organizationProfileSchema } from './profile.js';
 
@@ -142,6 +143,8 @@ export const conferenceSchema = z.object({
   invoicePrefix: z.string().nullable(),
   /** Every optional feature, on or off, for building menus. */
   modules: conferenceModuleStatesSchema,
+  /** How the conference looks in the new app. Always sent; older fixtures may omit it. */
+  appearance: appearanceSchema.optional(),
   version: z.number().int(),
   myRoles: z.array(roleKindSchema),
   createdAt: z.string().datetime(),
