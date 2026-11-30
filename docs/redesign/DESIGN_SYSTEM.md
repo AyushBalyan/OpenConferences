@@ -15,13 +15,14 @@ A token is a name for a colour, a size or a corner. Screens use the names, never
 
 ### Where they live
 
-| What                       | Where                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| The values                 | `apps/web-v2/src/design/themes.ts`. This is the only place a value is written                                  |
-| The stylesheet             | `tokenCss()` in the same file turns them into CSS custom properties. The root layout writes it into every page |
-| Choosing a style and theme | The attributes `data-style` and `data-theme` on the root element                                               |
-| A brand colour             | `fitBrandColour()` in `apps/web-v2/src/design/brand.ts`                                                        |
-| The checks                 | `apps/web-v2/src/design/themes.test.ts`                                                                        |
+| What                         | Where                                                                                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The values                   | `apps/web-v2/src/design/themes.ts`. This is the only place a value is written                                                                                                                                 |
+| The stylesheet               | `tokenCss()` in the same file turns them into CSS custom properties. The root layout writes it into every page                                                                                                |
+| Choosing a style and theme   | The attributes `data-style` and `data-theme`. The app frame sets them from the conference's `appearance`, which the API returns with every conference                                                         |
+| What a conference has chosen | Two conference settings, `appearance.theme` and `appearance.brandColour`. The themes the server accepts are in `packages/schemas/src/appearance.ts`; a test keeps that list equal to the themes the app draws |
+| A brand colour               | `fitBrandColour()` in `apps/web-v2/src/design/brand.ts`                                                                                                                                                       |
+| The checks                   | `apps/web-v2/src/design/themes.test.ts`                                                                                                                                                                       |
 
 In CSS a role is written in lower case with hyphens: `ink2` is `var(--ink-2)`, `sectionReviews` is `var(--section-reviews)`.
 
