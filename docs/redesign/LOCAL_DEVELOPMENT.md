@@ -92,13 +92,32 @@ To start again from nothing, stop the server, delete `~/.openconferences/redesig
 
 ### Seed data
 
-The seed adds one organisation, "Example Research Society", and one conference, "Example Conference on Open Research", in draft with every setting at its default. Both are invented. It adds no users. Running it again changes nothing.
+The seed adds one organisation, "Example Research Society", and one conference, "Example Conference on Open Research", with every setting at its default. Both are invented. It adds no users.
+
+The seed keeps submissions open on that conference and prints its submit link each time it runs, for example `http://localhost:3100/submit/<token>`. Open that link to try the author's submit flow. Running the seed again changes nothing else.
+
+### Trying the submit flow
+
+1. Start Redis and MinIO (see below), then `pnpm redesign:dev`.
+2. Open the submit link the seed printed. Use `localhost`, not `127.0.0.1`: sign-in cookies are tied to the name.
+3. Create an account. No email is sent locally. The 6-digit code is in the newest row of `notification_logs`:
+
+   ```bash
+   infra/redesign/db.sh psql -Atc "select \"renderedHtml\" from notification_logs where \"templateKey\" = 'auth.email_verify' order by \"createdAt\" desc limit 1" | sed 's/<[^>]*>/ /g' | grep -oE '[0-9]{6}' | head -1
+   ```
+
+4. Fill in the form and upload any PDF. The file check runs in the worker and takes a few seconds; with no virus scanner running locally it passes every file whose name does not contain "eicar" or "infected".
 
 ## Redis and object storage
 
-Neither is needed for this phase. The API and the worker start without them, and the health page then shows Redis as not working.
+The health page works without either. Signing in needs Redis, and uploading a file needs MinIO, so the submit flow needs both.
 
-When a later phase needs them, any local Redis on port 6379 and MinIO on port 9000 will do, for example `docker compose up -d redis minio`. The redesign uses Redis database 7 and its own bucket, `openconferences-redesign`, which has to be created in MinIO before the first upload.
+- **Redis** on port 6379. Any local Redis will do; the redesign uses database 7.
+- **MinIO** on port 9000, for example `docker compose up -d minio` (Docker has to be running). The redesign uses its own bucket, `openconferences-redesign`, which has to be created once before the first upload:
+
+  ```bash
+  docker run --rm --network container:openconferences-minio --entrypoint /bin/sh minio/mc -c "mc alias set local http://127.0.0.1:9000 minioadmin minioadmin && mc mb --ignore-existing local/openconferences-redesign"
+  ```
 
 ## Tests
 

@@ -70,7 +70,7 @@ Agree the structure and the visual system before building screens.
 - Design tokens for both visual styles and every theme (decision D9). **Built on 2026-11-30 (`DESIGN_SYSTEM.md`, section 1).**
 - Core components, each with its states documented. **Built on 2026-11-30 (`DESIGN_SYSTEM.md`, section 2).**
 - The paper page, the busiest screen. **Agreed on 2026-11-30 (`INFORMATION_ARCHITECTURE.md`, section 3).**
-- One fully designed reference flow, the author submitting a paper, to prove the system.
+- One fully designed reference flow, the author submitting a paper, to prove the system. **Built on 2026-11-30 in `apps/web-v2`.**
 
 **Exit criteria:** `INFORMATION_ARCHITECTURE.md` and `DESIGN_SYSTEM.md` are agreed, and the reference flow is built in `apps/web-v2` using only system components.
 

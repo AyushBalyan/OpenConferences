@@ -8,7 +8,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { cx } from './buttons';
+import { CloseIcon, cx } from './buttons';
 import styles from './ui.module.css';
 
 interface FieldText {
@@ -179,5 +179,86 @@ export function FileDrop({
       <span className={styles.label}>{name ?? label}</span>
       {hint ? <span className={styles.hint}>{hint}</span> : null}
     </label>
+  );
+}
+
+/**
+ * Short pieces of text added one at a time, such as keywords. Enter or a comma
+ * adds what was typed; each one can be removed again.
+ */
+export function TagField({
+  label,
+  hint,
+  tags,
+  placeholder,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  hint?: string;
+  tags: ReadonlyArray<string>;
+  placeholder?: string;
+  /** Called with what was typed. The owner decides whether it becomes a tag. */
+  onAdd: (text: string) => void;
+  onRemove: (tag: string) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const add = () => {
+    if (text.trim()) onAdd(text);
+    setText('');
+  };
+  return (
+    <div className={styles.fieldWrap}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <div className={styles.tags}>
+        {tags.map((tag) => (
+          <span key={tag} className={styles.tag}>
+            {tag}
+            <button
+              type="button"
+              className={styles.tagRemove}
+              aria-label={`Remove ${tag}`}
+              onClick={() => onRemove(tag)}
+            >
+              <CloseIcon />
+            </button>
+          </span>
+        ))}
+        <input
+          id={id}
+          type="text"
+          value={text}
+          placeholder={placeholder}
+          className={cx(styles.field, styles.tagField)}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={add}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ',') {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+      </div>
+      {hint ? (
+        <span id={`${id}-hint`} className={styles.hint}>
+          {hint}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** How far something with a known size has got, such as an upload. */
+export function ProgressBar({ label, value }: { label: string; value: number }) {
+  const percent = Math.max(0, Math.min(100, Math.round(value * 100)));
+  return (
+    <progress className={styles.progress} max={100} value={percent} aria-label={label}>
+      {percent}%
+    </progress>
   );
 }

@@ -16,31 +16,36 @@ body {
   font-size: var(--text-md);
 }
 
+a {
+  color: var(--action-text);
+}
+
 h1,
 h2 {
   font-family: var(--font-heading);
   font-weight: var(--weight-strong);
 }
 
-main {
+/* The health page is the only plain page; every other screen lays itself out. */
+main.plain {
   box-sizing: border-box;
   max-width: 40rem;
   margin: 0 auto;
   padding: 2rem 1.25rem 3rem;
 }
 
-h1 {
+main.plain h1 {
   font-size: 1.5rem;
   line-height: 1.25;
   margin: 0 0 0.25rem;
 }
 
-h2 {
+main.plain h2 {
   font-size: 1.125rem;
   margin: 2rem 0 0.5rem;
 }
 
-p {
+main.plain p {
   margin: 0 0 0.75rem;
 }
 

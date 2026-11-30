@@ -1,0 +1,670 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  Badge,
+  Button,
+  FileDrop,
+  IconButton,
+  Message,
+  PageHeader,
+  ProgressBar,
+  SectionCard,
+  TagField,
+  TextArea,
+  TextField,
+} from '@/components';
+import { api, ApiProblem, expectStatus, problemText } from '@/lib/browser-api';
+import {
+  ABSTRACT_MAX,
+  cleanKeyword,
+  megabytes,
+  missingForSubmit,
+  moved,
+  pdfProblem,
+  pdfState,
+  TITLE_MAX,
+  type Authorship,
+  type Paper,
+} from '@/lib/submission';
+import { formatDay } from '@/lib/submit-link';
+import { AFFILIATION_KEY } from './account';
+import flow from './flow.module.css';
+
+const SAVE_AFTER_MS = 800;
+const CHECK_EVERY_MS = 1500;
+const CHECK_FOR_MS = 90_000;
+
+type Saved = 'idle' | 'saving' | 'saved' | 'failed';
+
+interface ConferenceInfo {
+  name: string;
+  closes: string | null;
+}
+
+function Arrow({ up }: { up: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d={up ? 'm4 10 4-4 4 4' : 'm4 6 4 4 4-4'}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Sends the file straight to storage, reporting how far it has got. */
+function putFile(url: string, file: File, onProgress: (done: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', url);
+    request.setRequestHeader('Content-Type', 'application/pdf');
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () =>
+      request.status >= 200 && request.status < 300 ? resolve() : reject(new Error('upload'));
+    request.onerror = () => reject(new Error('upload'));
+    request.send(file);
+  });
+}
+
+/**
+ * The submission form: one page with three parts and a submit bar. The paper
+ * is saved as a draft as soon as it has a title and an abstract, and again
+ * whenever either changes, so the author can leave and come back.
+ */
+export function SubmitForm({ conferenceId }: { conferenceId: string }) {
+  const router = useRouter();
+  const paperIdInAddress = useSearchParams().get('paper');
+
+  const [conference, setConference] = useState<ConferenceInfo | null>(null);
+  const [paper, setPaper] = useState<Paper | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadProblem, setLoadProblem] = useState<string | null>(null);
+
+  const [title, setTitle] = useState('');
+  const [abstract, setAbstract] = useState('');
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [saved, setSaved] = useState<Saved>('idle');
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const [coName, setCoName] = useState('');
+  const [coEmail, setCoEmail] = useState('');
+  const [coAffiliation, setCoAffiliation] = useState('');
+  const [authorBusy, setAuthorBusy] = useState(false);
+  const [authorProblem, setAuthorProblem] = useState<string | null>(null);
+
+  const [upload, setUpload] = useState<number | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [checkingSince, setCheckingSince] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // The latest paper, for the saves that run after a pause in typing.
+  const paperRef = useRef<Paper | null>(null);
+  paperRef.current = paper;
+  const saving = useRef<Promise<Paper | null> | null>(null);
+
+  const params = useCallback((paperId: string) => ({ conferenceId, paperId }), [conferenceId]);
+
+  const reload = useCallback(
+    async (paperId: string): Promise<Paper> => {
+      const fresh = expectStatus(
+        await api.submission.getPaper({ params: params(paperId) }),
+        200,
+        "We couldn't load your paper.",
+      );
+      setPaper(fresh);
+      return fresh;
+    },
+    [params],
+  );
+
+  // Load the conference, and the draft named in the address if there is one.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await api.conferences.get({ params: { id: conferenceId } });
+        if (result.status === 401) {
+          router.replace('/account/sign-in');
+          return;
+        }
+        const found = expectStatus(result, 200, "We couldn't open this conference.");
+        if (cancelled) return;
+        setConference({
+          name: found.name,
+          closes: formatDay(found.cfpClosesAt ?? null, found.timeZone ?? null),
+        });
+        if (paperIdInAddress) {
+          const draft = await reload(paperIdInAddress);
+          if (cancelled) return;
+          if (draft.status !== 'DRAFT') {
+            router.replace(`/c/${conferenceId}/papers/${draft.id}`);
+            return;
+          }
+          setTitle(draft.title);
+          setAbstract(draft.abstract);
+          setKeywords(draft.keywords);
+          setSaved('saved');
+        }
+      } catch (error) {
+        if (!cancelled) setLoadProblem(problemText(error, "We couldn't open the submission form."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conferenceId, paperIdInAddress, reload, router]);
+
+  /** Creates the draft, or saves what changed. One save runs at a time. */
+  const save = useCallback(
+    async (next: {
+      title: string;
+      abstract: string;
+      keywords: string[];
+    }): Promise<Paper | null> => {
+      if (saving.current) await saving.current;
+      const current = paperRef.current;
+      if (!next.title.trim() || !next.abstract.trim()) return current;
+      if (
+        current &&
+        current.title === next.title.trim() &&
+        current.abstract === next.abstract.trim() &&
+        current.keywords.join('\n') === next.keywords.join('\n')
+      )
+        return current;
+
+      const run = (async (): Promise<Paper | null> => {
+        setSaved('saving');
+        setProblem(null);
+        try {
+          const body = {
+            title: next.title.trim(),
+            abstract: next.abstract.trim(),
+            keywords: next.keywords,
+          };
+          let result: Paper;
+          if (current) {
+            result = expectStatus(
+              await api.submission.updatePaper({
+                params: params(current.id),
+                body: { ...body, version: current.version },
+              }),
+              200,
+              "We couldn't save your draft.",
+            );
+          } else {
+            const affiliation = window.sessionStorage.getItem(AFFILIATION_KEY) ?? undefined;
+            result = expectStatus(
+              await api.submission.createPaper({
+                params: { conferenceId },
+                body: { ...body, correspondingAffiliation: affiliation },
+              }),
+              201,
+              "We couldn't save your draft.",
+            );
+            window.sessionStorage.removeItem(AFFILIATION_KEY);
+            router.replace(`/c/${conferenceId}/submit?paper=${result.id}`, { scroll: false });
+          }
+          // Saving returns the paper without its file; keep what is already known.
+          const merged: Paper = {
+            ...result,
+            authorships: result.authorships ?? current?.authorships,
+            currentVersion: result.currentVersion ?? current?.currentVersion,
+            latestVersion: result.latestVersion ?? current?.latestVersion,
+          };
+          setPaper(merged);
+          paperRef.current = merged;
+          setSaved('saved');
+          return merged;
+        } catch (error) {
+          setSaved('failed');
+          setProblem(
+            error instanceof ApiProblem && error.code === 'CORRESPONDING_PAPER_LIMIT'
+              ? 'You have reached the number of papers one corresponding author may submit to this conference.'
+              : problemText(error, "We couldn't save your draft. Check your connection."),
+          );
+          return current;
+        }
+      })();
+      saving.current = run;
+      const done = await run;
+      saving.current = null;
+      return done;
+    },
+    [conferenceId, params, router],
+  );
+
+  // Save a short while after the author stops typing.
+  useEffect(() => {
+    if (loading) return;
+    const timer = window.setTimeout(() => void save({ title, abstract, keywords }), SAVE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [title, abstract, keywords, loading, save]);
+
+  // While the PDF is being checked, ask again until it is ready or refused.
+  const pdf = pdfState(paper);
+  useEffect(() => {
+    if (pdf.kind !== 'checking' || !paper) return;
+    const started = checkingSince ?? Date.now();
+    if (checkingSince === null) setCheckingSince(started);
+    if (Date.now() - started > CHECK_FOR_MS) return;
+    const timer = window.setTimeout(
+      () => void reload(paper.id).catch(() => undefined),
+      CHECK_EVERY_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [pdf.kind, paper, checkingSince, reload]);
+  useEffect(() => {
+    if (pdf.kind !== 'checking') setCheckingSince(null);
+  }, [pdf.kind]);
+
+  const authors: Authorship[] = [...(paper?.authorships ?? [])].sort((a, b) => a.order - b.order);
+
+  const withAuthors = async (work: (current: Paper) => Promise<void>, fallback: string) => {
+    if (!paper || authorBusy) return;
+    setAuthorBusy(true);
+    setAuthorProblem(null);
+    try {
+      await work(paper);
+    } catch (error) {
+      setAuthorProblem(problemText(error, fallback));
+    } finally {
+      // Always show what the server now holds, even after a failure part-way.
+      await reload(paper.id).catch(() => undefined);
+      setAuthorBusy(false);
+    }
+  };
+
+  const addAuthor = (event: FormEvent) => {
+    event.preventDefault();
+    if (!coName.trim() || !/^\S+@\S+\.\S+$/.test(coEmail.trim())) {
+      setAuthorProblem("Enter the co-author's name and a whole email address.");
+      return;
+    }
+    void withAuthors(async (current) => {
+      expectStatus(
+        await api.submission.addAuthorship({
+          params: params(current.id),
+          body: {
+            fullName: coName.trim(),
+            email: coEmail.trim(),
+            affiliation: coAffiliation.trim() || undefined,
+            isCorresponding: false,
+          },
+        }),
+        201,
+        "We couldn't add that author.",
+      );
+      setCoName('');
+      setCoEmail('');
+      setCoAffiliation('');
+    }, "We couldn't add that author.");
+  };
+
+  const removeAuthor = (author: Authorship) =>
+    withAuthors(async (current) => {
+      expectStatus(
+        await api.submission.removeAuthorship({
+          params: { ...params(current.id), authorshipId: author.id },
+        }),
+        204,
+        "We couldn't remove that author.",
+      );
+    }, "We couldn't remove that author.");
+
+  const reorder = (current: Paper, ids: string[]) =>
+    api.submission
+      .reorderAuthorships({ params: params(current.id), body: { authorshipIds: ids } })
+      .then((result) => expectStatus(result, 200, "We couldn't change the order."));
+
+  const moveAuthor = (author: Authorship, step: -1 | 1) =>
+    withAuthors(async (current) => {
+      await reorder(
+        current,
+        moved(
+          authors.map((item) => item.id),
+          author.id,
+          step,
+        ),
+      );
+    }, "We couldn't change the order.");
+
+  // The API can only name a corresponding author when adding one, so the
+  // author is added again as corresponding, the old entry removed, and the
+  // order put back.
+  const makeCorresponding = (author: Authorship) =>
+    withAuthors(async (current) => {
+      const added = expectStatus(
+        await api.submission.addAuthorship({
+          params: params(current.id),
+          body: {
+            userId: author.userId ?? undefined,
+            fullName: author.fullName,
+            email: author.email,
+            affiliation: author.affiliation ?? undefined,
+            isCorresponding: true,
+          },
+        }),
+        201,
+        "We couldn't change the corresponding author.",
+      );
+      expectStatus(
+        await api.submission.removeAuthorship({
+          params: { ...params(current.id), authorshipId: author.id },
+        }),
+        204,
+        "We couldn't change the corresponding author.",
+      );
+      await reorder(
+        current,
+        authors.map((item) => (item.id === author.id ? added.id : item.id)),
+      );
+    }, "We couldn't change the corresponding author.");
+
+  const uploadFile = async (file: File) => {
+    setFileProblem(null);
+    const refused = pdfProblem(file);
+    if (refused) {
+      setFileProblem(refused);
+      return;
+    }
+    const draft = await save({ title, abstract, keywords });
+    if (!draft) {
+      setFileProblem('Add a title and an abstract first, so the draft can be saved.');
+      return;
+    }
+    setUpload(0);
+    try {
+      const started = expectStatus(
+        await api.submission.initiateVersion({
+          params: params(draft.id),
+          body: {
+            kind: 'SUBMISSION',
+            originalFilename: file.name.slice(0, 255),
+            contentType: 'application/pdf',
+            sizeBytes: file.size,
+          },
+        }),
+        200,
+        "We couldn't start the upload.",
+      );
+      await putFile(started.uploadUrl, file, setUpload);
+      expectStatus(
+        await api.submission.completeVersion({
+          params: params(draft.id),
+          body: { objectKey: started.objectKey, kind: 'SUBMISSION' },
+        }),
+        201,
+        "We couldn't finish the upload.",
+      );
+      await reload(draft.id);
+    } catch (error) {
+      setFileProblem(
+        problemText(error, "The upload didn't finish. Check your connection and try again."),
+      );
+    } finally {
+      setUpload(null);
+    }
+  };
+
+  const missing = missingForSubmit({ title, abstract, authors, pdf });
+
+  const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setProblem(null);
+    try {
+      const draft = await save({ title, abstract, keywords });
+      if (!draft) throw new ApiProblem("We couldn't save your draft.", 0);
+      expectStatus(
+        await api.submission.submitPaper({ params: params(draft.id) }),
+        200,
+        "We couldn't submit the paper.",
+      );
+      router.push(`/c/${conferenceId}/papers/${draft.id}/submitted`);
+    } catch (error) {
+      setProblem(problemText(error, "We couldn't submit the paper. Try again."));
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <SectionCard>
+        <p className={flow.text} role="status">
+          Opening the submission form…
+        </p>
+      </SectionCard>
+    );
+  }
+  if (loadProblem) return <Message tone="danger">{loadProblem}</Message>;
+
+  return (
+    <>
+      <PageHeader
+        title="Submit a paper"
+        lead={
+          conference
+            ? `${conference.name}${conference.closes ? ` · Submissions close ${conference.closes}.` : ''}`
+            : undefined
+        }
+      >
+        <span role="status">
+          {saved === 'saving' ? <Badge>Saving…</Badge> : null}
+          {saved === 'saved' ? <Badge tone="good">Draft saved</Badge> : null}
+          {saved === 'failed' ? <Badge tone="danger">Not saved</Badge> : null}
+        </span>
+      </PageHeader>
+
+      <SectionCard title="1. Your paper">
+        <TextField
+          label="Title"
+          value={title}
+          maxLength={TITLE_MAX}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <TextArea
+          label="Abstract"
+          rows={5}
+          value={abstract}
+          maxLength={ABSTRACT_MAX}
+          hint={`Plain text. ${abstract.length.toLocaleString('en-GB')} of ${ABSTRACT_MAX.toLocaleString('en-GB')} characters.`}
+          onChange={(event) => setAbstract(event.target.value)}
+        />
+        <TagField
+          label="Keywords"
+          tags={keywords}
+          placeholder="Add a keyword"
+          hint="Press Enter after each one. They help the organisers find reviewers."
+          onAdd={(text) => {
+            const keyword = cleanKeyword(text, keywords);
+            if (keyword) setKeywords([...keywords, keyword]);
+          }}
+          onRemove={(tag) => setKeywords(keywords.filter((item) => item !== tag))}
+        />
+      </SectionCard>
+
+      <SectionCard title="2. Authors">
+        {paper ? (
+          <>
+            <div>
+              {authors.map((author, index) => (
+                <div key={author.id} className={flow.author}>
+                  <div className={flow.grow}>
+                    <span className={flow.strong}>
+                      {index + 1}. {author.fullName}
+                    </span>
+                    {author.userId === paper.submittedById ? ' · you' : ''}
+                    <p className={flow.small}>
+                      {author.email}
+                      {author.affiliation ? ` · ${author.affiliation}` : ''}
+                    </p>
+                  </div>
+                  {author.isCorresponding ? (
+                    <Badge tone="attention">Corresponding author</Badge>
+                  ) : (
+                    <Button
+                      kind="quiet"
+                      disabled={authorBusy}
+                      onClick={() => void makeCorresponding(author)}
+                    >
+                      Make corresponding
+                    </Button>
+                  )}
+                  {index > 0 ? (
+                    <IconButton
+                      label={`Move ${author.fullName} up`}
+                      disabled={authorBusy}
+                      onClick={() => void moveAuthor(author, -1)}
+                    >
+                      <Arrow up />
+                    </IconButton>
+                  ) : null}
+                  {index < authors.length - 1 ? (
+                    <IconButton
+                      label={`Move ${author.fullName} down`}
+                      disabled={authorBusy}
+                      onClick={() => void moveAuthor(author, 1)}
+                    >
+                      <Arrow up={false} />
+                    </IconButton>
+                  ) : null}
+                  {authors.length > 1 && !author.isCorresponding ? (
+                    <Button
+                      kind="quiet"
+                      disabled={authorBusy}
+                      aria-label={`Remove ${author.fullName}`}
+                      onClick={() => void removeAuthor(author)}
+                    >
+                      Remove
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+            <form className={flow.box} onSubmit={addAuthor} noValidate>
+              <span className={flow.strong}>Add a co-author</span>
+              <div className={flow.fields}>
+                <TextField
+                  label="Name"
+                  value={coName}
+                  onChange={(event) => setCoName(event.target.value)}
+                />
+                <TextField
+                  label="Email"
+                  type="email"
+                  value={coEmail}
+                  onChange={(event) => setCoEmail(event.target.value)}
+                />
+                <TextField
+                  label="Affiliation (optional)"
+                  value={coAffiliation}
+                  onChange={(event) => setCoAffiliation(event.target.value)}
+                />
+              </div>
+              <div>
+                <Button type="submit" busy={authorBusy}>
+                  Add author
+                </Button>
+              </div>
+            </form>
+            {authorProblem ? <Message tone="danger">{authorProblem}</Message> : null}
+            <p className={flow.small}>
+              The corresponding author gets every email about this paper. Co-authors don&apos;t need
+              an account.
+            </p>
+          </>
+        ) : (
+          <p className={flow.text}>
+            Add a title and an abstract first. You are then listed as the corresponding author and
+            can add co-authors.
+          </p>
+        )}
+      </SectionCard>
+
+      <SectionCard title="3. Your PDF">
+        {upload !== null ? (
+          <div className={flow.stack} role="status">
+            <span className={flow.strong}>Uploading… {Math.round(upload * 100)}%</span>
+            <ProgressBar label="Upload progress" value={upload} />
+          </div>
+        ) : pdf.kind === 'ready' ? (
+          <div className={flow.file}>
+            <div className={flow.grow}>
+              <p className={flow.fileName}>
+                {pdf.filename} · {megabytes(pdf.sizeBytes)}
+              </p>
+              <p className={flow.small}>Uploaded and checked. Ready to submit.</p>
+            </div>
+          </div>
+        ) : pdf.kind === 'checking' ? (
+          <Message tone="attention">Checking {pdf.filename}. This takes a few seconds.</Message>
+        ) : pdf.kind === 'refused' ? (
+          <Message tone="danger">
+            {pdf.filename} did not pass our safety check. Upload a different file.
+          </Message>
+        ) : null}
+        {upload === null && pdf.kind !== 'checking' ? (
+          <FileDrop
+            key={pdf.kind === 'ready' ? pdf.filename : pdf.kind}
+            label={
+              pdf.kind === 'ready'
+                ? 'Replace it: drop another PDF here, or choose a file'
+                : 'Drop your PDF here, or choose a file'
+            }
+            hint="PDF, up to 50 MB"
+            accept="application/pdf,.pdf"
+            onFile={(file) => void uploadFile(file)}
+          />
+        ) : null}
+        {fileProblem ? <Message tone="danger">{fileProblem}</Message> : null}
+      </SectionCard>
+
+      {problem ? <Message tone="danger">{problem}</Message> : null}
+
+      <div className={flow.submitBar}>
+        <div className={flow.grow}>
+          <span className={flow.strong}>
+            {missing.length === 0 ? 'Ready to submit' : 'Before you can submit'}
+          </span>
+          {missing.length === 0 ? (
+            <p className={flow.text}>
+              You can&apos;t edit the paper after submitting. You can withdraw it.
+            </p>
+          ) : (
+            <ul className={flow.list}>
+              {missing.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className={flow.row}>
+          <Button
+            kind="main"
+            busy={submitting}
+            disabled={missing.length > 0}
+            aria-describedby={missing.length > 0 ? 'submit-why' : undefined}
+            onClick={() => void submit()}
+          >
+            Submit paper
+          </Button>
+        </div>
+      </div>
+      {missing.length > 0 ? (
+        <p id="submit-why" className={flow.small}>
+          {missing[0]} to submit. Your draft is kept, so you can finish later from this same
+          address.
+        </p>
+      ) : null}
+    </>
+  );
+}
