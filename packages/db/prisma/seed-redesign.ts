@@ -3,7 +3,9 @@
  * conference. Nothing here comes from a real conference or organiser, and the
  * conference uses only default settings.
  *
- * Safe to run again: it creates what is missing and changes nothing else.
+ * Safe to run again: it creates what is missing, and keeps submissions open on
+ * the invented conference so the author's submit flow can always be tried. It
+ * changes nothing else.
  * Loading the database client refuses any DATABASE_URL that is not local.
  */
 import { DEFAULT_CONFERENCE_MODULES } from '@openconferences/schemas';
@@ -18,6 +20,10 @@ const CONFERENCE = {
   slug: 'example-conference',
   name: 'Example Conference on Open Research',
 };
+
+const DAY_MS = 86_400_000;
+/** Submissions are kept open for at least this many days from each run. */
+const OPEN_FOR_DAYS = 60;
 
 async function main(): Promise<void> {
   const result = await withTenantContext({}, async (tx) => {
@@ -51,6 +57,21 @@ async function main(): Promise<void> {
       conferenceCreated = true;
     }
 
+    // Open the submission window if it is missing or about to run out.
+    const closesSoon =
+      !conference.cfpClosesAt || conference.cfpClosesAt.getTime() < Date.now() + 7 * DAY_MS;
+    if (conference.status !== 'CFP_OPEN' || closesSoon) {
+      conference = await tx.conference.update({
+        where: { id: conference.id },
+        data: {
+          status: 'CFP_OPEN',
+          cfpOpensAt: conference.cfpOpensAt ?? new Date(Date.now() - DAY_MS),
+          cfpClosesAt: new Date(Date.now() + OPEN_FOR_DAYS * DAY_MS),
+          websiteUrl: conference.websiteUrl ?? 'https://conference.example',
+        },
+      });
+    }
+
     return { organisation, organisationCreated, conference, conferenceCreated };
   });
 
@@ -59,6 +80,8 @@ async function main(): Promise<void> {
     `Organisation "${result.organisation.name}" ${state(result.organisationCreated)}; ` +
       `conference "${result.conference.name}" ${state(result.conferenceCreated)}.`,
   );
+  const webUrl = process.env.WEB_URL ?? 'http://localhost:3100';
+  console.log(`Submit link: ${webUrl}/submit/${result.conference.authorJoinToken}`);
 }
 
 main()

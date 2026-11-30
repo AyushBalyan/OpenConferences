@@ -250,6 +250,22 @@ export const joinAsAuthorResponseSchema = z.object({
   alreadyMember: z.boolean(),
 });
 
+/** What the public page for a submit link may show. Nothing else about the conference is public. */
+export const SUBMIT_LINK_STATES = ['OPEN', 'NOT_OPEN_YET', 'CLOSED', 'INVALID'] as const;
+
+export const publicSubmitLinkSchema = z.object({
+  /** INVALID means the link matches no conference; every other field is then null. */
+  state: z.enum(SUBMIT_LINK_STATES),
+  conferenceName: z.string().nullable(),
+  organizationName: z.string().nullable(),
+  websiteUrl: z.string().nullable(),
+  timeZone: z.string().nullable(),
+  submissionsOpenAt: z.string().datetime().nullable(),
+  submissionsCloseAt: z.string().datetime().nullable(),
+});
+
+export type PublicSubmitLink = z.infer<typeof publicSubmitLinkSchema>;
+
 export const authorJoinLinkSchema = z.object({
   token: z.string().uuid(),
   urlPath: z.string(),
