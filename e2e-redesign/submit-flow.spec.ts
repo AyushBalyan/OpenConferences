@@ -127,6 +127,33 @@ test('an author submits a paper from a submit link', async ({ page }) => {
     `${paperUrl.replace(/\/papers\/.*/, '')}/submit?paper=${paperUrl.split('/').pop()}`,
   );
   await expect(page).toHaveURL(paperUrl);
+
+  // 6. The frame: the menu offers the author's screens, and Home lists the conference.
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Conference' })
+      .getByRole('link', { name: 'Submit a paper' }),
+  ).toBeVisible();
+  await expect(page.getByText('You are an author', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Example Conference on Open Research' }),
+  ).toBeVisible();
+  await expect(page.getByText('1 paper', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Open', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Submit a paper' })).toBeVisible();
+
+  // 7. After signing out, a signed-in address asks for sign-in and then returns there.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.goto(paperUrl);
+  await expect(page).toHaveURL(/\/account\/sign-in\?next=/);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(paperUrl);
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
 });
 
 test('the flow works on a phone', async ({ page }) => {
@@ -149,4 +176,11 @@ test('the form sends someone who is not signed in to sign in', async ({ page }) 
   await page.goto('/c/11111111-1111-4111-8111-111111111111/submit');
   await expect(page).toHaveURL(/\/account\/sign-in/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+test('Home and an unknown address ask for sign-in or say the page is missing', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/account\/sign-in\?next=%2F$/);
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: "This page isn't here" })).toBeVisible();
 });

@@ -10,6 +10,24 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D23. How Phase 4 is carried out
+
+**Date:** 2026-11-30
+
+**Decision:** Decided by the owner with the Phase 4 plan.
+
+- **Order.** The new app is built one role at a time: account, author, reviewer, chair, organiser. A foundation step comes first: the app frame, an invented demo conference, and the look as a conference setting.
+- **Sign-off.** Screens drawn in Phase 3 are built as approved. The others are built from the design system and the agreed rules, and the owner reviews each role in the running app when it is finished.
+- **Server work.** Each role's server changes are built just before its screens, in their own pull requests with tests.
+- **Merging.** Claude merges each pull request into `redesign` once both CI jobs, "Lint, typecheck and test" and "Browser tests for web-v2", have passed, and reports what landed. Nothing goes to `main`.
+- **The menu shows only screens that exist.** Each menu item is switched on in the pull request that adds its screen.
+
+**Why:** Reviewing the real app is faster than drawing every remaining screen first, and the rules those screens follow are already agreed. Building a role's server changes with its screens means each role ends complete and usable.
+
+**Rejected:** Drawing every remaining screen on the canvas before building it. Building all server changes before any screen. The owner merging every pull request.
+
+**Consequence:** About 33 pull requests. A role's card moves to Done when the owner says the role is right, not when its pull requests merge.
+
 ## D22. What each role may do, and the shell of the new app
 
 **Date:** 2026-11-30
