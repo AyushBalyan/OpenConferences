@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  appearanceThemeSchema,
+  brandColourSchema,
+  DEFAULT_APPEARANCE_THEME,
+} from '../appearance.js';
 import { conferenceModuleStatesSchema, conferenceModulesPatchSchema } from '../modules.js';
 
 /**
@@ -69,6 +74,17 @@ export const CONFERENCE_SETTINGS = {
     description:
       'Withdraw an accepted paper when its registration is not paid by the deadline. When off, the paper is only flagged.',
     module: 'registration',
+  }),
+  'appearance.theme': setting({
+    schema: appearanceThemeSchema,
+    default: DEFAULT_APPEARANCE_THEME,
+    description: 'The visual style and theme people see inside the conference.',
+  }),
+  'appearance.brandColour': setting({
+    schema: brandColourSchema.nullable(),
+    default: null,
+    description:
+      "The conference's own colour, which replaces the theme's accent. Empty means the theme's accent.",
   }),
 } as const;
 
