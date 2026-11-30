@@ -625,3 +625,63 @@
 :global([data-style='ink']) .ilOnSun {
   stroke: var(--accent);
 }
+
+/* Tags typed one at a time, such as keywords */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: var(--radius-chip);
+  background: var(--action-tint);
+  color: var(--action-text);
+  font-weight: var(--weight-medium);
+}
+.tagRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.tagRemove:focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 1px;
+}
+.tagField {
+  flex: 1 1 160px;
+  width: auto;
+  min-height: 36px;
+}
+
+/* Progress of something with a known size, such as an upload */
+.progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--line);
+  accent-color: var(--action);
+}
+.progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.progress::-webkit-progress-value {
+  background: var(--action);
+}
+.progress::-moz-progress-bar {
+  background: var(--action);
+}

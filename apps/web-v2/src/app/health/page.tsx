@@ -15,7 +15,7 @@ export default async function HealthPage() {
   const api = await getApiHealth();
 
   return (
-    <main>
+    <main className="plain">
       <h1>Health</h1>
       <p>The state of the redesign running on this machine.</p>
 

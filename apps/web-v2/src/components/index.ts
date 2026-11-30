@@ -5,7 +5,15 @@ export { Badge, QueueChips, Tabs, ViewSwitch } from './controls';
 export type { BadgeTone, Option } from './controls';
 export { EmptyState, Message, Skeleton, Toasts } from './feedback';
 export type { MessageTone, Toast } from './feedback';
-export { Choice, FileDrop, SelectField, TextArea, TextField } from './fields';
+export {
+  Choice,
+  FileDrop,
+  ProgressBar,
+  SelectField,
+  TagField,
+  TextArea,
+  TextField,
+} from './fields';
 export { Illustration, ILLUSTRATION_NAMES } from './illustrations';
 export type { IllustrationName } from './illustrations';
 export { DataList } from './list';
