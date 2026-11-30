@@ -125,6 +125,7 @@ The health page works without either. Signing in needs Redis, and uploading a fi
 - API tests run against the local test database, never the redesign database and never production: `infra/testing/local-test-db.sh test`. Add a file path to run one file. The script also prepares four separately named databases that some test files insist on; without them those files are skipped without a word.
 - Tests that sign in need Redis on `127.0.0.1:6379`. The script starts one if a Redis server is installed and none is listening, and stops it again on `stop`. It looks in `REDIS_BIN`, then `~/.openconferences/redis/bin`, then on `PATH`. Without Redis those tests fail locally and are checked by CI.
 - New API tests start from the shared helpers in `apps/api/test/kit` (see its README).
+- Browser tests for `apps/web-v2` run with `pnpm redesign:e2e`. They drive the installed Chrome through the author's submit flow against the real API, worker, database, Redis and MinIO; nothing is mocked. The script starts the servers if `pnpm redesign:dev` is not already running, and stops the ones it started. The tests are in `e2e-redesign/`, and CI runs them on every pull request into `redesign`.
 
 ## Safety checks
 
@@ -141,5 +142,3 @@ Migrations are written by hand (or with `prisma migrate diff`) and applied with 
 ## Continuous integration
 
 `.github/workflows/redesign-ci.yml` runs on every pull request into `redesign`: the three safety checks above, lint, typecheck and tests, against throwaway containers on the runner. It builds no image and deploys nothing. The workflows that release `main` are separate files, limited to `main`, and unchanged.
-
-Browser tests are not part of it yet. They are added when `apps/web-v2` has screens to test (Phase 4).

@@ -152,3 +152,112 @@ jobs:
           BOT_API_TEST_MARKER: github-ci-bot-api-test
           ENFORCE_DB_ROLE_CHECK: 'true'
         run: pnpm test:bot
+
+  browser:
+    name: Browser tests for web-v2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # The apps run as they do on a developer's machine, against throwaway
+    # services on the runner. These values replace .env.redesign.
+    env:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://openconferences:openconferences@localhost:5432/openconferences_e2e
+      REDIS_URL: redis://localhost:6379/7
+      S3_BUCKET: openconferences-redesign
+      API_PORT: '3101'
+      API_HOST: 127.0.0.1
+      API_BASE_PATH: /api/v1
+      CORS_ORIGINS: http://localhost:3100
+      WEB_URL: http://localhost:3100
+      NEXT_PUBLIC_API_URL: http://localhost:3101/api/v1
+      BETTER_AUTH_URL: http://localhost:3101
+      MAIL_FROM: OpenConferences Redesign <notifications@example.com>
+      MAIL_CONTACT_EMAIL: contact@example.com
+      OUTREACH_MAIL_PROVIDER: log
+      OUTREACH_FROM_EMAIL: outreach@example.com
+      OUTREACH_REPLY_TO_EMAIL: outreach@example.com
+      CLAMAV_ENABLED: 'false'
+      LOG_LEVEL: warn
+      E2E_PSQL: psql postgresql://openconferences:openconferences@localhost:5432/openconferences_e2e
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: openconferences
+          POSTGRES_PASSWORD: openconferences
+          POSTGRES_DB: openconferences_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U openconferences -d openconferences_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Omit "version": pnpm/action-setup reads package.json "packageManager".
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # MinIO's images can no longer be pulled from a public registry, so CI uses
+      # S3Mock, another S3-compatible file store. The apps only speak S3 to it.
+      - name: Start the file store
+        run: |
+          docker run -d --name file-store -p 9000:9090 \
+            -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=openconferences-redesign \
+            adobe/s3mock:latest
+          for _ in $(seq 1 45); do
+            curl -sf -o /dev/null http://localhost:9000/ && exit 0
+            sleep 2
+          done
+          docker logs file-store
+          exit 1
+
+      - name: Enable Postgres extensions
+        run: |
+          for extension in pgcrypto uuid-ossp pg_stat_statements citext; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"$extension\";"
+          done
+
+      - name: Run migrations on the throwaway database
+        run: pnpm db:migrate:deploy
+
+      - name: Build the packages the apps import
+        run: pnpm turbo run build --filter=@openconferences/api^... --filter=@openconferences/worker^... --filter=@openconferences/web-v2^...
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: An author submits a paper
+        run: infra/redesign/e2e.sh
+
+      - name: Keep the trace and the server log when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-failure
+          path: |
+            test-results/
+            /tmp/openconferences-redesign-e2e.log
+          retention-days: 7
