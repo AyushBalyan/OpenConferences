@@ -17,7 +17,7 @@ import { AuditService } from '../audit/audit.service';
 import { QueueService } from '../queue/queue.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { requireModule } from '../tenancy/conference-modules';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { mapRegistration } from './billing.mapper';
 import {
   computePaidState,
@@ -559,7 +559,7 @@ export class PaymentsService {
     input: RefundInput,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to refund');
     }
 

@@ -19,7 +19,7 @@ export const SEED_ONLY_ROLES: RoleKind[] = ['PLATFORM_ADMIN'];
 /** Conference roles that may perform review coordination (rounds, assignments, bid oversight). */
 export const REVIEW_COORDINATION_ROLES: RoleKind[] = ['ORG_ADMIN', 'ORGANIZER', 'CHAIR'];
 
-/** Conference/org roles that may manage reviewer invitations and conference review setup. */
+/** The roles that run a conference: its settings, money and integrations. A chair is not one (decision D22). */
 export const CONFERENCE_ORGANIZER_ROLES: RoleKind[] = ['ORG_ADMIN', 'ORGANIZER'];
 
 export function maxRoleRank(roles: RoleKind[]): number {
@@ -32,6 +32,14 @@ export function canCoordinateReview(roles: RoleKind[]): boolean {
 }
 
 export function canManageConferenceReview(roles: RoleKind[]): boolean {
+  return maxRoleRank(roles) >= maxRoleRank(['ORGANIZER']);
+}
+
+/**
+ * Organiser and above: the people who run the conference, its money and its
+ * integrations. A chair runs reviews and decisions only (decision D22).
+ */
+export function canRunConference(roles: RoleKind[]): boolean {
   return maxRoleRank(roles) >= maxRoleRank(['ORGANIZER']);
 }
 

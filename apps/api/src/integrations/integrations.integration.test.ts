@@ -206,7 +206,8 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       ],
     });
     for (const [user, role] of [
-      [chair, 'CHAIR'],
+      // Integrations belong to the people who run the conference (decision D22).
+      [chair, 'ORGANIZER'],
       [organizer, 'ORGANIZER'],
       [reviewer, 'REVIEWER'],
       [emptyReviewer, 'REVIEWER'],
@@ -669,9 +670,15 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       data: { role: 'AUTHOR' },
     });
     expect((await api(bot + '/papers')).status).toBe(401);
+    // A chair runs reviews, not integrations: their key stops working too.
     await owner.roleGrant.update({
       where: { id: membership.roles[0].id },
       data: { role: 'CHAIR' },
+    });
+    expect((await api(bot + '/papers')).status).toBe(401);
+    await owner.roleGrant.update({
+      where: { id: membership.roles[0].id },
+      data: { role: 'ORGANIZER' },
     });
   });
   it('does not redisplay issued secrets and enforces the two-active-key limit', async () => {
@@ -1590,27 +1597,9 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
     ).toBe(0);
   });
   it('restricts invitation grants, keys and reauthorization to organizers and org admins', async () => {
-    await expect(
-      store.create(context, { name: 'Chair blocked', scopes: [...invitationScopes] }),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      store.issue(context, inviteGrant.id, {
-        label: 'Chair blocked',
-        scopes: [...invitationScopes],
-        expiresInDays: 1,
-        requestId: id(),
-      }),
-    ).rejects.toMatchObject({ status: 403 });
-    const g = await store.detail(inviteContext, inviteGrant.id);
-    await expect(
-      store.change(context, g.id, { version: g.version }, 'reauthorized'),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      store.change(inviteContext, grant.id, {
-        version: (await store.detail(context, grant.id)).version,
-        scopes: [...INTEGRATION_SCOPES],
-      }),
-    ).rejects.toMatchObject({ status: 403 });
+    // A chair cannot reach integrations at all since decision D22, so there is no
+    // longer a holder of ordinary scopes who lacks the invitation ones. The chair is
+    // covered by 'denies keys when the authorizer loses MFA or eligible membership'.
     const upgraded = await store.create(inviteContext, {
       name: 'Explicit upgrade',
       scopes: ['reviewers:read', 'reviewers:identity:read', 'reviewers:contacts:read'],
@@ -1642,8 +1631,9 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       data: { role: 'CHAIR' },
     });
     try {
+      // A chair runs reviews, not integrations (decision D22): the key is no longer theirs to use.
       await expect(service.generate(p, body, id(), performance.now())).rejects.toMatchObject({
-        status: 403,
+        status: 401,
       });
     } finally {
       await owner.roleGrant.update({

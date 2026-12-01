@@ -95,6 +95,15 @@ Every organisation that existed before Phase 2 holds its own copy of each platfo
 
 - Every chair, organiser and organisation admin must have sign-in codes switched on before the day. From Phase 4 the second sign-in step is required on every route they use in their conference, not only the ones that name their role, so one without codes would be refused even reading the conference. Check on the real copy: `select count(*) from users u where coalesce(u."twoFactorEnabled", false) = false and exists (select 1 from memberships m join role_grants g on g."membershipId" = m.id where m."userId" = u.id and g.role in ('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'))`. It should be zero.
 
+## Chairs, on the real copy
+
+Since decision D22 a chair runs reviews and decisions only. On the copy of production, check that nobody holds the chair role, as the audits found. If someone does:
+
+- an integration they created stops working, because its keys need an organiser or organisation admin behind them. Have an organiser reauthorize it;
+- they no longer see registrations, refunds, student proof, revenue or integrations. Give them the organiser role if they need those.
+
+The current web app (`apps/web`) still offers a chair those menu items until it is removed; the server refuses them.
+
 ## Old addresses and fields to retire with `apps/web`
 
 Every API field and address kept only so the current web app, or the payment account in use today, keeps working.

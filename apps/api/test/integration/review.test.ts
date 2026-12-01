@@ -516,7 +516,8 @@ describe('Reviewer management & assignment integration', () => {
           .get(`/api/v1/conferences/${confSingleId}/reviewer-invitations/${created.body.id}/link`)
           .set('Cookie', chairCookie)
       ).status,
-    ).toBe(403);
+      // A chair may manage invitations (decision D22), but this one belongs to another conference.
+    ).toBe(404);
 
     // Even an organizer of both conferences cannot use the wrong conference URL.
     const otherMembership = await prisma.membership.findFirstOrThrow({

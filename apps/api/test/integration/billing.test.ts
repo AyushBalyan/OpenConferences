@@ -197,7 +197,8 @@ describe('Billing integration (Phase 8)', () => {
       });
 
       for (const [userId, role] of [
-        [chair.userId, 'CHAIR'],
+        // Registrations and refunds belong to the people who run the conference (decision D22).
+        [chair.userId, 'ORGANIZER'],
         [authorRegular.userId, 'AUTHOR'],
         [authorStudent.userId, 'AUTHOR'],
       ] as const) {

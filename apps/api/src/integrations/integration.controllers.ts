@@ -26,7 +26,7 @@ import type { RoleKind } from '@openconferences/db';
 import { AuthGuard } from '../common/guards/auth.guard';
 import { MembershipGuard } from '../common/guards/membership.guard';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
-import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
+import { RequireConferenceOrganizer } from '../common/decorators/require-review-coordination.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RoleGrants } from '../common/decorators/role-grants.decorator';
 import type { AuthUser } from '../auth/auth.types';
@@ -41,7 +41,7 @@ import { botConfig, parseCredential, type IntegrationPrincipal } from './integra
 @UseGuards(AuthGuard, MembershipGuard)
 @UseInterceptors(IntegrationNoStore)
 @RequireMembership()
-@RequireReviewCoordination()
+@RequireConferenceOrganizer()
 export class IntegrationManagementController {
   constructor(private readonly store: IntegrationStore) {}
   @TsRestHandler(management.list)

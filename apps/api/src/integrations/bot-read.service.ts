@@ -45,7 +45,7 @@ const active = ['SUBMITTED', 'UNDER_REVIEW', 'DECISION_MADE', 'CAMERA_READY'] as
  * A key only authenticates while its authorizer still holds a coordinating role, so the
  * organizer services can be asked on that person's behalf with the lowest such role.
  */
-const AUTHORIZER_ROLES: RoleKind[] = ['CHAIR'];
+const AUTHORIZER_ROLES: RoleKind[] = ['ORGANIZER'];
 const zero = () => ({
   assigned: 0,
   submitted: 0,

@@ -8,10 +8,7 @@ import { AuthGuard } from '../common/guards/auth.guard';
 import { MembershipGuard } from '../common/guards/membership.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RoleGrants } from '../common/decorators/role-grants.decorator';
-import {
-  RequireReviewCoordination,
-  RequireConferenceOrganizer,
-} from '../common/decorators/require-review-coordination.decorator';
+import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
 import { RequireRole } from '../common/decorators/require-role.decorator';
 import { RequireMfa } from '../common/decorators/require-mfa.decorator';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
@@ -146,7 +143,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.listInvitations)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   listInvitations(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.listInvitations, async ({ params, query }) => {
@@ -157,7 +154,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.issueInvitation)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   issueInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.issueInvitation, async ({ params, body }) => {
@@ -167,7 +164,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.resendInvitation)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   resendInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.resendInvitation, async ({ params }) => {
@@ -183,7 +180,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.invitationOperation)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   invitationOperation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.invitationOperation, async ({ params, body }) => ({
@@ -200,7 +197,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.invitationLink)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   invitationLink(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.invitationLink, async ({ params }) => {
@@ -215,7 +212,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.revokeInvitation)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   revokeInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.revokeInvitation, async ({ params }) => {

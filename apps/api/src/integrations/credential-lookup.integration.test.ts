@@ -42,7 +42,7 @@ async function fixture(tx: Prisma.TransactionClient) {
       conferenceId: conf,
       userId: user,
       scope: 'CONFERENCE',
-      roles: { create: { id: randomUUID(), role: 'CHAIR' } },
+      roles: { create: { id: randomUUID(), role: 'ORGANIZER' } },
     },
   });
   const integration = await tx.apiIntegration.create({

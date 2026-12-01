@@ -523,7 +523,8 @@ export class ReviewsService {
     // A committee role must not expose private reviews of the reader's own paper.
     const privileged = canCoordinateReview(roles) && !isAuthor;
     const canSeeReviewerIdentity =
-      privileged && roles.some((role) => ['CHAIR', 'ORGANIZER', 'PLATFORM_ADMIN'].includes(role));
+      privileged &&
+      roles.some((role) => ['CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(role));
 
     if (!privileged && !isAuthor) {
       throw new ForbiddenException('Insufficient permissions to view reviews');
