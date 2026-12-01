@@ -269,7 +269,12 @@ BEGIN
   FROM notification_templates
   WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive"
     -- The reviewer invitation was reworded again in Phase 4 (decision D20), as version 4.
-    AND version <> CASE WHEN key = 'reviewer.invitation' THEN 4 ELSE 3 END;
+    -- and two assignment emails were added then, also as version 4 (decision D21).
+    AND version <> CASE
+      WHEN key IN ('reviewer.invitation', 'assignment.batch_notified', 'assignment.released')
+        THEN 4
+      ELSE 3
+    END;
   IF problem > 0 THEN
     RAISE EXCEPTION '% platform email(s) are active on a version other than the newest', problem;
   END IF;

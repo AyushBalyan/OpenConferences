@@ -93,6 +93,29 @@ export type ReviewerAssignedPayload = {
   idempotencyKey: string;
 };
 
+/** One email to a reviewer who was given several papers at once. */
+export type ReviewerAssignedBatchPayload = {
+  to: string;
+  conferenceId: string;
+  organizationId: string;
+  reviewerName: string;
+  conferenceName: string;
+  papers: Array<{ title: string; submissionNumber: string | null; dueAt: string | null }>;
+  idempotencyKey: string;
+};
+
+/** Tells a reviewer they were taken off a paper. */
+export type ReviewerReleasedPayload = {
+  to: string;
+  conferenceId: string;
+  organizationId: string;
+  reviewerName: string;
+  conferenceName: string;
+  paperTitle: string;
+  assignmentId: string;
+  idempotencyKey: string;
+};
+
 export type ReviewThankYouPayload = {
   to: string;
   conferenceId: string;

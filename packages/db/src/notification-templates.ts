@@ -494,6 +494,35 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     ],
   }),
   letter({
+    key: 'assignment.batch_notified',
+    subject: 'Review requests for {{conferenceName}}',
+    headline: 'Review requests',
+    paragraphs: [
+      'Dear {{reviewerName}},',
+      'Thank you for reviewing for {{conferenceName}}. We would be grateful if you could review these papers. Each has its own date.',
+      '{{paperItems}}',
+    ],
+    extraParagraphs: [
+      'These manuscripts are confidential and are shared with you only for review. Please do not copy, forward, or discuss them with anyone outside the review, and do not use their unpublished ideas in your own work.',
+      'If you cannot review one of them, you can decline it with a reason from your list of reviews.',
+    ],
+    cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
+    variables: ['reviewerName', 'conferenceName', 'paperItems', 'reviewUrl'],
+  }),
+  letter({
+    key: 'assignment.released',
+    subject: 'You no longer need to review: {{paperTitle}}',
+    headline: 'A review is no longer needed',
+    paragraphs: [
+      'Dear {{reviewerName}},',
+      'The organisers of {{conferenceName}} have taken you off the paper below, so you no longer need to review it. Any draft you saved is kept but will not be used.',
+    ],
+    details: [{ label: 'Paper', value: '{{paperTitle}}' }],
+    extraParagraphs: ['Thank you for the time you gave to it.'],
+    cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
+    variables: ['reviewerName', 'conferenceName', 'paperTitle', 'reviewUrl'],
+  }),
+  letter({
     key: 'review.reminder',
     subject: 'Review reminder: {{paperTitle}}',
     headline: 'Review reminder',

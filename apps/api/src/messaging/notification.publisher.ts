@@ -1,4 +1,4 @@
-import { nameWithoutTitle, type Prisma } from '@openconferences/db';
+import { formatEmailDate, nameWithoutTitle, type Prisma } from '@openconferences/db';
 import { Injectable, Logger } from '@nestjs/common';
 import { getConfig } from '@openconferences/config/env';
 import {
@@ -16,7 +16,9 @@ import {
   type RegistrationStudentRateRejectedPayload,
   type ReviewReleasedPayload,
   type ReviewThankYouPayload,
+  type ReviewerAssignedBatchPayload,
   type ReviewerAssignedPayload,
+  type ReviewerReleasedPayload,
   type ReviewerInvitationPayload,
 } from './domain-events';
 import { NotificationService } from './notification.service';
@@ -200,6 +202,61 @@ export class NotificationPublisher {
       relatedEntityId: payload.assignmentId,
     });
     return queued !== null;
+  }
+
+  /** One email listing every paper a reviewer was given in one go (decision D21). */
+  async publishReviewerAssignedBatch(payload: ReviewerAssignedBatchPayload): Promise<boolean> {
+    const paperItems = payload.papers
+      .map((paper) =>
+        [
+          paper.submissionNumber,
+          paper.title,
+          paper.dueAt ? `due ${formatEmailDate(new Date(paper.dueAt))}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )
+      .join('\n');
+    const queued = await this.notifications.enqueue({
+      templateKey: 'assignment.batch_notified',
+      to: payload.to,
+      context: {
+        reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
+        conferenceName: payload.conferenceName,
+        paperItems,
+        reviewUrl: this.myReviewsUrl(payload.conferenceId),
+      },
+      organizationId: payload.organizationId,
+      conferenceId: payload.conferenceId,
+      idempotencyKey: payload.idempotencyKey,
+      tags: ['assignment.batch_notified'],
+    });
+    return queued !== null;
+  }
+
+  /** Tells a reviewer they no longer need to review a paper. */
+  async publishReviewerReleased(payload: ReviewerReleasedPayload): Promise<boolean> {
+    const queued = await this.notifications.enqueue({
+      templateKey: 'assignment.released',
+      to: payload.to,
+      context: {
+        reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
+        conferenceName: payload.conferenceName,
+        paperTitle: payload.paperTitle,
+        reviewUrl: this.myReviewsUrl(payload.conferenceId),
+      },
+      organizationId: payload.organizationId,
+      conferenceId: payload.conferenceId,
+      idempotencyKey: payload.idempotencyKey,
+      tags: ['assignment.released'],
+      relatedEntity: 'ReviewerAssignment',
+      relatedEntityId: payload.assignmentId,
+    });
+    return queued !== null;
+  }
+
+  private myReviewsUrl(conferenceId: string): string {
+    return `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/reviews/my-assignments`;
   }
 
   async publishReviewReminder(payload: {

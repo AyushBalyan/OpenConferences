@@ -419,11 +419,32 @@ export class ReviewCoordinationService {
     outcome: Awaited<ReturnType<ReviewCoordinationService['applyIntervention']>>,
   ) {
     const tenant = { userId, conferenceId, organizationId: conference.organizationId };
-    if (input.action === 'RELEASE')
+    // A reviewer who is taken off a paper is told, so they stop working on it.
+    const tellReleased = async (): Promise<string | undefined> => {
+      try {
+        const queued = await this.notifications.publishReviewerReleased({
+          to: outcome.assignment.reviewer.email,
+          reviewerName: outcome.assignment.reviewer.name,
+          conferenceName: conference.name,
+          conferenceId,
+          organizationId: conference.organizationId,
+          paperTitle: outcome.assignment.paper.title,
+          assignmentId,
+          idempotencyKey: `reviewer-released-${assignmentId}-${input.version}`,
+        });
+        return queued ? undefined : 'The reviewer could not be emailed that they were taken off.';
+      } catch {
+        return 'The reviewer could not be emailed that they were taken off.';
+      }
+    };
+    if (input.action === 'RELEASE') {
+      const notificationWarning = await tellReleased();
       return {
         assignmentId,
         message: 'Assignment released. The original assignment and draft have been preserved.',
+        ...(notificationWarning ? { notificationWarning } : {}),
       };
+    }
     if (input.action === 'EXTEND')
       return {
         assignmentId,
@@ -462,6 +483,7 @@ export class ReviewCoordinationService {
           'Reminder queued (or already queued today). Delivery status is available in Notifications.',
       };
     }
+    const releasedWarning = await tellReleased();
     const newAssignment = outcome.newAssignment!;
     try {
       const queued = await this.notifications.publishReviewerAssigned({
@@ -480,6 +502,7 @@ export class ReviewCoordinationService {
       return {
         assignmentId: newAssignment.id,
         message: 'Reviewer replaced. The original assignment and draft have been preserved.',
+        ...(releasedWarning ? { notificationWarning: releasedWarning } : {}),
       };
     } catch {
       // Assignment is committed: do not claim failure and invite a duplicate replacement.
