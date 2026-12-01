@@ -263,6 +263,10 @@ model User {
   emailVerified                 Boolean                           @default(false)
   image                         String?
   twoFactorEnabled              Boolean?
+  /// Where the person works or studies, as they wrote it.
+  affiliation                   String?
+  /// What the person works on, in their own words. Shown to organisers choosing reviewers.
+  researchFields                String[]                          @default([])
   // The column users."organizationId" still exists in the database and is left
   // out here on purpose: a person belongs to an organisation only through a
   // membership. It is dropped after cutover (docs/redesign/CUTOVER.md).

@@ -7,6 +7,8 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   accountSetupSchema,
+  updateMyProfileSchema,
+  setFirstPasswordSchema,
   verifyEmailSchema,
   resendVerificationSchema,
   mfaEnrollSchema,
@@ -152,6 +154,29 @@ export const authContract = c.router({
       401: problemEnvelopeSchema,
     },
     summary: 'Get current authenticated user profile',
+  },
+  updateMe: {
+    method: 'PATCH',
+    path: '/auth/me',
+    body: updateMyProfileSchema,
+    responses: {
+      200: userProfileSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+    },
+    summary: 'Change your own name, affiliation or research fields',
+  },
+  setFirstPassword: {
+    method: 'POST',
+    path: '/auth/account/password',
+    body: setFirstPasswordSchema,
+    responses: {
+      200: genericAuthMessageSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      409: problemEnvelopeSchema,
+    },
+    summary: 'Set a first password on an account that has none',
   },
   setupAccount: {
     method: 'POST',

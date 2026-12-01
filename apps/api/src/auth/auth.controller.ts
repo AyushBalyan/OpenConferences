@@ -2,6 +2,7 @@ import { All, Controller, HttpException, HttpStatus, Req, Res } from '@nestjs/co
 import type { Request, Response } from 'express';
 import { toNodeHandler } from 'better-auth/node';
 import { AuthService } from './auth.service';
+import { userMustUseSignInCodes } from './account-profile.util';
 import { LockoutService } from './lockout.service';
 import { AuditService } from '../audit/audit.service';
 import { TurnstileService } from '../turnstile/turnstile.service';
@@ -38,6 +39,26 @@ export class AuthController {
         },
         HttpStatus.FORBIDDEN,
       );
+    }
+
+    // Chairs, organisers and organisation admins must keep sign-in codes on
+    // (decision D22), so switching them off is refused for those people.
+    if (req.path.endsWith('/two-factor/disable') && req.method === 'POST') {
+      const session = await this.authService.getSession(req.headers);
+      if (session && (await userMustUseSignInCodes(session.user.id))) {
+        throw new HttpException(
+          {
+            type: 'https://errors.openconf.dev/forbidden',
+            title: 'Forbidden',
+            status: HttpStatus.FORBIDDEN,
+            detail:
+              'Sign-in codes stay on while you are a chair, an organiser or an organisation admin',
+            code: 'SIGN_IN_CODES_REQUIRED',
+            instance: req.url,
+          },
+          HttpStatus.FORBIDDEN,
+        );
+      }
     }
 
     if ((isSignUp || isSignIn) && this.turnstile.isEnabled()) {

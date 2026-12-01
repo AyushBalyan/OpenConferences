@@ -27,6 +27,7 @@ describe('Test kit', () => {
       app,
       `kit-organizer-${uniqueSuffix()}@example.com`,
       'Kit Organizer',
+      { twoFactorEnabled: true },
     );
     organizerCookie = organizer.cookie;
     organizerId = organizer.userId;

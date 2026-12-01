@@ -40,7 +40,10 @@ describe('Dashboard, pagination & analytics integration', () => {
     app.setGlobalPrefix(config.api.basePath.replace(/^\//, ''));
     await app.init();
 
-    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer');
+    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer', {
+      // An organiser must use sign-in codes on every route in their conference.
+      twoFactorEnabled: true,
+    });
     const author = await createUserWithSession(app, authorEmail, 'Author');
     const outsider = await createUserWithSession(app, outsiderEmail, 'Outsider');
 

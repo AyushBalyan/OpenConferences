@@ -51,7 +51,10 @@ describe('Paper submission integration', () => {
 
     const author = await createUserWithSession(app, authorEmail, 'Author');
     const outsider = await createUserWithSession(app, outsiderEmail, 'Outsider');
-    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer');
+    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer', {
+      // An organiser must use sign-in codes on every route in their conference.
+      twoFactorEnabled: true,
+    });
 
     authorUserId = author.userId;
     authorCookie = author.cookie;
