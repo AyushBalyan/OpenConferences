@@ -30,7 +30,9 @@ async function createAccount(page: Page, name: string, email: string, password: 
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
-  await page.getByLabel('Code').fill(await emailedCode('auth.email_verify', email, started));
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.email_verify', email, started));
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
 }
@@ -96,7 +98,9 @@ test('someone edits their profile, changes their password and switches sign-in c
   let asked = new Date(Date.now() - 2000);
   await codes.getByLabel('Your password, to confirm it is you').fill(newPassword);
   await codes.getByRole('button', { name: 'Email me a code' }).click();
-  await codes.getByLabel('Code').fill(await emailedCode('auth.mfa_otp', email, asked));
+  await codes
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.mfa_otp', email, asked));
   await codes.getByRole('button', { name: 'Switch on' }).click();
   await expect(codes.getByText('Sign-in codes are on.')).toBeVisible();
   await expect(codes.getByText('On', { exact: true })).toBeVisible();
@@ -108,17 +112,19 @@ test('someone edits their profile, changes their password and switches sign-in c
 
   // Signing in again now asks for an emailed code.
   await page.getByRole('button', { name: 'Imre Halász' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   asked = new Date(Date.now() - 2000);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(newPassword);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
-  await page.getByLabel('Code').fill('000000');
+  await page.getByLabel('Code', { exact: true }).fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText("That code didn't work.")).toBeVisible();
-  await page.getByLabel('Code').fill(await emailedCode('auth.mfa_otp', email, asked));
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.mfa_otp', email, asked));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
 
@@ -137,9 +143,11 @@ test('someone who forgot their password chooses a new one from the emailed link'
   const newPassword = `${password}-reset`;
   await createAccount(page, 'Petra Lind', email, password);
   await page.getByRole('button', { name: 'Petra Lind' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   const asked = new Date(Date.now() - 2000);
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Email me a link' }).click();
@@ -189,7 +197,9 @@ test('a chair signs in with an emailed code, sees conference activity, and canno
   await page.getByLabel('Password').fill(demoPassword!);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
-  await page.getByLabel('Code').fill(await emailedCode('auth.mfa_otp', 'chair@example.org', asked));
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.mfa_otp', 'chair@example.org', asked));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
 
