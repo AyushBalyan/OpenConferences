@@ -240,7 +240,8 @@ END $$;
 
 -- 10. Email wording (step 7b): every existing organisation keeps, as its own
 --     copy, exactly the wording the platform sent before; the platform itself
---     now holds the neutral wording as version 3.
+--     now holds the neutral wording as version 3, and the reviewer invitation
+--     as version 4.
 DO $$
 DECLARE
   problem bigint;
@@ -266,9 +267,20 @@ BEGIN
 
   SELECT count(*) INTO problem
   FROM notification_templates
-  WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive" AND version <> 3;
+  WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive"
+    -- The reviewer invitation was reworded again in Phase 4 (decision D20), as version 4.
+    AND version <> CASE WHEN key = 'reviewer.invitation' THEN 4 ELSE 3 END;
   IF problem > 0 THEN
-    RAISE EXCEPTION '% platform email(s) are still active on an earlier version', problem;
+    RAISE EXCEPTION '% platform email(s) are active on a version other than the newest', problem;
+  END IF;
+
+  -- The reworded invitation reaches no organisation that holds its own copy.
+  SELECT count(*) INTO problem
+  FROM notification_templates
+  WHERE "organizationId" IS NOT NULL AND key = 'reviewer.invitation' AND "isActive"
+    AND "bodyHtml" LIKE '%{{greeting}}%';
+  IF problem > 0 THEN
+    RAISE EXCEPTION '% organisation invitation email(s) took the platform''s new wording', problem;
   END IF;
 END $$;
 

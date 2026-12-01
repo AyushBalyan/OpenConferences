@@ -60,6 +60,10 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 | `REGISTRATION_ADDITIONAL_GRACE_DAYS`                       | Conference setting `registration.graceDays`. Used as the fallback until a conference sets its own (`apps/api/src/tenancy/conference-settings.ts`) | Done in step 2b; copy the value and remove the variable at cutover                                                                                                                       |
 | The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone                                                                                                                            | Done in step 10b. The migration gives organisations that have issued invoices the time zone they were numbered in, and pins their conferences to UTC so emails do not change             |
 
+## Email wording the existing organisation keeps
+
+Every organisation that existed before Phase 2 holds its own copy of each platform email, so nothing it sends changed. That includes the reviewer invitation: the platform's invitation now greets the person by name, or with "Hello,", and describes the one-click acceptance (decision D20), but the existing organisation still sends its copy, which begins "Dear Professor,". To take the new wording after cutover, remove that organisation's copy of `reviewer.invitation`, or edit it.
+
 ## Check on the real copy before the day
 
 - `MAIL_CONTACT_EMAIL` no longer has a default address in code (step 10b). Production must set it, or every organisation must have a contact address, before the redesign is deployed; otherwise the footer of each email names no address.

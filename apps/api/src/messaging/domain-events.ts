@@ -70,6 +70,8 @@ export type ReviewerInvitationPayload = {
   conferenceId: string;
   organizationId: string;
   conferenceName: string;
+  /** The invited person's name, when they already have an account with one. */
+  reviewerName?: string;
   /** Magic link URL (legacy field name retained for template compatibility). */
   declineUrl?: string;
   signupUrl: string;
