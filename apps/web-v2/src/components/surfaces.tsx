@@ -27,9 +27,18 @@ export function PageHeader({
 }
 
 /** A card with a title. Differs by style: Ink and line draws a line round it. */
-export function SectionCard({ title, children }: { title?: string; children: ReactNode }) {
+export function SectionCard({
+  id,
+  title,
+  children,
+}: {
+  /** Lets a link, such as one in an email, land on this card. */
+  id?: string;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className={styles.card}>
+    <section id={id} className={styles.card}>
       <div className={styles.cardBody}>
         {title ? <h2 className={styles.cardTitle}>{title}</h2> : null}
         {children}

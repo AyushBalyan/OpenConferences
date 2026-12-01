@@ -1,7 +1,9 @@
 /**
- * Demo data for the redesign database: one invented conference in the middle
- * of reviewing, with an invented person for each role, so every screen of the
- * new app has something to show.
+ * Demo data for the redesign database: two invented conferences and an
+ * invented person for each role, so every screen of the new app has something
+ * to show. The symposium is in the middle of reviewing. The workshop has sent
+ * its decisions, so its papers are accepted, asked to revise, not accepted, or
+ * waiting for the authors' response.
  *
  *   pnpm redesign:seed:demo
  *
@@ -431,7 +433,350 @@ async function main(): Promise<void> {
   }
 }
 
+const WORKSHOP = {
+  slug: 'example-workshop',
+  name: 'Example Workshop on River Data',
+  numberPrefix: 'EXAMPLEWORKSHOP',
+};
+
+type WorkshopState = 'accepted' | 'revise' | 'rejected' | 'respond';
+
+const WORKSHOP_PAPERS: Array<{
+  number: string;
+  title: string;
+  abstract: string;
+  keywords: string[];
+  authors: string[];
+  state: WorkshopState;
+  message: string | null;
+}> = [
+  {
+    number: '7F4R',
+    title: 'Gap-filling river gauge records with neighbouring stations',
+    abstract:
+      'Missing days in river gauge records are filled from neighbouring stations, and the result is tested by hiding known days.',
+    keywords: ['river gauges', 'gap filling', 'hydrology'],
+    authors: ['author1', 'author2'],
+    state: 'accepted',
+    message:
+      'Both reviewers recommend acceptance. Please address the note on station selection in the final version.',
+  },
+  {
+    number: '8G5S',
+    title: 'Flood extent from street-level photographs',
+    abstract:
+      'Photographs taken by residents during three floods are placed on a map and compared with the official flood extent.',
+    keywords: ['floods', 'photographs', 'citizen science'],
+    authors: ['author1'],
+    state: 'revise',
+    message:
+      'The idea is strong, but the comparison with the official extent needs the uncertainty of the photograph locations. Please revise and say what changed.',
+  },
+  {
+    number: '9H6T',
+    title: 'A survey of open river temperature datasets',
+    abstract: 'We list the open datasets of river temperature and compare how each is licensed.',
+    keywords: ['river temperature', 'open data', 'survey'],
+    authors: ['author1', 'author3'],
+    state: 'rejected',
+    message:
+      'The reviewers found the survey useful but outside what the workshop publishes. We hope the reviews help you place it elsewhere.',
+  },
+  {
+    number: '2J7V',
+    title: 'Sediment load estimates from turbidity sensors',
+    abstract:
+      'Low-cost turbidity sensors are calibrated against sampled sediment load at two river stations.',
+    keywords: ['sediment', 'turbidity', 'sensors'],
+    authors: ['author1'],
+    state: 'respond',
+    message: null,
+  },
+];
+
+const WORKSHOP_ROLES: Array<[key: string, role: Role]> = [
+  ['organiser', 'ORGANIZER'],
+  ['chair', 'CHAIR'],
+  ['reviewer1', 'REVIEWER'],
+  ['reviewer2', 'REVIEWER'],
+  ['author1', 'AUTHOR'],
+  ['author2', 'AUTHOR'],
+  ['author3', 'AUTHOR'],
+];
+
+const WORKSHOP_REVIEWS = [
+  'The method is clearly described and the test on hidden days is convincing. I would like to see how the choice of neighbouring stations affects the result.',
+  'A useful contribution. The figures need units on every axis, and the related work misses two recent papers on the same question.',
+];
+
+/**
+ * The second demo conference: decisions have been sent. It is added on its
+ * own, so a database that already has the symposium gains it.
+ */
+async function seedWorkshop(): Promise<boolean> {
+  return withTenantContext({}, async (tx) => {
+    const organisation = await tx.organization.findFirst({
+      where: { slug: ORGANISATION.slug, deletedAt: null },
+    });
+    if (!organisation) return false;
+    const existing = await tx.conference.findFirst({
+      where: { organizationId: organisation.id, slug: WORKSHOP.slug, deletedAt: null },
+    });
+    if (existing) return false;
+
+    const userIds = new Map<string, string>();
+    for (const person of PEOPLE) {
+      const user = await tx.user.findFirst({ where: { email: person.email, deletedAt: null } });
+      if (user) userIds.set(person.key, user.id);
+    }
+    const userId = (key: string) => userIds.get(key)!;
+    const person = (key: string) => PEOPLE.find((item) => item.key === key)!;
+
+    const conferenceId = generateId();
+    await tx.conference.create({
+      data: {
+        id: conferenceId,
+        organizationId: organisation.id,
+        slug: WORKSHOP.slug,
+        name: WORKSHOP.name,
+        authorJoinToken: generateId(),
+        status: 'DECISIONS',
+        blindingMode: 'SINGLE',
+        cfpOpensAt: days(-90),
+        cfpClosesAt: days(-50),
+        reviewDueAt: days(-15),
+        rebuttalDueAt: days(7),
+        decisionDueAt: days(-3),
+        cameraReadyDueAt: days(30),
+        registrationDueAt: days(21),
+        websiteUrl: 'https://workshop.example',
+        settings: { 'review.minimumReviews': 2 },
+        // Everything an author can meet after a decision is switched on here.
+        modules: ['revisions', 'finalVersions', 'authorResponse', 'registration'],
+        feeSchedule: {
+          currency: 'EUR',
+          earlyBirdEndsAt: days(10).toISOString(),
+          registrationDeadlineAt: days(21).toISOString(),
+          matrix: {
+            REGULAR: { EARLY: 12000, REGULAR: 15000 },
+            STUDENT: { EARLY: 6000, REGULAR: 8000 },
+          },
+        },
+      },
+    });
+    const trackId = generateId();
+    await tx.track.create({
+      data: {
+        id: trackId,
+        conferenceId,
+        organizationId: organisation.id,
+        slug: 'main',
+        name: 'Main Track',
+      },
+    });
+    for (const [key, role] of WORKSHOP_ROLES) {
+      await tx.membership.create({
+        data: {
+          id: generateId(),
+          userId: userId(key),
+          organizationId: organisation.id,
+          conferenceId,
+          scope: 'CONFERENCE',
+          roles: { create: [{ id: generateId(), role }] },
+        },
+      });
+    }
+
+    for (const paper of WORKSHOP_PAPERS) {
+      const paperId = generateId();
+      const submitter = userId(paper.authors[0]!);
+      const decided = paper.state === 'accepted' || paper.state === 'rejected';
+      await tx.paper.create({
+        data: {
+          id: paperId,
+          organizationId: organisation.id,
+          conferenceId,
+          trackId,
+          submittedById: submitter,
+          title: paper.title,
+          abstract: paper.abstract,
+          keywords: paper.keywords,
+          status: decided ? 'DECISION_MADE' : 'UNDER_REVIEW',
+          submissionNumber: `${WORKSHOP.numberPrefix}-${paper.number}`,
+          submittedAt: days(-55),
+          authorships: {
+            create: paper.authors.map((key, index) => ({
+              id: generateId(),
+              userId: userId(key),
+              order: index + 1,
+              isCorresponding: index === 0,
+              fullName: person(key).name,
+              email: person(key).email,
+              affiliation: person(key).affiliation,
+            })),
+          },
+        },
+      });
+
+      const fileAssetId = generateId();
+      const versionId = generateId();
+      await tx.fileAsset.create({
+        data: {
+          id: fileAssetId,
+          organizationId: organisation.id,
+          uploadedById: submitter,
+          bucket: process.env.S3_BUCKET ?? 'openconferences-redesign',
+          objectKey: `demo/${paperId}/submission.pdf`,
+          sizeBytes: BigInt(1_900_000),
+          checksumSha256: 'demo',
+          mimeType: 'application/pdf',
+          originalFilename: 'manuscript.pdf',
+          scanStatus: 'CLEAN',
+        },
+      });
+      await tx.paperVersion.create({
+        data: {
+          id: versionId,
+          paperId,
+          fileAssetId,
+          uploadedById: submitter,
+          kind: 'SUBMISSION',
+          versionNumber: 1,
+        },
+      });
+      await tx.paper.update({ where: { id: paperId }, data: { currentVersionId: versionId } });
+
+      const roundId = generateId();
+      await tx.reviewRound.create({
+        data: {
+          id: roundId,
+          organizationId: organisation.id,
+          conferenceId,
+          paperId,
+          roundNumber: 1,
+          reviewDueAt: days(-15),
+          reviewsReleasedAt: days(-4),
+          rebuttalDueAt: paper.state === 'respond' ? days(7) : null,
+          revisionDueAt: paper.state === 'revise' ? days(14) : null,
+        },
+      });
+      for (const [index, reviewerKey] of ['reviewer1', 'reviewer2'].entries()) {
+        const assignmentId = generateId();
+        await tx.reviewerAssignment.create({
+          data: {
+            id: assignmentId,
+            organizationId: organisation.id,
+            conferenceId,
+            roundId,
+            paperId,
+            reviewerUserId: userId(reviewerKey),
+            status: 'COMPLETED',
+            dueAt: days(-15),
+          },
+        });
+        await tx.review.create({
+          data: {
+            id: generateId(),
+            organizationId: organisation.id,
+            conferenceId,
+            assignmentId,
+            roundId,
+            paperId,
+            reviewerUserId: userId(reviewerKey),
+            scores: { originality: 4, clarity: 3, significance: 4 },
+            recommendation: paper.state === 'rejected' ? 'WEAK_REJECT' : 'WEAK_ACCEPT',
+            confidence: 4,
+            commentsToAuthors: WORKSHOP_REVIEWS[index]!,
+            commentsToChairs: null,
+            visibility: 'AUTHOR_VISIBLE',
+            submittedAt: days(-16),
+          },
+        });
+      }
+
+      if (paper.state !== 'respond') {
+        await tx.decision.create({
+          data: {
+            id: generateId(),
+            organizationId: organisation.id,
+            conferenceId,
+            paperId,
+            roundId,
+            decidedById: userId('organiser'),
+            outcome:
+              paper.state === 'accepted'
+                ? 'ACCEPT'
+                : paper.state === 'rejected'
+                  ? 'REJECT'
+                  : 'MINOR_REVISION',
+            rationale: paper.message,
+            notifiedAt: days(-3),
+            createdAt: days(-3),
+          },
+        });
+      }
+      if (paper.state === 'accepted') {
+        // What the API opens for an accepted paper when registration is on.
+        await tx.registration.create({
+          data: {
+            id: generateId(),
+            organizationId: organisation.id,
+            conferenceId,
+            paperId,
+            audience: 'REGULAR',
+            currency: 'EUR',
+            amountDueMinor: 0,
+            status: 'PENDING',
+            windowOpensAt: days(-3),
+            deadlineAt: days(21),
+          },
+        });
+      }
+    }
+    return true;
+  });
+}
+
+/**
+ * The demo organiser also runs the open conference made by seed-redesign, so
+ * there is somebody who can decide the papers submitted to it.
+ */
+async function joinOpenConference(): Promise<void> {
+  await withTenantContext({}, async (tx) => {
+    const conference = await tx.conference.findFirst({
+      where: { slug: 'example-conference', deletedAt: null },
+    });
+    const organiser = await tx.user.findFirst({
+      where: { email: 'organiser@example.org', deletedAt: null },
+    });
+    if (!conference || !organiser) return;
+    const member = await tx.membership.findFirst({
+      where: { userId: organiser.id, conferenceId: conference.id },
+    });
+    if (member) return;
+    await tx.membership.create({
+      data: {
+        id: generateId(),
+        userId: organiser.id,
+        organizationId: conference.organizationId,
+        conferenceId: conference.id,
+        scope: 'CONFERENCE',
+        roles: { create: [{ id: generateId(), role: 'ORGANIZER' }] },
+      },
+    });
+  });
+}
+
 main()
+  .then(async () => {
+    await joinOpenConference();
+    const added = await seedWorkshop();
+    console.log(
+      added
+        ? `Demo conference "${WORKSHOP.name}" created.`
+        : `Demo conference "${WORKSHOP.name}" already present.`,
+    );
+  })
   .catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;

@@ -30,11 +30,11 @@ test('an author sees the demo conference and their papers on Home', async ({ pag
 
   await card.getByRole('link', { name: 'Open' }).click();
   await expect(page.getByText(SYMPOSIUM, { exact: true })).toBeVisible();
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Conference' })
-      .getByRole('link', { name: 'Submit a paper' }),
-  ).toBeVisible();
+  // Their papers are listed. Submissions have closed, so the menu does not offer to submit.
+  const menu = page.getByRole('navigation', { name: 'Conference' });
+  await expect(menu.getByRole('link', { name: 'My papers' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Submit a paper' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'My papers', level: 1 })).toBeVisible();
 });
 
 test('a reviewer sees how many reviews they have to do', async ({ page }) => {

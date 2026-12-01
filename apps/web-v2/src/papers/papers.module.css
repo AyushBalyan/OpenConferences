@@ -1,0 +1,59 @@
+/* The author's papers: the list and the paper page. Tokens only. */
+.prose {
+  margin: 0;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: var(--card-border-width) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.nextAttention {
+  background: var(--attention-soft);
+}
+.nextGood {
+  background: var(--good-tint);
+}
+.nextLate {
+  background: var(--late-tint);
+}
+.nextTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+}
+.nextText {
+  margin: var(--space-1) 0 0;
+  color: var(--ink);
+}
+.earlier {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+.earlier summary {
+  padding: var(--space-3) 0;
+  font-weight: var(--weight-medium);
+  color: var(--action-text);
+  cursor: pointer;
+}
+.earlier summary:focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 2px;
+}
+.listTitle {
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+  text-decoration: none;
+}
+.listTitle:hover {
+  text-decoration: underline;
+}

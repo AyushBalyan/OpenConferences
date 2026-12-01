@@ -30,6 +30,7 @@ import {
 } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { AFFILIATION_KEY } from './account';
+import { uploadPaperPdf } from '@/lib/upload';
 import flow from './flow.module.css';
 
 const SAVE_AFTER_MS = 800;
@@ -55,22 +56,6 @@ function Arrow({ up }: { up: boolean }) {
       />
     </svg>
   );
-}
-
-/** Sends the file straight to storage, reporting how far it has got. */
-function putFile(url: string, file: File, onProgress: (done: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', url);
-    request.setRequestHeader('Content-Type', 'application/pdf');
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(event.loaded / event.total);
-    };
-    request.onload = () =>
-      request.status >= 200 && request.status < 300 ? resolve() : reject(new Error('upload'));
-    request.onerror = () => reject(new Error('upload'));
-    request.send(file);
-  });
 }
 
 /**
@@ -383,28 +368,13 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }
     setUpload(0);
     try {
-      const started = expectStatus(
-        await api.submission.initiateVersion({
-          params: params(draft.id),
-          body: {
-            kind: 'SUBMISSION',
-            originalFilename: file.name.slice(0, 255),
-            contentType: 'application/pdf',
-            sizeBytes: file.size,
-          },
-        }),
-        200,
-        "We couldn't start the upload.",
-      );
-      await putFile(started.uploadUrl, file, setUpload);
-      expectStatus(
-        await api.submission.completeVersion({
-          params: params(draft.id),
-          body: { objectKey: started.objectKey, kind: 'SUBMISSION' },
-        }),
-        201,
-        "We couldn't finish the upload.",
-      );
+      await uploadPaperPdf({
+        conferenceId,
+        paperId: draft.id,
+        kind: 'SUBMISSION',
+        file,
+        onProgress: setUpload,
+      });
       await reload(draft.id);
     } catch (error) {
       setFileProblem(
