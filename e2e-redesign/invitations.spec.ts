@@ -152,6 +152,7 @@ test('a shared invitation link asks for an account with the invited address', as
   await page.goto('/');
   await page.getByRole('button', { name: 'Bela Kovacs' }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.goto(issued.shared.shared);
   await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
