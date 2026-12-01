@@ -23,6 +23,13 @@ function useNext(): string | null {
   return safeNext(useSearchParams().get('next'));
 }
 
+/** What Sign in and Create an account hand each other: the submit link, or where to return to. */
+function useCarried(token: string | null): string {
+  const next = useNext();
+  if (token) return `?submit=${encodeURIComponent(token)}`;
+  return next ? `?next=${encodeURIComponent(next)}` : '';
+}
+
 /**
  * After signing in from a submit link: join the conference as an author and go
  * to its submission form. Without a link, go back to where the person was
@@ -62,7 +69,7 @@ export function CreateAccount() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const query = token ? `?submit=${encodeURIComponent(token)}` : '';
+  const query = useCarried(token);
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -220,7 +227,7 @@ export function SignIn() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const query = token ? `?submit=${encodeURIComponent(token)}` : '';
+  const query = useCarried(token);
 
   const sendCode = async (): Promise<boolean> => {
     const { error } = await authClient.twoFactor.sendOtp({});

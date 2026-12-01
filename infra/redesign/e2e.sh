@@ -49,6 +49,11 @@ if [ -z "${DEMO_PASSWORD:-}" ]; then
   DEMO_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' .env.redesign | tail -1)"
 fi
 export DEMO_PASSWORD
+# The invitation tests open the stored invitation email, which is sealed with this.
+if [ -z "${BETTER_AUTH_SECRET:-}" ]; then
+  BETTER_AUTH_SECRET="$(sed -n 's/^BETTER_AUTH_SECRET=//p' .env.redesign | tail -1)"
+fi
+export BETTER_AUTH_SECRET
 pnpm --silent --filter @openconferences/db seed:demo >/dev/null
 
 up() { curl -sf -m 3 -o /dev/null "$1"; }

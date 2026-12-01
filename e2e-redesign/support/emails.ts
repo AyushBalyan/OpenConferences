@@ -42,3 +42,40 @@ export async function emailedResetLink(email: string, since: Date): Promise<stri
   const url = new URL(href.replace(/&amp;/g, '&'));
   return `${url.pathname}${url.search}`;
 }
+
+/**
+ * The accept and decline links in the newest invitation email to an address,
+ * each as a path the test can open. Invitation emails are stored sealed,
+ * because they carry a sign-in link; the test opens the seal with the same
+ * secret the API uses.
+ */
+export async function emailedInvitationLinks(
+  email: string,
+  since: Date,
+): Promise<{ accept: string; decline: string }> {
+  const sealed = (await emailedHtml('reviewer.invitation', email, since)).trim();
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) throw new Error('Run these tests with infra/redesign/e2e.sh');
+  const html = execFileSync(
+    'node',
+    [
+      '--input-type=module',
+      '-e',
+      "import { openInvitationMail } from './dist/reviewer-invitations.js';" +
+        "let sealed = ''; process.stdin.setEncoding('utf8');" +
+        'for await (const chunk of process.stdin) sealed += chunk;' +
+        'process.stdout.write(openInvitationMail(sealed, process.env.BETTER_AUTH_SECRET));',
+    ],
+    { cwd: 'packages/db', input: sealed, encoding: 'utf8', env: process.env },
+  );
+  const path = (pattern: RegExp, name: string): string => {
+    const href = html.match(pattern)?.[1];
+    if (!href) throw new Error(`No ${name} link found in the invitation email for ${email}`);
+    const url = new URL(href.replace(/&amp;/g, '&'));
+    return `${url.pathname}${url.search}${url.hash}`;
+  };
+  return {
+    accept: path(/href="([^"]*\/join\/reviewer\?[^"]*)"/, 'accept'),
+    decline: path(/href="([^"]*\/reviewer-invite\/decline#[^"]*)"/, 'decline'),
+  };
+}

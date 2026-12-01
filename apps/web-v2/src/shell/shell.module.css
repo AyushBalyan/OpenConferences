@@ -212,6 +212,10 @@
   margin: 0;
   color: var(--ink-2);
 }
+.strong {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
 .center {
   display: flex;
   justify-content: center;
