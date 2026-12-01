@@ -134,6 +134,8 @@ export function mapReviewerAssignment(assignment: ReviewerAssignment): ReviewerA
     reviewerUserId: assignment.reviewerUserId,
     status: assignment.status,
     releasedAt: assignment.releasedAt?.toISOString() ?? null,
+    declinedAt: assignment.declinedAt?.toISOString() ?? null,
+    declineReason: assignment.declineReason ?? null,
     dueAt: assignment.dueAt?.toISOString() ?? null,
     version: assignment.version,
     createdAt: assignment.createdAt.toISOString(),

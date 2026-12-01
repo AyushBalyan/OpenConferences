@@ -358,6 +358,9 @@ export const reviewerAssignmentSchema = z.object({
   reviewerUserId: z.string().uuid(),
   status: assignmentStatusSchema,
   releasedAt: z.string().datetime().nullable().optional(),
+  /** When the reviewer said they cannot review the paper, and why. */
+  declinedAt: z.string().datetime().nullable().optional(),
+  declineReason: z.string().nullable().optional(),
   dueAt: z.string().datetime().nullable(),
   version: z.number().int(),
   createdAt: z.string().datetime(),
@@ -476,6 +479,9 @@ export const reviewSchema = z.object({
   reviewerEmail: z.string().email().optional(),
   /** Present on assignment review payloads so reviewers can download the assigned PDF. */
   paperTitle: z.string().optional(),
+  /** What the paper is about, for its reviewer. Authors are never included. */
+  paperAbstract: z.string().optional(),
+  paperKeywords: z.array(z.string()).optional(),
   paperSubmittedAt: z.string().datetime().nullable().optional(),
   submissionNumber: z.string().nullable().optional(),
   currentVersionId: z.string().uuid().nullable().optional(),
@@ -534,8 +540,23 @@ export const reviewListQuerySchema = cursorPaginationQuerySchema.extend({
 
 export type ReviewListDto = z.infer<typeof reviewListSchema>;
 
+/** A reviewer saying they cannot review an assigned paper. */
+export const declineAssignmentSchema = z.object({
+  reason: z.string().trim().min(1, 'Say why you cannot review this paper').max(1000),
+});
+
+export type DeclineAssignmentInput = z.infer<typeof declineAssignmentSchema>;
+
+export const declineAssignmentResponseSchema = z.object({
+  assignment: reviewerAssignmentSchema,
+  message: z.string(),
+});
+
 export const myAssignmentItemSchema = reviewerAssignmentSchema.extend({
   paperTitle: z.string(),
+  /** What the paper is about. Authors are never part of an assignment. */
+  paperAbstract: z.string().optional(),
+  paperKeywords: z.array(z.string()).optional(),
   paperSubmittedAt: z.string().datetime().nullable().optional(),
   submissionNumber: z.string().nullable().optional(),
   currentVersionId: z.string().uuid().nullable().optional(),

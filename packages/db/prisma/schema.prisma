@@ -786,6 +786,9 @@ model ReviewerAssignment {
   dueAt          DateTime?
   releasedAt     DateTime?
   releaseReason  String?
+  /// Set when the reviewer said they cannot review the paper (decision D21).
+  declinedAt     DateTime?
+  declineReason  String?
   version        Int              @default(0)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
