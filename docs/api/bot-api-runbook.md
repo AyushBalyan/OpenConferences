@@ -17,7 +17,7 @@ Roll out to one synthetic/staging conference first. Verify capabilities, paper e
 
 ## Issue and rotate a credential
 
-An organizer, chair, or organization admin with two-factor authentication can create an integration for one conference. Start with paper metadata or anonymous reviewer workloads. Author contacts, reviewer identity, and reviewer contacts require separate explicit grants. Dependency permissions are selected together. Review content and scores remain excluded regardless of scope.
+An organizer or organization admin with two-factor authentication can create an integration for one conference. A chair cannot: a chair runs reviews and decisions only (redesign decision D22). Start with paper metadata or anonymous reviewer workloads. Author contacts, reviewer identity, and reviewer contacts require separate explicit grants. Dependency permissions are selected together. Review content and scores remain excluded regardless of scope.
 
 Issue a key with a label, a subset of granted scopes, and a lifetime of 1–90 days (default 30). Copy the key once to the bot's secret manager. The server stores its SHA-256 digest, never the raw token. The UI holds the token only in memory. **Test access** calls this application's capabilities endpoint with that key; it sends nothing to the bot provider.
 
@@ -64,7 +64,7 @@ Normal reviewer assignment email is queued after the assignment commits and incl
 
 ## Link-only reviewer invitations
 
-Invitation links require an **organizer or organization administrator** with MFA as the integration authorizer. A chair alone cannot grant these permissions, issue invitation-enabled keys, or reauthorize an invitation-enabled integration under their own account. An organizer can reauthorize a chair-owned integration first (revoking its old keys), then add invitation access and issue a new key. Losing organizer/org-admin membership blocks invitation operations even if the authorizer remains a chair.
+Invitation links, like every other permission, require an **organizer or organization administrator** with MFA as the integration authorizer. An authorizer who loses that role, for example by becoming a chair only, can no longer use any key of the integration.
 
 Select **Generate and remove reviewer invitations** (`invitations:write`) in Settings → Integrations. This selects **Read reviewer invitation links** (`invitations:read`), reviewer workload, reviewer names, and reviewer email dependencies. Issue a new key explicitly selecting invitation access again; existing keys keep their permissions. A key with just `invitations:read` and its dependencies can retrieve links but cannot generate or remove invitations.
 

@@ -32,7 +32,7 @@ import { AuditService } from '../audit/audit.service';
 import { isPlaceholderDisplayName } from '../auth/account-profile.util';
 import { AuthService } from '../auth/auth.service';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canManageConferenceReview } from '../tenancy/role-hierarchy';
+import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapReviewerInvitation } from './review.mapper';
 import { invitationLinks, lockInvitationEmails } from './invitation-links';
 
@@ -62,7 +62,7 @@ export class InvitationsService {
     input: InvitationOperation,
     roles: RoleKind[],
   ) {
-    if (!canManageConferenceReview(roles))
+    if (!canCoordinateReview(roles))
       throw new ForbiddenException('Invitation management permission required');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     return withTenantContext(
@@ -88,7 +88,7 @@ export class InvitationsService {
     roles: RoleKind[],
     options: CursorPaginationOptions & { includeHistory?: 'true' | 'false'; q?: string } = {},
   ) {
-    if (!canManageConferenceReview(roles)) {
+    if (!canCoordinateReview(roles)) {
       throw new ForbiddenException('Insufficient permissions to list invitations');
     }
 
@@ -147,7 +147,7 @@ export class InvitationsService {
     input: IssueReviewerInvitationInput,
     roles: RoleKind[],
   ) {
-    if (!canManageConferenceReview(roles)) {
+    if (!canCoordinateReview(roles)) {
       throw new ForbiddenException('Insufficient permissions to issue invitations');
     }
 
@@ -245,7 +245,7 @@ export class InvitationsService {
   }
 
   async link(userId: string, conferenceId: string, invitationId: string, roles: RoleKind[]) {
-    if (!canManageConferenceReview(roles))
+    if (!canCoordinateReview(roles))
       throw new ForbiddenException('Insufficient permissions to access invitation links');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     return withTenantContext(
@@ -276,7 +276,7 @@ export class InvitationsService {
   }
 
   async resend(userId: string, conferenceId: string, invitationId: string, roles: RoleKind[]) {
-    if (!canManageConferenceReview(roles))
+    if (!canCoordinateReview(roles))
       throw new ForbiddenException('Insufficient permissions to resend invitations');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     const updated = await withTenantContext(
@@ -315,7 +315,7 @@ export class InvitationsService {
   }
 
   async revoke(userId: string, conferenceId: string, invitationId: string, roles: RoleKind[]) {
-    if (!canManageConferenceReview(roles))
+    if (!canCoordinateReview(roles))
       throw new ForbiddenException('Insufficient permissions to remove invitations');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     await withTenantContext(

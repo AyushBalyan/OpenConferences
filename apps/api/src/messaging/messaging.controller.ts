@@ -92,7 +92,8 @@ export class MessagingController {
   }
 
   @TsRestHandler(messagingContract.listNotificationLogs)
-  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  // A chair messages authors and reviewers, so sees the email log too (decision D22).
+  @RequireRole('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
   listNotificationLogs(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(messagingContract.listNotificationLogs, async ({ params, query }) => {
       await this.conferences.loadConference(user.id, params.id, roles);
@@ -102,7 +103,8 @@ export class MessagingController {
   }
 
   @TsRestHandler(messagingContract.resendNotification)
-  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  // A chair messages authors and reviewers, so sees the email log too (decision D22).
+  @RequireRole('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
   resendNotification(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(messagingContract.resendNotification, async ({ params }) => {
       await this.conferences.loadConference(user.id, params.id, roles);

@@ -72,18 +72,18 @@ A platform admin role also exists for the people who run the product. It is not 
 
 ### What changes on the server
 
-For Phase 4; none of it is made in Phase 3. Until then the server behaves as it does today.
+For Phase 4; none of it was made in Phase 3. Each row says when it is done.
 
-| Change                                                                                     | Today                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A chair may invite reviewers                                                               | Organiser and above only (`apps/api/src/review/invitations.service.ts`, `canManageConferenceReview`)                                                                       |
-| A chair may send messages to authors and reviewers and read the email log                  | Organiser and above only (`apps/api/src/messaging/messaging.controller.ts`)                                                                                                |
-| A chair may not see registrations, invoices, refunds, deadline extensions or student proof | Allowed (`apps/api/src/billing/billing.controller.ts`)                                                                                                                     |
-| A chair sees review figures but not revenue                                                | One analytics endpoint returns both (`apps/api/src/analytics/analytics.controller.ts`)                                                                                     |
-| A chair may not manage integrations or API keys                                            | Allowed, apart from invitation scopes (`apps/api/src/integrations/integration.controllers.ts`)                                                                             |
-| A reviewer may decline an assigned paper                                                   | No such action (see `ASSIGNMENT_WORKSPACE.md`)                                                                                                                             |
-| The second sign-in step covers every chair and organiser action                            | Skipped where a route asks only for membership: reading all reviews, analytics, editing or withdrawing a paper for an author, other people's invoices **Done in Phase 4.** |
-| An organisation admin sees reviewer names wherever an organiser does                       | Left out in one place (`apps/api/src/review/reviews.service.ts`)                                                                                                           |
+| Change                                                                                     | Today                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A chair may invite reviewers                                                               | Organiser and above only (`apps/api/src/review/invitations.service.ts`, `canManageConferenceReview`) **Done in Phase 4.**                                                                      |
+| A chair may send messages to authors and reviewers and read the email log                  | Organiser and above only (`apps/api/src/messaging/messaging.controller.ts`) **Email log done in Phase 4; sending a message comes with the Messages screen.**                                   |
+| A chair may not see registrations, invoices, refunds, deadline extensions or student proof | Allowed (`apps/api/src/billing/billing.controller.ts`) **Done in Phase 4.**                                                                                                                    |
+| A chair sees review figures but not revenue                                                | One analytics endpoint returns both (`apps/api/src/analytics/analytics.controller.ts`) **Done in Phase 4: `GET /analytics/reviews` for a chair; the overview with revenue is for organisers.** |
+| A chair may not manage integrations or API keys                                            | Allowed, apart from invitation scopes (`apps/api/src/integrations/integration.controllers.ts`) **Done in Phase 4.**                                                                            |
+| A reviewer may decline an assigned paper                                                   | No such action (see `ASSIGNMENT_WORKSPACE.md`) **Done in Phase 4.**                                                                                                                            |
+| The second sign-in step covers every chair and organiser action                            | Skipped where a route asks only for membership: reading all reviews, analytics, editing or withdrawing a paper for an author, other people's invoices **Done in Phase 4.**                     |
+| An organisation admin sees reviewer names wherever an organiser does                       | Left out in one place (`apps/api/src/review/reviews.service.ts`) **Done in Phase 4.**                                                                                                          |
 
 ### Found while mapping, to check separately
 

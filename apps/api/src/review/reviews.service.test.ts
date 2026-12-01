@@ -196,7 +196,7 @@ describe('review phase capabilities', () => {
       expect(JSON.stringify(result)).not.toContain('ada@example.test');
       expect(JSON.stringify(result)).not.toContain('Ada Reviewer');
     });
-    it('does not grant identity access to an organization admin alone', async () => {
+    it('shows an organisation admin the reviewer, as it does an organiser', async () => {
       paperLookup.mockResolvedValue({
         conferenceId: 'conf',
         submittedById: 'author',
@@ -209,8 +209,8 @@ describe('review phase capabilities', () => {
         'paper',
         ['ORG_ADMIN'],
       );
-      expect(result.data[0]?.reviewerName).toBeUndefined();
-      expect(result.data[0]?.reviewerEmail).toBeUndefined();
+      expect(result.data[0]?.reviewerName).toBe('Ada Reviewer');
+      expect(result.data[0]?.reviewerEmail).toBe('ada@example.test');
     });
   });
   it('does not expose hidden reviews to a chair who authored the paper', async () => {

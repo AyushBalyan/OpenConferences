@@ -32,7 +32,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { requireModule } from '../tenancy/conference-modules';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration } from './billing.mapper';
 import {
@@ -435,7 +435,7 @@ export class RegistrationsService {
       RegistrationListFilterOptions &
       RegistrationListSortOptions = {},
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to list registrations');
     }
 
@@ -614,7 +614,7 @@ export class RegistrationsService {
     version: number,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to extend deadline');
     }
 
@@ -705,7 +705,7 @@ export class RegistrationsService {
     input: ExtendEarlyBirdInput,
     roles: RoleKind[],
   ): Promise<ExtendEarlyBirdResponse> {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to extend the early-bird rate');
     }
     const until = input.earlyBirdEndsAt ? new Date(input.earlyBirdEndsAt) : null;

@@ -32,7 +32,7 @@ import {
 } from './integration.security';
 import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 type Tx = Prisma.TransactionClient;
 export type IntegrationAudit = (tx: Tx) => Promise<void>;
 export const keySelect = {
@@ -159,7 +159,7 @@ export class IntegrationStore {
           { scope: 'CONFERENCE', conferenceId: p.conferenceId },
           { scope: 'ORGANIZATION', organizationId: p.organizationId },
         ],
-        roles: { some: { role: { in: ['CHAIR', 'ORGANIZER', 'ORG_ADMIN'] } } },
+        roles: { some: { role: { in: ['ORGANIZER', 'ORG_ADMIN'] } } },
       },
       select: { id: true },
     });
@@ -169,7 +169,7 @@ export class IntegrationStore {
   }
   async context(userId: string, conferenceId: string, roles: RoleKind[]) {
     botConfig();
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Review coordination permission required');
     const c = await this.conferences.loadConference(userId, conferenceId, roles);
     requireModule(c, 'integrations');
@@ -510,9 +510,7 @@ export class IntegrationStore {
         });
         return conference &&
           user &&
-          memberships.some((m) =>
-            m.roles.some((r) => ['CHAIR', 'ORGANIZER', 'ORG_ADMIN'].includes(r.role)),
-          )
+          memberships.some((m) => m.roles.some((r) => ['ORGANIZER', 'ORG_ADMIN'].includes(r.role)))
           ? conference
           : null;
       },

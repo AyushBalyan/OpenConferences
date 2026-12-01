@@ -7,7 +7,7 @@ import { MembershipGuard } from '../common/guards/membership.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RoleGrants } from '../common/decorators/role-grants.decorator';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
-import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
+import { RequireConferenceOrganizer } from '../common/decorators/require-review-coordination.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { ConferenceService } from '../tenancy/conference.service';
 import { requireModule } from '../tenancy/conference-modules';
@@ -138,7 +138,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.listRegistrations)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   listRegistrations(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.listRegistrations, async ({ params, query }) => {
@@ -153,7 +153,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.listStudentVerifications)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   listStudentVerifications(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.listStudentVerifications, async ({ params, query }) => {
@@ -168,7 +168,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.downloadStudentVerification)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   downloadStudentVerification(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(
@@ -187,7 +187,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.reviewStudentVerification)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   reviewStudentVerification(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.reviewStudentVerification, async ({ params, body }) => {
@@ -203,7 +203,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.refundRegistration)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   refundRegistration(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.refundRegistration, async ({ params, body }) => {
@@ -219,7 +219,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.extendEarlyBird)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   extendEarlyBird(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.extendEarlyBird, async ({ params, body }) => {
@@ -234,7 +234,7 @@ export class BillingController {
   }
 
   @TsRestHandler(billingContract.extendRegistrationDeadline)
-  @RequireReviewCoordination()
+  @RequireConferenceOrganizer()
   @RequireMembership()
   extendRegistrationDeadline(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(billingContract.extendRegistrationDeadline, async ({ params, body }) => {

@@ -49,7 +49,7 @@ describe.skipIf(!url)('analytics with real local PostgreSQL and API RLS', () => 
     loadConference: () =>
       db.conference.findUniqueOrThrow({ where: { id: conf }, include: { phases: true } }),
   } as never);
-  const overview = () => service.getOverview(chair, conf, ['CHAIR']);
+  const overview = () => service.getOverview(chair, conf, ['ORGANIZER']);
   beforeAll(async () => {
     runtime.db = db;
     await db.organization.create({ data: { id: org, name: 'Analytics local fixture', slug: org } });
@@ -65,7 +65,7 @@ describe.skipIf(!url)('analytics with real local PostgreSQL and API RLS', () => 
       },
     });
     for (const [id, role] of [
-      [chair, 'CHAIR'],
+      [chair, 'ORGANIZER'],
       [reviewer, 'REVIEWER'],
       [otherReviewer, 'REVIEWER'],
     ] as const) {

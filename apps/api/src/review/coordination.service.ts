@@ -20,7 +20,7 @@ import {
   type ReviewCoordinationDto,
 } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview, canManageConferenceReview } from '../tenancy/role-hierarchy';
+import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { deriveReviewStage, minimumReviewsFor, reviewCountWarning } from './review-stage';
 import { lockReviewRound } from './rounds.service';
@@ -95,7 +95,8 @@ export class ReviewCoordinationService {
           },
         },
       });
-      const pendingInvitations = canManageConferenceReview(roles)
+      // Everyone who runs reviews may invite reviewers (decision D22).
+      const pendingInvitations = canCoordinateReview(roles)
         ? await tx.reviewerInvitation.count({
             where: { conferenceId, status: 'PENDING', revokedAt: null, expiresAt: { gt: now } },
           })

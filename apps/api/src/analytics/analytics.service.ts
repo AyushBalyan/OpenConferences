@@ -1,10 +1,13 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
 import { Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
-import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
+import type {
+  ConferenceAnalyticsOverview,
+  ConferenceReviewFigures,
+} from '@openconferences/schemas';
 import { NO_CURRENCY, effectiveReviewDeadline, reportingPairOf } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canCoordinateReview, canRunConference } from '../tenancy/role-hierarchy';
 import { minimumReviewsFor } from '../review/review-stage';
 
 const TOP_NAMES = 12;
@@ -358,13 +361,42 @@ export function aggregateRevenueReports(
 @Injectable()
 export class AnalyticsService {
   constructor(private readonly conferences: ConferenceService) {}
+  /** Everything, including registrations and revenue: for the people who run the conference. */
   async getOverview(
     userId: string,
     conferenceId: string,
     roles: RoleKind[],
   ): Promise<ConferenceAnalyticsOverview> {
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Insufficient permissions to view analytics');
+    return this.compute(userId, conferenceId, roles);
+  }
+
+  /** Papers, reviews and decisions only: for everyone who runs reviews (decision D22). */
+  async getReviewFigures(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+  ): Promise<ConferenceReviewFigures> {
+    if (!canCoordinateReview(roles))
+      throw new ForbiddenException('Insufficient permissions to view review figures');
+    const all = await this.compute(userId, conferenceId, roles);
+    return {
+      conferenceId: all.conferenceId,
+      submissions: all.submissions,
+      reviews: all.reviews,
+      decisions: all.decisions,
+      authors: all.authors,
+      institutions: all.institutions,
+      computedAt: all.computedAt,
+    };
+  }
+
+  private async compute(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+  ): Promise<ConferenceAnalyticsOverview> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     const feeSchedule = (conference.feeSchedule ?? {}) as RevenueSchedule;
     const tenant = { userId, conferenceId, organizationId: conference.organizationId };

@@ -155,7 +155,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
   );
 
   const list = (options: Parameters<RegistrationsService['listRegistrations']>[3] = {}) =>
-    registrations.listRegistrations(chairId, conferenceId, ['CHAIR'], options);
+    registrations.listRegistrations(chairId, conferenceId, ['ORGANIZER'], options);
   const keys = (result: { data: Array<{ id: string }> }) =>
     result.data.map((row) => fixtures.find((fixture) => fixture.id === row.id)?.key).sort();
 
@@ -225,7 +225,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
         });
       }
       for (const [id, name, role] of [
-        [chairId, 'Test Chair', 'CHAIR'],
+        [chairId, 'Test Chair', 'ORGANIZER'],
         [authorId, 'Test Author', 'AUTHOR'],
       ] as const) {
         await tx.user.create({ data: { id, name, email: `${id}@example.test` } });
@@ -492,7 +492,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
   describe('early-bird extension for selected papers', () => {
     const extend = (registrationIds: string[], earlyBirdEndsAt: string | null) =>
       registrations.extendEarlyBird(chairId, conferenceId, { registrationIds, earlyBirdEndsAt }, [
-        'CHAIR',
+        'ORGANIZER',
       ]);
     const stored = (key: string) =>
       db.registration.findUniqueOrThrow({ where: { id: byKey[key]!.id } });
@@ -582,7 +582,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
   });
 
   it('lists the verification with the paper it belongs to', async () => {
-    const result = await verifications.listPending(chairId, conferenceId, ['CHAIR']);
+    const result = await verifications.listPending(chairId, conferenceId, ['ORGANIZER']);
     expect(result.data).toHaveLength(1);
     expect(result.data[0]).toMatchObject({
       id: verificationId,
@@ -599,7 +599,9 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
     for (const action of ['REJECT', 'CLARIFY'] as const) {
       for (const note of [undefined, '   ']) {
         await expect(
-          verifications.review(chairId, conferenceId, verificationId, { action, note }, ['CHAIR']),
+          verifications.review(chairId, conferenceId, verificationId, { action, note }, [
+            'ORGANIZER',
+          ]),
         ).rejects.toMatchObject({ status: 400 });
       }
     }
@@ -619,7 +621,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
       conferenceId,
       verificationId,
       { action: 'REJECT', note: 'The ID has expired.' },
-      ['CHAIR'],
+      ['ORGANIZER'],
     );
     // The author is emailed the reason, as the confirmation dialog promises.
     expect(published.at(-1)).toEqual({
@@ -677,7 +679,7 @@ describe.skipIf(!url)('registration list and student verification in real Postgr
       status: 403,
     });
     const plain = await botReads.analyticsOverview(botKey('analytics:read'));
-    expect(getOverview).toHaveBeenLastCalledWith(chairId, conferenceId, ['CHAIR']);
+    expect(getOverview).toHaveBeenLastCalledWith(chairId, conferenceId, ['ORGANIZER']);
     expect(plain.registrations.paid).toBe(1);
     expect(plain.institutions).toHaveLength(1);
     expect(plain.authors).toEqual([]);

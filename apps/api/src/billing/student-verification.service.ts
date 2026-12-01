@@ -28,7 +28,7 @@ import { AuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { requireModule } from '../tenancy/conference-modules';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration, mapStudentVerification } from './billing.mapper';
 import { parseFeeSchedule, resolveMatrixAmount } from './fee-resolver';
@@ -180,7 +180,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
     options: CursorPaginationOptions = {},
   ): Promise<StudentVerificationListDto> {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to view verifications');
     }
 
@@ -236,7 +236,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
     disposition: 'attachment' | 'inline' = 'attachment',
   ) {
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Only organizers and chairs can download student documents');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     requireModule(conference, 'studentRate');
@@ -274,7 +274,7 @@ export class StudentVerificationService {
     input: ReviewVerificationInput,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to review verifications');
     }
 

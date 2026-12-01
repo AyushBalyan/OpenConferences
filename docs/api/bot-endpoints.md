@@ -44,7 +44,7 @@ Start with `GET /capabilities` and inspect the effective `scopes`. Permissions m
 - `finance:read`: revenue totals inside the analytics overview; also requires `analytics:read`.
 - `registrations:read`: the registration list with billing name, email, country and affiliation. Postal addresses and tax ids are never returned.
 
-The dashboard selects dependency scopes together. Invitation permissions additionally require an **organizer or organization-admin authorizer with MFA**. A chair alone cannot grant, issue, or use invitation-link permissions. The human authorizer must retain the required role, MFA, and active account.
+The dashboard selects dependency scopes together. Every permission requires an **organizer or organization-admin authorizer with MFA**. A chair cannot create an integration or use its keys (redesign decision D22). The human authorizer must retain the required role, MFA, and active account.
 
 For all reviewer invitation, reviewer lookup, paper lookup, and assignment operations, the combined scope set is:
 
