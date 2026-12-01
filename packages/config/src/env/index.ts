@@ -77,6 +77,9 @@ const baseEnvSchema = z.object({
   // Browser tests sign in many times a minute from one address. This lifts the
   // per-minute limits on sign-in requests for them; it is ignored in production.
   AUTH_RELAX_RATE_LIMITS: z.enum(['true', 'false']).default('false'),
+  // Local development and the browser tests have no payment provider. This
+  // gives them a test checkout that moves no money; it is ignored in production.
+  PAYMENTS_TEST_CHECKOUT: z.enum(['true', 'false']).default('false'),
   MAIL_FROM: z
     .string()
     .refine(
@@ -189,6 +192,8 @@ export type AppConfig = {
   billing: {
     additionalGraceDays: number;
     webhookReplayWindowSeconds: number;
+    /** True only in local development and browser tests: a checkout that moves no money. */
+    testCheckout: boolean;
   };
   outreach: {
     provider: 'log' | 'ses' | 'resend';
@@ -346,6 +351,7 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
     billing: {
       additionalGraceDays: data.REGISTRATION_ADDITIONAL_GRACE_DAYS,
       webhookReplayWindowSeconds: data.PAYMENT_WEBHOOK_REPLAY_WINDOW_SECONDS,
+      testCheckout: data.PAYMENTS_TEST_CHECKOUT === 'true' && data.NODE_ENV !== 'production',
     },
     outreach: buildOutreachConfig(data),
     isDev: data.NODE_ENV === 'development',

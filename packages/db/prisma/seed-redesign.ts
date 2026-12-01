@@ -81,6 +81,34 @@ async function main(): Promise<void> {
       });
     }
 
+    // Registration is switched on with invented fees, so an accepted paper can
+    // be registered and paid for with the test checkout. Everything else stays
+    // at the product's defaults.
+    const modules = new Set(conference.modules);
+    const deadline = new Date(Date.now() + (OPEN_FOR_DAYS + 20) * DAY_MS);
+    if (
+      !modules.has('registration') ||
+      !conference.registrationDueAt ||
+      conference.registrationDueAt.getTime() < Date.now() + 7 * DAY_MS
+    ) {
+      conference = await tx.conference.update({
+        where: { id: conference.id },
+        data: {
+          modules: [...modules.add('registration')],
+          registrationDueAt: deadline,
+          feeSchedule: {
+            currency: 'EUR',
+            earlyBirdEndsAt: new Date(Date.now() + OPEN_FOR_DAYS * DAY_MS).toISOString(),
+            registrationDeadlineAt: deadline.toISOString(),
+            matrix: {
+              REGULAR: { EARLY: 12000, REGULAR: 15000 },
+              STUDENT: { EARLY: 6000, REGULAR: 8000 },
+            },
+          },
+        },
+      });
+    }
+
     // A date for final versions, so an accepted paper can take one.
     const finalVersionSoon =
       !conference.cameraReadyDueAt ||

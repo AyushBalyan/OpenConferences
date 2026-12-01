@@ -1,4 +1,5 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { getConfig } from '@openconferences/config/env';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CreateOrderInput,
@@ -21,13 +22,16 @@ type PendingMockOrder = {
 
 const refunds = new Map<string, RefundResult>();
 const pendingOrders = new Map<string, PendingMockOrder>();
+/** Test checkouts that were confirmed in a browser: payment id to order id. */
+const checkouts = new Map<string, string>();
 
 @Injectable()
 export class MockPaymentProvider implements PaymentProvider {
   readonly name = 'mock';
 
   async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
-    const orderId = `order_mock_${randomUUID()}`;
+    // Letters and digits only after "order_", the shape the verify route accepts.
+    const orderId = `order_mock${randomUUID().replace(/-/g, '')}`;
     pendingOrders.set(orderId, {
       orderId,
       amountMinor: input.amountMinor,
@@ -89,13 +93,35 @@ export class MockPaymentProvider implements PaymentProvider {
     return 'mock_key_id';
   }
 
-  /** The mock has no checkout in a browser, so there is never a result to trust. */
-  verifyCheckoutSignature(): boolean {
-    return false;
+  /**
+   * The mock has no provider behind it, so normally there is no result to
+   * trust. With the test checkout switched on (local development and browser
+   * tests, never production) the app shows its own "test payment" step and
+   * reports it with a checksum of the order and payment ids. That is not a
+   * secret: it only keeps the shape of a real provider's answer.
+   */
+  verifyCheckoutSignature(orderId: string, paymentId: string, signature: string): boolean {
+    if (!getConfig().billing.testCheckout) return false;
+    if (!pendingOrders.has(orderId)) return false;
+    if (signature !== testCheckoutSignature(orderId, paymentId)) return false;
+    checkouts.set(paymentId, orderId);
+    return true;
   }
 
   async fetchPayment(paymentId: string): Promise<ProviderPaymentRecord> {
-    throw new NotFoundException(`The mock provider holds no payment ${paymentId}`);
+    const order = pendingOrders.get(checkouts.get(paymentId) ?? '');
+    if (!order || !getConfig().billing.testCheckout) {
+      throw new NotFoundException(`The mock provider holds no payment ${paymentId}`);
+    }
+    return {
+      id: paymentId,
+      order_id: order.orderId,
+      amount: order.amountMinor,
+      currency: order.currency,
+      status: 'captured',
+      captured: true,
+      created_at: Math.floor(Date.now() / 1000),
+    };
   }
 
   /** Mock payments are captured only through its webhook. */
@@ -157,7 +183,13 @@ export class MockPaymentProvider implements PaymentProvider {
   }
 }
 
+/** What the app's test payment step sends as its "signature". */
+export function testCheckoutSignature(orderId: string, paymentId: string): string {
+  return createHash('sha256').update(`${orderId}|${paymentId}`).digest('hex');
+}
+
 export function resetMockPaymentProvider(): void {
   pendingOrders.clear();
+  checkouts.clear();
   refunds.clear();
 }

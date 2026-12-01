@@ -13,7 +13,7 @@ export class PaymentProviderRegistry {
 
   resolve(_organizationId?: string, _currency?: string): PaymentProvider {
     const config = getConfig();
-    if (config.isTest) {
+    if (config.isTest || config.billing.testCheckout) {
       return this.mock;
     }
     if (!config.razorpay.keyId || !config.razorpay.keySecret) {
@@ -33,7 +33,7 @@ export class PaymentProviderRegistry {
 
   getKeyId(): string {
     const config = getConfig();
-    if (config.isTest || !config.razorpay.keyId) {
+    if (config.isTest || config.billing.testCheckout || !config.razorpay.keyId) {
       return 'mock_key_id';
     }
     return this.razorpay.getKeyId();

@@ -27,12 +27,14 @@ import {
   type SectionId,
   type StageFacts,
 } from '@/lib/paper-stage';
+import type { Registration } from '@/lib/registration';
 import { megabytes, pdfProblem, type Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { uploadPaperPdf } from '@/lib/upload';
 import { useConference } from '@/shell/conference-shell';
 import { useMe } from '@/shell/session';
 import flow from '@/flow/flow.module.css';
+import { RegistrationSection } from './registration';
 import styles from './papers.module.css';
 
 type Decision = z.infer<typeof decisionSchema>;
@@ -81,9 +83,16 @@ interface Loaded {
   rebuttal: Rebuttal | null;
   /** False when the response cannot be read by this person, such as a co-author who is not corresponding. */
   rebuttalReadable: boolean;
+  /** The paper's registration, when the conference takes registrations and has opened one. */
+  registration: Registration | null;
 }
 
-function usePaperPage(conferenceId: string, paperId: string, responseOn: boolean) {
+function usePaperPage(
+  conferenceId: string,
+  paperId: string,
+  responseOn: boolean,
+  registrationOn: boolean,
+) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -127,12 +136,18 @@ function usePaperPage(conferenceId: string, paperId: string, responseOn: boolean
         if (answer.status === 200) rebuttal = answer.body;
         else if (answer.status === 403) rebuttalReadable = false;
       }
-      setLoaded({ paper, decision, reviews, rebuttal, rebuttalReadable });
+      // "Not found" means the conference has not opened registration for this paper.
+      let registration: Registration | null = null;
+      if (registrationOn && decision?.outcome === 'ACCEPT') {
+        const answer = await api.billing.getRegistration({ params });
+        if (answer.status === 200) registration = answer.body;
+      }
+      setLoaded({ paper, decision, reviews, rebuttal, rebuttalReadable, registration });
       setProblem(null);
     } catch (error) {
       setProblem(problemText(error, "We couldn't open this paper."));
     }
-  }, [conferenceId, paperId, responseOn, router]);
+  }, [conferenceId, paperId, responseOn, registrationOn, router]);
 
   useEffect(() => {
     void load();
@@ -783,7 +798,12 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
   const conference = useConference();
   const me = useMe();
   const modules = conference.modules;
-  const { loaded, problem, reload } = usePaperPage(conferenceId, paperId, modules.authorResponse);
+  const { loaded, problem, reload } = usePaperPage(
+    conferenceId,
+    paperId,
+    modules.authorResponse,
+    modules.registration,
+  );
 
   // A link from an email names the section it is about; go there once the page is drawn.
   const jumped = useRef(false);
@@ -805,7 +825,7 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
     );
   }
 
-  const { paper, decision, reviews, rebuttal, rebuttalReadable } = loaded;
+  const { paper, decision, reviews, rebuttal, rebuttalReadable, registration } = loaded;
   const timeZone = conference.timeZone ?? null;
   const now = new Date();
   const authors = [...(paper.authorships ?? [])].sort((a, b) => a.order - b.order);
@@ -833,7 +853,12 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
     finalVersionIn: scanOf(paper.cameraReadyVersion) === 'CLEAN',
     responseOpen: responseOpen && corresponding,
     responseDueAt,
-    registration: null,
+    registration: registration
+      ? {
+          status: registration.status,
+          deadlineAt: registration.additionalGraceUntil ?? registration.deadlineAt,
+        }
+      : null,
     modules: {
       revisions: modules.revisions,
       finalVersions: modules.finalVersions,
@@ -920,6 +945,17 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
           open={responseOpen}
           corresponding={corresponding}
           dueAt={responseDueAt}
+          timeZone={timeZone}
+          reload={reload}
+        />
+      ) : null}
+
+      {isAuthor && modules.registration && decision?.outcome === 'ACCEPT' && !isWithdrawn(paper) ? (
+        <RegistrationSection
+          paper={paper}
+          registration={registration}
+          studentRate={modules.studentRate}
+          conferenceName={conference.name}
           timeZone={timeZone}
           reload={reload}
         />

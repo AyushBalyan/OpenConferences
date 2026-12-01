@@ -169,12 +169,38 @@ test('an author asked to revise writes a note that is kept, and uploads the revi
   await expect(nextStep(page).getByText('Nothing for you to do right now')).toBeVisible();
 });
 
-test('an accepted author uploads the final version', async ({ browser }) => {
+test('an accepted author registers, pays, and uploads the final version', async ({ browser }) => {
   const page = await asAuthor(browser);
-  await page.goto(`/c/${conferenceId}/papers/${papers.accept}#final-version`);
+  // A link that names a section lands on it.
+  await page.goto(`/c/${conferenceId}/papers/${papers.accept}#registration`);
   await expect(section(page, 'Decision').getByText('Accepted', { exact: true })).toBeVisible();
-  await expect(nextStep(page).getByText('Upload the final version')).toBeVisible();
+  await expect(nextStep(page).getByText('Register and pay')).toBeVisible();
 
+  // Billing details first. The author's name is offered; the rest is asked for.
+  const registration = section(page, 'Registration');
+  const save = registration.getByRole('button', { name: 'Save and continue' });
+  await expect(registration.getByLabel('Name on the invoice')).toHaveValue(author.name);
+  await expect(save).toBeDisabled();
+  await registration.getByLabel('Affiliation').fill('Harbour Institute');
+  await registration.getByLabel('Billing address').fill('1 Quay Street, Rotterdam');
+  await registration.getByLabel('Country').selectOption('NL');
+  await save.click();
+
+  // Then the amount, and the payment. No provider is set up here, so the app
+  // shows its test payment, which moves no money.
+  await expect(registration.getByText('To pay')).toBeVisible();
+  await expect(registration.getByText(/120[.,]00/)).toBeVisible();
+  await expect(registration.getByText('Early rate')).toBeVisible();
+  await registration.getByRole('button', { name: 'Pay now' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'No money moves' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Complete the test payment' }).click();
+  await expect(registration.getByText('This paper is registered')).toBeVisible();
+  await expect(registration.getByText('1 Quay Street, Rotterdam')).toBeVisible();
+  await expect(registration.getByRole('button', { name: 'Pay now' })).toHaveCount(0);
+
+  // With registration done, the final version is what is left.
+  await expect(nextStep(page).getByText('Upload the final version')).toBeVisible();
   const final = section(page, 'Final version');
   await final
     .locator('input[type="file"]')
@@ -184,6 +210,14 @@ test('an accepted author uploads the final version', async ({ browser }) => {
   await expect(final.getByText('final.pdf')).toBeVisible();
   await expect(nextStep(page).getByText('You are all set')).toBeVisible();
   await expect(final.getByRole('button', { name: 'Replace the final version' })).toBeVisible();
+
+  // The invoice is made in the background and then offered.
+  await expect(async () => {
+    await page.reload();
+    await expect(registration.getByRole('button', { name: /^Open invoice / })).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 60_000 });
 });
 
 test('an author withdraws a paper that is not in review yet, with a reason', async ({
