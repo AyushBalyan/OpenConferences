@@ -1,5 +1,5 @@
 import { createAuthClient } from 'better-auth/react';
-import { emailOTPClient } from 'better-auth/client/plugins';
+import { emailOTPClient, twoFactorClient } from 'better-auth/client/plugins';
 import { apiBaseUrl } from './api';
 
 /**
@@ -10,7 +10,7 @@ import { apiBaseUrl } from './api';
 export const authClient = createAuthClient({
   baseURL: `${apiBaseUrl}/auth`,
   fetchOptions: { credentials: 'include' },
-  plugins: [emailOTPClient()],
+  plugins: [emailOTPClient(), twoFactorClient()],
 });
 
 /** The message to show for a failed sign-in step, in the product's own words. */

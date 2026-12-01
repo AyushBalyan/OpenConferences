@@ -1,19 +1,11 @@
 'use client';
 
-import Link from 'next/link';
-import {
-  Badge,
-  Button,
-  ButtonLink,
-  EmptyState,
-  Message,
-  PageHeader,
-  SectionCard,
-} from '@/components';
+import { Badge, ButtonLink, EmptyState, Message, PageHeader, SectionCard } from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { landingPath, rolesInWords } from './nav';
-import { SignedIn, useMe, useSignOut } from './session';
+import { SignedIn, useMe } from './session';
+import { TopBar } from './top-bar';
 import shell from './shell.module.css';
 
 interface Card {
@@ -26,7 +18,6 @@ interface Card {
 
 function Conferences() {
   const me = useMe();
-  const signOut = useSignOut();
   const loaded = useLoad(async (): Promise<Card[]> => {
     const dashboard = expectStatus(
       await api.auth.dashboard(),
@@ -62,19 +53,7 @@ function Conferences() {
 
   return (
     <div className={shell.frame}>
-      <header className={shell.bar}>
-        <div className={shell.barGroup}>
-          <Link href="/" className={shell.home} aria-current="page">
-            Home
-          </Link>
-        </div>
-        <div className={shell.barGroup}>
-          <span className={shell.who}>{me.name}</span>
-          <Button kind="quiet" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-      </header>
+      <TopBar onHome />
       <main className={shell.main}>
         <div className={shell.column}>
           <PageHeader title="Your conferences" lead={`Signed in as ${me.email}`} />

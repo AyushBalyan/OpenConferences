@@ -10,7 +10,10 @@
 #   - tests, which may use any invented example;
 #   - packages/schemas/src/fee-local-price.ts, the one file allowed to name a
 #     country and currency so the current web app keeps working (plan
-#     decision 5).
+#     decision 5);
+#   - the Privacy and Terms pages of apps/web-v2, carried over as they are:
+#     they name the country whose law governs the product and where its
+#     database is, which is a fact about the operator, not about a customer.
 # Add a name here when a new customer's name turns up in an audit.
 set -euo pipefail
 
@@ -24,7 +27,7 @@ matches="$(
     packages/config/src packages/contracts/src packages/db/src packages/schemas/src \
     packages/db/prisma/seed.ts packages/db/prisma/seed-redesign.ts \
     --include='*.ts' --include='*.tsx' --include='*.mjs' 2>/dev/null |
-    grep -vE '\.test\.tsx?:|/fee-local-price\.ts:' || true
+    grep -vE '\.test\.tsx?:|/fee-local-price\.ts:|/web-v2/src/app/(privacy|terms)/page\.tsx:' || true
 )"
 
 if [ -n "$matches" ]; then

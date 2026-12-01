@@ -143,7 +143,7 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
       },
     },
     rateLimit: {
-      enabled: !config.isTest,
+      enabled: !config.isTest && !config.auth.relaxRateLimits,
       storage: 'secondary-storage',
       customRules: {
         '/sign-in/email': {

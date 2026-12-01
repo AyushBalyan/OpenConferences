@@ -60,6 +60,15 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 | `REGISTRATION_ADDITIONAL_GRACE_DAYS`                       | Conference setting `registration.graceDays`. Used as the fallback until a conference sets its own (`apps/api/src/tenancy/conference-settings.ts`) | Done in step 2b; copy the value and remove the variable at cutover                                                                                                                       |
 | The time zone fixed in `packages/db/src/invoice-number.ts` | Organisation time zone                                                                                                                            | Done in step 10b. The migration gives organisations that have issued invoices the time zone they were numbered in, and pins their conferences to UTC so emails do not change             |
 
+## Set for the new app before the day
+
+`apps/web-v2` reads these when it is built. Until they are set, the screens say "OpenConferences" and show a placeholder address.
+
+- `NEXT_PUBLIC_PRODUCT_NAME`: what the product is called, shown on Privacy and Terms.
+- `NEXT_PUBLIC_SUPPORT_EMAIL`: the address Privacy and Terms tell people to write to.
+- `NEXT_PUBLIC_WEB_URL`: the address people open the product at, named in Privacy and Terms.
+
+Privacy and Terms were carried over word for word, with the product's name and contact address replaced by these settings. Have the text read again once the name is final.
 ## Email wording the existing organisation keeps
 
 Every organisation that existed before Phase 2 holds its own copy of each platform email, so nothing it sends changed. That includes the reviewer invitation: the platform's invitation now greets the person by name, or with "Hello,", and describes the one-click acceptance (decision D20), but the existing organisation still sends its copy, which begins "Dear Professor,". To take the new wording after cutover, remove that organisation's copy of `reviewer.invitation`, or edit it.
