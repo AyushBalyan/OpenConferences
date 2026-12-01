@@ -201,17 +201,18 @@ describe('platform notification templates', () => {
     );
     expect(template).toBeTruthy();
     expect(template?.bodyHtml).toContain('How to accept');
-    expect(template?.bodyHtml).toContain('Open the invitation link below.');
-    expect(template?.bodyHtml).toContain('choose a name and password');
-    expect(template?.bodyHtml).toContain('Dear Professor,');
+    expect(template?.bodyHtml).toContain('It signs you in with this email address');
+    expect(template?.bodyHtml).toContain('A password is optional.');
+    // The greeting is filled in when the email is sent: by name, or "Hello," (decision D20).
+    expect(template?.bodyHtml).toContain('{{greeting}}');
+    expect(template?.bodyHtml).not.toContain('Dear Professor');
+    expect(template?.variables).toContain('greeting');
     // Only the invitation calls its steps "How to accept".
     expect(
       PLATFORM_NOTIFICATION_TEMPLATES.filter((row) => row.bodyHtml.includes('How to accept')),
     ).toHaveLength(1);
-    expect(template?.bodyHtml).toContain(
-      'the dashboard may appear empty at first. Please wait until a paper is assigned to you.',
-    );
-    expect(template?.bodyText).toContain('1. Open the invitation link below.');
+    expect(template?.bodyHtml).not.toContain('dashboard may appear empty');
+    expect(template?.bodyText).toContain('1. Press “Accept invitation” below.');
   });
 
   it('thanks the reviewer after a review is submitted', () => {

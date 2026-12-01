@@ -8,8 +8,10 @@ type DbClient = Pick<PrismaClient, 'notificationTemplate'>;
  * The version the platform templates in `notification-templates.ts` are
  * stored as. Raise it with every change to their wording, together with a
  * migration that writes the new version (see 20261129210000_neutral_email_wording).
+ * A migration may write only the emails that changed; the others stay at the
+ * version they were last written as.
  */
-export const PLATFORM_TEMPLATE_VERSION = 3;
+export const PLATFORM_TEMPLATE_VERSION = 4;
 
 /** Upsert platform default notification templates (current version, active). */
 export async function syncPlatformNotificationTemplates(client: DbClient): Promise<void> {

@@ -13,6 +13,8 @@ import {
   type SessionUser,
   type TestConference,
 } from '../kit/index.ts';
+import { ensureNotificationTemplates } from '../helpers/notifications.ts';
+import { lastTestNotifications } from '../../src/messaging/notification.service.ts';
 
 const base = getConfig().api.basePath;
 const web = new URL(getConfig().webUrl).origin;
@@ -221,6 +223,38 @@ describe('Accepting reviewer invitations', () => {
       const location = res.headers.location ?? '';
       expect(location).not.toContain('INVITATION_');
     });
+  });
+
+  it('greets an invited person by name when they have one, and plainly when they do not', async () => {
+    await ensureNotificationTemplates();
+    const emailed = async (email: string) => {
+      const res = await request(app.getHttpServer())
+        .post(`${base}/conferences/${first.id}/reviewer-invitations`)
+        .set('Cookie', organiserA.cookie)
+        .send({ email, delivery: 'EMAIL' });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      const sent = lastTestNotifications.filter(
+        (mail) => mail.templateKey === 'reviewer.invitation' && mail.to === email,
+      );
+      expect(sent).toHaveLength(1);
+      return sent[0]!.html;
+    };
+
+    const known = address('named');
+    await createUserWithSession(app, known, 'Professor Mira Castell');
+    const toKnown = await emailed(known);
+    expect(toKnown).toContain('Dear Mira Castell,');
+
+    const toStranger = await emailed(address('stranger'));
+    expect(toStranger).toContain('Hello,');
+    expect(toStranger).not.toContain('Dear');
+
+    for (const html of [toKnown, toStranger]) {
+      expect(html).not.toContain('Dear Professor,');
+      expect(html).not.toContain('{{');
+      expect(html).toContain('A password is optional.');
+      expect(html).not.toContain('may appear empty');
+    }
   });
 
   it('gives an invitation the lifetime its conference has chosen', async () => {
