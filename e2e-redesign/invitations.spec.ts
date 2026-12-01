@@ -38,7 +38,7 @@ async function invite(browser: Browser) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
   await page
-    .getByLabel('Code')
+    .getByLabel('Code', { exact: true })
     .fill(await emailedCode('auth.mfa_otp', 'organiser@example.org', asked));
   await page.getByRole('button', { name: 'Sign in' }).click();
   const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
@@ -83,7 +83,9 @@ async function createAccount(page: Page, name: string, email: string) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
-  await page.getByLabel('Code').fill(await emailedCode('auth.email_verify', email, started));
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.email_verify', email, started));
   await page.getByRole('button', { name: 'Confirm' }).click();
 }
 
@@ -138,6 +140,7 @@ test('a shared invitation link asks for an account with the invited address', as
     page.getByRole('heading', { name: 'Sign in to accept your invitation' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Create an account' }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await createAccount(page, 'Bela Kovacs', address('shared'));
 
   // Back on the invitation, which is now accepted. The name is known, so it is not asked for.
@@ -148,9 +151,10 @@ test('a shared invitation link asks for an account with the invited address', as
   // Signing in from the same link later works too.
   await page.goto('/');
   await page.getByRole('button', { name: 'Bela Kovacs' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.goto(issued.shared.shared);
-  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.getByLabel('Email').fill(address('shared'));
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
