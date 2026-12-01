@@ -37,7 +37,8 @@ import { invitationLinks, lockInvitationEmails } from './invitation-links';
 
 /** A refusal the screens can explain: a sentence, and a code that names the reason. */
 function refused(code: InvitationProblemCode, detail: string, status: 403 | 404 | 409 = 409) {
-  const body = { detail, code };
+  // `message` keeps the sentence on the error itself, for logs and for callers inside the API.
+  const body = { message: detail, detail, code };
   if (status === 403) return new ForbiddenException(body);
   if (status === 404) return new NotFoundException(body);
   return new ConflictException(body);
