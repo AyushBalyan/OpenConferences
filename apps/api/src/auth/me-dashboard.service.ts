@@ -9,7 +9,6 @@ import {
 import type { MeDashboard } from '@openconferences/schemas';
 import { effectiveReviewDeadline, effectiveConferenceStatus } from '@openconferences/schemas';
 import { effectiveRolesForConference, mergeRolesByConference } from '../tenancy/membership-roles';
-import { maxRoleRank } from '../tenancy/role-hierarchy';
 
 const ORGANIZER_SURFACE_ROLES: RoleKind[] = ['ORGANIZER', 'ORG_ADMIN', 'CHAIR', 'PLATFORM_ADMIN'];
 const CREATE_CONFERENCE_ROLES: RoleKind[] = ['ORG_ADMIN', 'PLATFORM_ADMIN'];
@@ -104,8 +103,10 @@ export class MeDashboardService {
         };
       });
 
-    const organizerConferences = conferenceSummaries.filter(
-      (conference) => maxRoleRank(conference.myRoles) >= maxRoleRank(ORGANIZER_SURFACE_ROLES),
+    // Any of these roles is enough. Comparing against the highest of them
+    // listed a conference only for a platform admin.
+    const organizerConferences = conferenceSummaries.filter((conference) =>
+      conference.myRoles.some((role) => ORGANIZER_SURFACE_ROLES.includes(role)),
     );
 
     const authorConferences = conferenceSummaries.filter((conference) =>
