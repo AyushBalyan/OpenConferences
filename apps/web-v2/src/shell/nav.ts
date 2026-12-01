@@ -60,7 +60,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     roles: ['REVIEWER'],
     section: 'reviews',
     group: 'mine',
-    built: false,
+    built: true,
   },
   {
     key: 'overview',
