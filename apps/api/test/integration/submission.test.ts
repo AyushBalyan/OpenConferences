@@ -1197,6 +1197,19 @@ describe('Paper submission integration', () => {
       expect(paper?.currentVersionId).toBeTruthy();
     });
 
+    it('clears the saved draft of the note when the revision is uploaded', async () => {
+      const { paperId } = await seedRevisionPaper({});
+      const saved = await request(app.getHttpServer())
+        .put(`/api/v1/conferences/${confId}/papers/${paperId}/revision-note`)
+        .set('Cookie', authorCookie)
+        .send({ note: 'What we changed.' });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      expect((await uploadRevision(paperId, authorCookie)).status).toBe(201);
+      expect(
+        (await prisma.paper.findUniqueOrThrow({ where: { id: paperId } })).revisionNoteDraft,
+      ).toBeNull();
+    });
+
     it('rejects another revision once the next cycle is open', async () => {
       const { paperId } = await seedRevisionPaper({});
       expect((await uploadRevision(paperId, authorCookie, 'revision-v1.pdf')).status).toBe(201);
