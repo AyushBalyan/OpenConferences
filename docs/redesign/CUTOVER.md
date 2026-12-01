@@ -13,10 +13,11 @@ Ground rule 2.3 is why this list exists: a destructive change happens in two ste
 
 ## Safe to leave
 
-| What                                | Where                              | Why                                                                                                                          |
-| ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| The rule that skips Vercel previews | `apps/web/vercel.json`             | It names the `redesign` and `rd/` branches only, so it does nothing on `main` (D13)                                          |
-| `AUTH_RELAX_RATE_LIMITS`            | `packages/config/src/env/index.ts` | It lifts the per-minute sign-in limits for the browser tests. The API ignores it in production, and it must not be set there |
+| What                                | Where                              | Why                                                                                                                                             |
+| ----------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| The rule that skips Vercel previews | `apps/web/vercel.json`             | It names the `redesign` and `rd/` branches only, so it does nothing on `main` (D13)                                                             |
+| `PAYMENTS_TEST_CHECKOUT`            | `packages/config/src/env/index.ts` | It gives local development and the browser tests a checkout that moves no money. The API ignores it in production, and it must not be set there |
+| `AUTH_RELAX_RATE_LIMITS`            | `packages/config/src/env/index.ts` | It lifts the per-minute sign-in limits for the browser tests. The API ignores it in production, and it must not be set there                    |
 
 ## Email links that the new app forwards
 
@@ -81,6 +82,7 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 - `NEXT_PUBLIC_WEB_URL`: the address people open the product at, named in Privacy and Terms.
 
 Privacy and Terms were carried over word for word, with the product's name and contact address replaced by these settings. Have the text read again once the name is final.
+
 ## Email wording the existing organisation keeps
 
 Every organisation that existed before Phase 2 holds its own copy of each platform email, so nothing it sends changed. That includes the reviewer invitation: the platform's invitation now greets the person by name, or with "Hello,", and describes the one-click acceptance (decision D20), but the existing organisation still sends its copy, which begins "Dear Professor,". To take the new wording after cutover, remove that organisation's copy of `reviewer.invitation`, or edit it.

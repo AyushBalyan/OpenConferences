@@ -75,7 +75,8 @@ export function SignedIn({ children }: { children: ReactNode }) {
   const me = useLoad(async (): Promise<Me | null> => {
     const result = await api.auth.me();
     if (result.status === 401) {
-      router.replace(signInAddress(`${pathname}${window.location.search}`));
+      // The part after "#" names a section of the page, as links in emails do.
+      router.replace(signInAddress(`${pathname}${window.location.search}${window.location.hash}`));
       return null;
     }
     const profile = expectStatus(result, 200, "We couldn't check who is signed in.");

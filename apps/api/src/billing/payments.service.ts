@@ -261,7 +261,6 @@ export class PaymentsService {
       tx.payment.findFirst({
         where: {
           registrationId: registration.id,
-          provider: 'razorpay',
           providerOrderId: input.razorpay_order_id,
         },
       }),
@@ -292,7 +291,7 @@ export class PaymentsService {
     }
     const captured = entity.status === 'captured' && entity.captured === true;
     if (captured) {
-      await this.processCapture('razorpay', {
+      await this.processCapture(payment.provider, {
         eventType: 'payment.captured',
         orderId: entity.order_id,
         paymentId: entity.id,
