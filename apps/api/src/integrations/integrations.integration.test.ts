@@ -1392,6 +1392,26 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
     expect(await owner.reviewerInvitation.count({ where: { conferenceId: conf } })).toBe(count);
     expect(sendInvitationMail).not.toHaveBeenCalled();
   });
+  it('gives a generated invitation the lifetime the conference has chosen', async () => {
+    const before = await owner.conference.findUniqueOrThrow({ where: { id: conf } });
+    await owner.conference.update({ where: { id: conf }, data: { invitationLifetimeDays: 14 } });
+    try {
+      const r = await invite({ requestId: id(), emails: [`lifetime-${id()}@example.com`] });
+      expect(r.status).toBe(201);
+      const saved = await owner.reviewerInvitation.findUniqueOrThrow({
+        where: { id: r.body.data[0].id },
+      });
+      const days = (saved.expiresAt.getTime() - saved.createdAt.getTime()) / 86400000;
+      expect(days).toBeGreaterThan(13.99);
+      expect(days).toBeLessThan(14.01);
+    } finally {
+      await owner.conference.update({
+        where: { id: conf },
+        data: { invitationLifetimeDays: before.invitationLifetimeDays },
+      });
+    }
+  });
+
   it('supports the maximum batch and overlapping concurrent integrations without duplicate pending invitations', async () => {
     const g = await store.create(inviteContext, {
       name: 'Second invitation bot',

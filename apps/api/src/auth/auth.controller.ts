@@ -1,6 +1,8 @@
 import { All, Controller, HttpException, HttpStatus, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { toNodeHandler } from 'better-auth/node';
+import { getConfig } from '@openconferences/config/env';
+import { invitationLinkProblem, type InvitationLinkProblem } from '../review/invitation-links';
 import { AuthService } from './auth.service';
 import { userMustUseSignInCodes } from './account-profile.util';
 import { LockoutService } from './lockout.service';
@@ -39,6 +41,32 @@ export class AuthController {
         },
         HttpStatus.FORBIDDEN,
       );
+    }
+
+    // The sign-in link in a reviewer invitation lives exactly as long as the
+    // invitation (decision D20). Once the invitation has expired, been removed
+    // or been declined, the link no longer signs anyone in.
+    if (req.path.endsWith('/magic-link/verify') && req.method === 'GET') {
+      const problem = await this.invitationProblemOf(req);
+      if (problem) {
+        const back = this.safeWebAddress(req.query.errorCallbackURL);
+        if (back) {
+          back.searchParams.set('error', problem);
+          res.redirect(302, back.toString());
+          return;
+        }
+        throw new HttpException(
+          {
+            type: 'https://errors.openconf.dev/gone',
+            title: 'Gone',
+            status: HttpStatus.GONE,
+            detail: 'This invitation can no longer be used',
+            code: problem,
+            instance: req.path,
+          },
+          HttpStatus.GONE,
+        );
+      }
     }
 
     // Chairs, organisers and organisation admins must keep sign-in codes on
@@ -101,6 +129,25 @@ export class AuthController {
     });
 
     await this.nodeHandler(req, res);
+  }
+
+  /** An address may be redirected to only when it is on the web app's own origin. */
+  private safeWebAddress(value: unknown): URL | null {
+    if (typeof value !== 'string') return null;
+    try {
+      const url = new URL(value);
+      return url.origin === new URL(getConfig().webUrl).origin ? url : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The reason the invitation named in a sign-in link's return address is unusable, if any. */
+  private async invitationProblemOf(req: Request): Promise<InvitationLinkProblem | null> {
+    const callback = this.safeWebAddress(req.query.callbackURL);
+    const token = callback?.searchParams.get('invitationToken');
+    if (!token) return null;
+    return invitationLinkProblem(token);
   }
 
   private async handleAfterAuth(
