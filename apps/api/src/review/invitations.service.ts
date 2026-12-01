@@ -29,6 +29,7 @@ import {
   type CursorPaginationOptions,
 } from '../common/pagination/cursor';
 import { AuditService } from '../audit/audit.service';
+import { isPlaceholderDisplayName } from '../auth/account-profile.util';
 import { AuthService } from '../auth/auth.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canManageConferenceReview } from '../tenancy/role-hierarchy';
@@ -682,6 +683,17 @@ export class InvitationsService {
     callbackURL.searchParams.set('invitationToken', rawToken);
     const errorCallbackURL = new URL('/join/reviewer/error', config.webUrl);
 
+    // Greet by name only someone who has an account and has given a name of
+    // their own; a name made up from the address is not one.
+    const known = await withTenantContext({}, (tx) =>
+      tx.user.findFirst({
+        where: { email: { equals: invitation.email, mode: 'insensitive' }, deletedAt: null },
+        select: { name: true },
+      }),
+    );
+    const reviewerName =
+      known && !isPlaceholderDisplayName(known.name, invitation.email) ? known.name : undefined;
+
     await this.authService.signInMagicLink({
       email: invitation.email,
       name: invitation.email.split('@')[0] ?? 'Reviewer',
@@ -695,6 +707,7 @@ export class InvitationsService {
         organizationId: conference.organizationId,
         conferenceName: conference.name,
         expiresAt: invitation.expiresAt.toISOString(),
+        ...(reviewerName ? { reviewerName } : {}),
       },
     });
   }
