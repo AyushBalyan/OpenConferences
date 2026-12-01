@@ -74,6 +74,9 @@ const baseEnvSchema = z.object({
   BETTER_AUTH_URL: z.string().url().default('http://localhost:3001'),
   AUTH_LOCKOUT_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   AUTH_LOCKOUT_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
+  // Browser tests sign in many times a minute from one address. This lifts the
+  // per-minute limits on sign-in requests for them; it is ignored in production.
+  AUTH_RELAX_RATE_LIMITS: z.enum(['true', 'false']).default('false'),
   MAIL_FROM: z
     .string()
     .refine(
@@ -159,6 +162,8 @@ export type AppConfig = {
     basePath: string;
     lockoutMaxAttempts: number;
     lockoutWindowSeconds: number;
+    /** True only in browser tests: the per-minute limits on sign-in requests are off. */
+    relaxRateLimits: boolean;
   };
   mail: {
     from: string;
@@ -315,6 +320,7 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
       basePath: `${data.API_BASE_PATH.replace(/\/$/, '')}/auth`,
       lockoutMaxAttempts: data.AUTH_LOCKOUT_MAX_ATTEMPTS,
       lockoutWindowSeconds: data.AUTH_LOCKOUT_WINDOW_SECONDS,
+      relaxRateLimits: data.AUTH_RELAX_RATE_LIMITS === 'true' && data.NODE_ENV !== 'production',
     },
     mail: {
       from: data.MAIL_FROM,

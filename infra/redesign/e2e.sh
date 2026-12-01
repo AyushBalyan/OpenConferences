@@ -17,6 +17,8 @@ cd "$ROOT"
 
 API_URL="${NEXT_PUBLIC_API_URL:-http://localhost:3101/api/v1}"
 export WEB_URL="${WEB_URL:-http://localhost:3100}"
+# The tests sign in many times a minute from one address; the API ignores this in production.
+export AUTH_RELAX_RATE_LIMITS=true
 
 echo "==> Checking that the database is local"
 pnpm --silent --filter @openconferences/db check:local
