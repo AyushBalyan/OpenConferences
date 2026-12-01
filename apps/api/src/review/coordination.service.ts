@@ -16,6 +16,9 @@ import {
 } from '@openconferences/db';
 import {
   effectiveReviewDeadline,
+  isReviewOverdue,
+  type AssignmentHistoryItem,
+  type CoordinationQuery,
   type AssignmentInterventionInput,
   type ReviewCoordinationDto,
 } from '@openconferences/schemas';
@@ -52,6 +55,7 @@ export class ReviewCoordinationService {
     userId: string,
     conferenceId: string,
     roles: RoleKind[],
+    query: CoordinationQuery = {},
   ): Promise<ReviewCoordinationDto> {
     this.assertChair(roles);
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
@@ -69,6 +73,7 @@ export class ReviewCoordinationService {
         select: {
           id: true,
           title: true,
+          keywords: true,
           submissionNumber: true,
           submittedAt: true,
           status: true,
@@ -138,6 +143,8 @@ export class ReviewCoordinationService {
             reviewerUserId: a.reviewerUserId,
             status: a.status,
             releasedAt: a.releasedAt?.toISOString() ?? null,
+            declinedAt: a.declinedAt?.toISOString() ?? null,
+            declineReason: a.declineReason ?? null,
             version: a.version,
             createdAt: a.createdAt.toISOString(),
             updatedAt: a.updatedAt.toISOString(),
@@ -145,12 +152,15 @@ export class ReviewCoordinationService {
             reviewerName: a.reviewer.name,
             reviewerEmail: a.reviewer.email,
             reviewProgress,
-            overdue:
-              canIntervene &&
-              ['ASSIGNED', 'ACCEPTED'].includes(a.status) &&
-              reviewProgress !== 'SUBMITTED' &&
-              a.status !== 'COMPLETED' &&
-              dueAt < now,
+            overdue: isReviewOverdue(
+              {
+                active: ['ASSIGNED', 'ACCEPTED'].includes(a.status),
+                submitted: reviewProgress === 'SUBMITTED',
+                cycleOpen: canIntervene,
+                dueAt,
+              },
+              now,
+            ),
           };
         });
         const activeAssignments = assignments.filter(
@@ -196,25 +206,184 @@ export class ReviewCoordinationService {
           readyForDecision,
           needsReviewers: canIntervene && activeAssignments.length < minimumReviews,
           overdueReviewCount: assignments.filter((a) => a.overdue).length,
+          paperKeywords: paper.keywords,
+          // A reviewer's own "I cannot review this", not a paper's withdrawal.
+          declinedCount: isCurrentCycle
+            ? assignments.filter((a) => a.status === 'DECLINED' && a.declinedAt).length
+            : 0,
         };
       }),
     );
+
+    // The filter narrows the rows; the summary below still counts everything.
+    const wanted = query.q?.toLowerCase();
+    const matching = data.filter(
+      (row) =>
+        (query.currentOnly !== 'true' || row.isCurrentCycle) &&
+        (!query.trackId || row.trackId === query.trackId) &&
+        (!query.paperId || row.paperId === query.paperId) &&
+        (!wanted ||
+          row.paperTitle.toLowerCase().includes(wanted) ||
+          (row.submissionNumber ?? '').toLowerCase().includes(wanted)) &&
+        (!query.queue ||
+          query.queue === 'ALL' ||
+          (query.queue === 'NEEDS_REVIEWERS' && row.needsReviewers) ||
+          (query.queue === 'OVERDUE' && row.overdueReviewCount > 0) ||
+          (query.queue === 'DECLINED' && row.declinedCount > 0) ||
+          (query.queue === 'READY_TO_DECIDE' && row.readyForDecision)),
+    );
+    const paged = query.limit !== undefined || query.offset !== undefined;
+    const offset = query.offset ?? 0;
+    const page = paged ? matching.slice(offset, offset + (query.limit ?? 50)) : matching;
+
     return {
       observedAt: now.toISOString(),
       minimumReviews,
-      data,
+      data: page,
+      ...(paged
+        ? {
+            total: matching.length,
+            nextOffset: offset + page.length < matching.length ? offset + page.length : null,
+          }
+        : {}),
       summary: {
         needsReviewers: data.filter((p) => p.needsReviewers).length,
         overdueReviews: data.reduce((sum, p) => sum + p.overdueReviewCount, 0),
         overduePapers: data.filter((p) => p.overdueReviewCount > 0).length,
         readyForDecision: data.filter((p) => p.readyForDecision).length,
         pendingInvitations,
+        declinedPapers: data.filter((p) => p.declinedCount > 0).length,
       },
       deadlines: {
         reviewDueAt: phaseClosesAt(conference, 'REVIEW')?.toISOString() ?? null,
         rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE')?.toISOString() ?? null,
       },
     };
+  }
+
+  /** Every assignment of the current review cycles as a CSV file, for a spreadsheet. */
+  async exportCsv(userId: string, conferenceId: string, roles: RoleKind[]) {
+    const snapshot = await this.snapshot(userId, conferenceId, roles, { currentOnly: 'true' });
+    const cell = (value: string | number | null | undefined) => {
+      const text = value === null || value === undefined ? '' : String(value);
+      // A leading =, +, - or @ would be read as a formula by a spreadsheet.
+      const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const lines = [
+      ['Paper number', 'Paper', 'Track', 'Cycle', 'Reviewer', 'Email', 'Status', 'Due', 'Reason'],
+    ];
+    for (const row of snapshot.data) {
+      if (row.assignments.length === 0) {
+        lines.push([
+          row.submissionNumber ?? '',
+          row.paperTitle,
+          row.trackName,
+          '',
+          '',
+          '',
+          'No reviewer',
+          '',
+          '',
+        ]);
+        continue;
+      }
+      for (const a of row.assignments) {
+        const status =
+          a.status === 'DECLINED'
+            ? 'Declined'
+            : a.status === 'REPLACED'
+              ? 'Released'
+              : a.reviewProgress === 'SUBMITTED'
+                ? 'Submitted'
+                : a.overdue
+                  ? 'Overdue'
+                  : a.reviewProgress === 'DRAFT'
+                    ? 'Draft saved'
+                    : 'Not started';
+        lines.push([
+          row.submissionNumber ?? '',
+          row.paperTitle,
+          row.trackName,
+          String(row.roundNumber ?? ''),
+          a.reviewerName,
+          a.reviewerEmail,
+          status,
+          a.dueAt ? a.dueAt.slice(0, 10) : '',
+          a.declineReason ?? '',
+        ]);
+      }
+    }
+    return {
+      filename: `assignments-${snapshot.observedAt.slice(0, 10)}.csv`,
+      csv: lines.map((line) => line.map(cell).join(',')).join('\n') + '\n',
+    };
+  }
+
+  /** What happened to one paper's reviewers, newest first, from the audit log. */
+  async history(userId: string, conferenceId: string, paperId: string, roles: RoleKind[]) {
+    this.assertChair(roles);
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const ACTIONS: Record<string, AssignmentHistoryItem['action']> = {
+      'reviewer.assigned': 'ASSIGNED',
+      'reviewer.put_back': 'PUT_BACK',
+      'reviewer.released': 'RELEASED',
+      'reviewer.replaced': 'REPLACED',
+      'reviewer.deadline_extended': 'EXTENDED',
+      'reviewer.reminder_requested': 'REMINDED',
+      'assignment.declined': 'DECLINED',
+      'integration.assignment.created': 'ASSIGNED',
+    };
+    return withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) => {
+        const paper = await tx.paper.findFirst({
+          where: { id: paperId, conferenceId },
+          select: { id: true },
+        });
+        if (!paper) throw new NotFoundException('Paper not found');
+        const assignments = await tx.reviewerAssignment.findMany({
+          where: { paperId, conferenceId },
+          select: { id: true, reviewer: { select: { name: true } } },
+        });
+        const reviewerOf = new Map(assignments.map((a) => [a.id, a.reviewer.name]));
+        const entries = await tx.auditLog.findMany({
+          where: {
+            conferenceId,
+            entity: 'ReviewerAssignment',
+            entityId: { in: [...reviewerOf.keys()] },
+            action: { in: Object.keys(ACTIONS) },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 200,
+        });
+        const actorIds = [
+          ...new Set(entries.map((e) => e.actorUserId).filter(Boolean)),
+        ] as string[];
+        const actors = new Map(
+          (
+            await tx.user.findMany({
+              where: { id: { in: actorIds } },
+              select: { id: true, name: true },
+            })
+          ).map((user) => [user.id, user.name]),
+        );
+        return {
+          data: entries.map((entry) => {
+            const diff = (entry.diff ?? {}) as Record<string, unknown>;
+            const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+            return {
+              id: entry.id,
+              at: entry.createdAt.toISOString(),
+              actorName: entry.actorUserId ? (actors.get(entry.actorUserId) ?? null) : null,
+              action: ACTIONS[entry.action]!,
+              reviewerName: entry.entityId ? (reviewerOf.get(entry.entityId) ?? null) : null,
+              detail: text(diff.reason) ?? text(diff.to) ?? null,
+            };
+          }),
+        };
+      },
+    );
   }
 
   async intervene(

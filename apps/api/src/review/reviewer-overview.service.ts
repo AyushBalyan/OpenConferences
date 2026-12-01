@@ -76,7 +76,10 @@ export class ReviewerOverviewService {
         });
         const members = await tx.membership.findMany({
           where: { conferenceId, scope: 'CONFERENCE', roles: { some: { role: 'REVIEWER' } } },
-          select: { userId: true, user: { select: { name: true, email: true } } },
+          select: {
+            userId: true,
+            user: { select: { name: true, email: true, researchFields: true } },
+          },
         });
         const papers = await tx.paper.findMany({
           where: { conferenceId, status: { not: 'DRAFT' } },
@@ -183,9 +186,17 @@ export class ReviewerOverviewService {
               });
             }
           }
-        const roster = members.map((m) => ({ userId: m.userId, ...m.user }));
+        const roster = members.map((m) => ({
+          userId: m.userId,
+          name: m.user.name,
+          email: m.user.email,
+        }));
+        const fields = new Map(members.map((m) => [m.userId, m.user.researchFields]));
         // Keep replacement choices complete; paper search narrows visible reviewers.
-        const allData = aggregateReviewerWorkload(roster, assignments);
+        const allData = aggregateReviewerWorkload(roster, assignments).map((reviewer) => ({
+          ...reviewer,
+          researchFields: fields.get(reviewer.userId) ?? [],
+        }));
         const data = scope.paperSearch?.trim()
           ? allData.filter((r) => r.assignments.length > 0)
           : allData;
