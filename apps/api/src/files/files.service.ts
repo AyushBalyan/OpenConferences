@@ -280,6 +280,14 @@ export class FilesService {
             include: { fileAsset: true },
           });
 
+          // The draft of the note has become this version's note.
+          if (input.kind === 'REVISION') {
+            await tx.paper.update({
+              where: { id: input.paperId },
+              data: { revisionNoteDraft: null },
+            });
+          }
+
           return { fileAsset, version };
         },
       );

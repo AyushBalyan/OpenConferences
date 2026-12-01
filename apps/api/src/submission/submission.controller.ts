@@ -111,6 +111,50 @@ export class SubmissionController {
     });
   }
 
+  @TsRestHandler(submissionContract.setCorrespondingAuthor)
+  @RequireMembership()
+  setCorrespondingAuthor(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(submissionContract.setCorrespondingAuthor, async ({ params }) => {
+      const authorships = await this.authorships.setCorresponding(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        params.authorshipId,
+        roles,
+      );
+      return { status: 200 as const, body: authorships };
+    });
+  }
+
+  @TsRestHandler(submissionContract.getRevisionNoteDraft)
+  @RequireMembership()
+  getRevisionNoteDraft(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(submissionContract.getRevisionNoteDraft, async ({ params }) => {
+      const draft = await this.versions.revisionNoteDraft(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        roles,
+      );
+      return { status: 200 as const, body: draft };
+    });
+  }
+
+  @TsRestHandler(submissionContract.saveRevisionNoteDraft)
+  @RequireMembership()
+  saveRevisionNoteDraft(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(submissionContract.saveRevisionNoteDraft, async ({ params, body }) => {
+      const draft = await this.versions.saveRevisionNoteDraft(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        body.note,
+        roles,
+      );
+      return { status: 200 as const, body: draft };
+    });
+  }
+
   @TsRestHandler(submissionContract.removeAuthorship)
   @RequireMembership()
   removeAuthorship(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {

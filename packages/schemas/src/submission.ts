@@ -72,6 +72,17 @@ export const authorshipSchema = z.object({
 
 export type AuthorshipDto = z.infer<typeof authorshipSchema>;
 
+/** The note about a revision that has not been uploaded yet. Empty clears it. */
+export const revisionNoteDraftSchema = z.object({
+  note: z.string().max(10000),
+});
+
+export type RevisionNoteDraftInput = z.infer<typeof revisionNoteDraftSchema>;
+
+export const revisionNoteDraftResponseSchema = z.object({
+  note: z.string(),
+});
+
 export const reorderAuthorshipsSchema = z.object({
   authorshipIds: z.array(z.string().uuid()).min(1),
 });

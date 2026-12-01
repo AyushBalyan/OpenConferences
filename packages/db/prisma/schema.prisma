@@ -573,6 +573,8 @@ model Paper {
   submissionNumber String?
   submittedAt      DateTime?
   version          Int         @default(0)
+  /// What the authors have written so far about a revision they have not uploaded yet.
+  revisionNoteDraft String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
