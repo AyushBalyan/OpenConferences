@@ -61,9 +61,6 @@
   font-weight: var(--weight-medium);
 }
 .bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -79,4 +76,13 @@
   padding-left: var(--space-5);
   font-size: var(--text-sm);
   color: var(--ink-2);
+}
+/* On a wide screen the bar stays in view while the form scrolls. On a narrow
+   one it would cover the form, so it sits at the end instead. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
 }
