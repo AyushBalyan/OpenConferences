@@ -836,7 +836,38 @@ export const reviewLedgerPaperSchema = paperReviewProgressSchema.extend({
   readyForDecision: z.boolean(),
   canIntervene: z.boolean(),
   canReleaseReviews: z.boolean(),
+  /** What the paper is about, for matching reviewers. */
+  paperKeywords: z.array(z.string()).optional(),
+  /** Reviewers who said they cannot review it in this cycle. */
+  declinedCount: z.number().int().nonnegative().optional(),
 });
+
+/** The queues of the reviewer assignment workspace, by paper. */
+export const coordinationQueueSchema = z.enum([
+  'ALL',
+  'NEEDS_REVIEWERS',
+  'OVERDUE',
+  'DECLINED',
+  'READY_TO_DECIDE',
+]);
+
+/**
+ * Narrows the list. With no query the whole conference comes back, as before.
+ * The summary always counts the whole conference, whatever the filter.
+ */
+export const coordinationQuerySchema = z.object({
+  queue: coordinationQueueSchema.optional(),
+  /** Part of a title or a paper number. */
+  q: z.string().trim().max(200).optional(),
+  trackId: z.string().uuid().optional(),
+  /** Leave earlier review cycles out. */
+  currentOnly: z.enum(['true', 'false']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+
+export type CoordinationQuery = z.infer<typeof coordinationQuerySchema>;
+
 export const reviewCoordinationSchema = z.object({
   observedAt: z.string().datetime(),
   minimumReviews: z.number().int().positive(),
@@ -847,13 +878,56 @@ export const reviewCoordinationSchema = z.object({
     overduePapers: z.number().int().nonnegative(),
     readyForDecision: z.number().int().nonnegative(),
     pendingInvitations: z.number().int().nonnegative().nullable(),
+    /** Papers with a reviewer who declined in the current cycle. */
+    declinedPapers: z.number().int().nonnegative().optional(),
   }),
+  /** How many rows match the filter, and where the next page starts. Sent when a page was asked for. */
+  total: z.number().int().nonnegative().optional(),
+  nextOffset: z.number().int().nonnegative().nullable().optional(),
   deadlines: z.object({
     reviewDueAt: z.string().datetime().nullable(),
     rebuttalDueAt: z.string().datetime().nullable(),
   }),
 });
 export type ReviewCoordinationDto = z.infer<typeof reviewCoordinationSchema>;
+
+/**
+ * The one meaning of "overdue" for a review: past its date, not sent, and its
+ * cycle still open (paper in review, reviews not shared, no decision). It is
+ * counted in reviews; the number of papers is shown beside it.
+ */
+export function isReviewOverdue(
+  review: { active: boolean; submitted: boolean; cycleOpen: boolean; dueAt: Date },
+  now: Date,
+): boolean {
+  return review.active && !review.submitted && review.cycleOpen && review.dueAt < now;
+}
+
+/** One thing that happened to a paper's reviewers, for the paper's history. */
+export const assignmentHistoryItemSchema = z.object({
+  id: z.string().uuid(),
+  at: z.string().datetime(),
+  /** Who did it; null when the person no longer exists. */
+  actorName: z.string().nullable(),
+  action: z.enum([
+    'ASSIGNED',
+    'PUT_BACK',
+    'RELEASED',
+    'REPLACED',
+    'EXTENDED',
+    'REMINDED',
+    'DECLINED',
+  ]),
+  reviewerName: z.string().nullable(),
+  /** The reason given, or the new date. */
+  detail: z.string().nullable(),
+});
+
+export const assignmentHistorySchema = z.object({
+  data: z.array(assignmentHistoryItemSchema),
+});
+
+export type AssignmentHistoryItem = z.infer<typeof assignmentHistoryItemSchema>;
 export type ReviewLedgerPaperDto = z.infer<typeof reviewLedgerPaperSchema>;
 export type CoordinationAssignmentDto = z.infer<typeof coordinationAssignmentSchema>;
 

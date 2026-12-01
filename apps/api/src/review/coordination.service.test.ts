@@ -395,6 +395,7 @@ describe('conference coordination snapshot', () => {
       readyForDecision: 0,
       // A chair may invite reviewers, so sees how many invitations are waiting (decision D22).
       pendingInvitations: 3,
+      declinedPapers: 0,
     });
     expect(result.data[0]).toMatchObject({
       assignmentCount: 1,

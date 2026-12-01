@@ -26,6 +26,8 @@ export const reviewerWorkloadSchema = z.object({
   userId: z.string().uuid(),
   name: z.string(),
   email: z.string().email(),
+  /** What the reviewer works on, in their own words. */
+  researchFields: z.array(z.string()).optional(),
   hasReviewerRole: z.boolean(),
   assigned: z.number().int(),
   submitted: z.number().int(),

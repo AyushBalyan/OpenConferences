@@ -42,6 +42,8 @@ import {
   problemEnvelopeSchema,
   myAssignmentsSchema,
   bulkAssignSchema,
+  coordinationQuerySchema,
+  assignmentHistorySchema,
   bulkAssignResultSchema,
   reviewerCandidatesSchema,
   declineAssignmentSchema,
@@ -169,6 +171,7 @@ export const reviewContract = c.router({
     method: 'GET',
     path: '/conferences/:conferenceId/review-coordination',
     pathParams: conferenceParams,
+    query: coordinationQuerySchema,
     responses: {
       200: reviewCoordinationSchema,
       401: problemEnvelopeSchema,
@@ -176,6 +179,30 @@ export const reviewContract = c.router({
       404: problemEnvelopeSchema,
     },
     summary: 'Current-cycle review ledger and actionable chair overview',
+  },
+  exportAssignments: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/review-coordination/export',
+    pathParams: conferenceParams,
+    responses: {
+      200: z.object({ filename: z.string(), csv: z.string() }),
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Every assignment of the current review cycles, as a CSV file',
+  },
+  listAssignmentHistory: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/papers/:paperId/assignment-history',
+    pathParams: paperParams,
+    responses: {
+      200: assignmentHistorySchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: "What happened to one paper's reviewers, newest first",
   },
   interveneAssignment: {
     method: 'POST',

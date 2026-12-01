@@ -85,9 +85,29 @@ export class ReviewController {
   @RequireReviewCoordination()
   @RequireMembership()
   getCoordination(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
-    return tsRestHandler(reviewContract.getCoordination, async ({ params }) => ({
+    return tsRestHandler(reviewContract.getCoordination, async ({ params, query }) => ({
       status: 200 as const,
-      body: await this.coordination.snapshot(user.id, params.conferenceId, roles),
+      body: await this.coordination.snapshot(user.id, params.conferenceId, roles, query),
+    }));
+  }
+
+  @TsRestHandler(reviewContract.exportAssignments)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  exportAssignments(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.exportAssignments, async ({ params }) => ({
+      status: 200 as const,
+      body: await this.coordination.exportCsv(user.id, params.conferenceId, roles),
+    }));
+  }
+
+  @TsRestHandler(reviewContract.listAssignmentHistory)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  listAssignmentHistory(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.listAssignmentHistory, async ({ params }) => ({
+      status: 200 as const,
+      body: await this.coordination.history(user.id, params.conferenceId, params.paperId, roles),
     }));
   }
 
