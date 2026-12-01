@@ -302,6 +302,22 @@ describe('Dashboard, pagination & analytics integration', () => {
     expect(res.body.canCreateConference).toBe(false);
   });
 
+  it('lists a conference for the people who run it, and not for its authors', async () => {
+    const runs = await request(app.getHttpServer())
+      .get('/api/v1/me/dashboard')
+      .set('Cookie', organizerCookie);
+    expect(runs.status).toBe(200);
+    expect(runs.body.organizerConferences.map((item: { id: string }) => item.id)).toContain(
+      confAId,
+    );
+
+    const writes = await request(app.getHttpServer())
+      .get('/api/v1/me/dashboard')
+      .set('Cookie', authorCookie);
+    expect(writes.body.organizerConferences).toEqual([]);
+    expect(writes.body.authorConferences.map((item: { id: string }) => item.id)).toContain(confAId);
+  });
+
   it('exposes canCreateConference for org admins without relying on conference list', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/me/dashboard')
