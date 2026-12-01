@@ -221,6 +221,7 @@ export class ReviewCoordinationService {
       (row) =>
         (query.currentOnly !== 'true' || row.isCurrentCycle) &&
         (!query.trackId || row.trackId === query.trackId) &&
+        (!query.paperId || row.paperId === query.paperId) &&
         (!wanted ||
           row.paperTitle.toLowerCase().includes(wanted) ||
           (row.submissionNumber ?? '').toLowerCase().includes(wanted)) &&

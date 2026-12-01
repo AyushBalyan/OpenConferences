@@ -170,6 +170,7 @@ describe('The lists of the assignment workspace', () => {
     expect(await queue('DECLINED')).toEqual(['Charlie: declined by its reviewer']);
     expect(await queue('READY_TO_DECIDE')).toEqual([]);
     expect(titles((await list({ q: 'DELTA' })).body)).toEqual(['Delta: nobody yet']);
+    expect(titles((await list({ paperId: ids.late! })).body)).toEqual(['Bravo: one review late']);
 
     const first = await list({ limit: 2 });
     expect(titles(first.body)).toEqual(['Alpha: fully covered', 'Bravo: one review late']);

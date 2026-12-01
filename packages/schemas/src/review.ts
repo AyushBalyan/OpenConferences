@@ -860,6 +860,8 @@ export const coordinationQuerySchema = z.object({
   /** Part of a title or a paper number. */
   q: z.string().trim().max(200).optional(),
   trackId: z.string().uuid().optional(),
+  /** Only this paper's rows, for the paper page. */
+  paperId: z.string().uuid().optional(),
   /** Leave earlier review cycles out. */
   currentOnly: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
