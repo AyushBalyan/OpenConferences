@@ -377,6 +377,31 @@ export class ReviewController {
     });
   }
 
+  @TsRestHandler(reviewContract.assignMany)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  assignMany(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.assignMany, async ({ params, body }) => {
+      const result = await this.assignments.assignMany(user.id, params.conferenceId, body, roles);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.listReviewerCandidates)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  listReviewerCandidates(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.listReviewerCandidates, async ({ params }) => {
+      const result = await this.assignments.candidates(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        roles,
+      );
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(reviewContract.declineAssignment)
   @RequireRole('REVIEWER')
   @RequireMembership()

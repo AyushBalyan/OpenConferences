@@ -377,6 +377,84 @@ export const createAssignmentSchema = z.object({
 
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
 
+/** The most assignments one request may create. */
+export const BULK_ASSIGN_MAX = 200;
+
+/** Many assignments at once, as the assignment workspace confirms its draft (decision D21). */
+export const bulkAssignSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        paperId: z.string().uuid(),
+        reviewerUserId: z.string().uuid(),
+        dueAt: z.string().datetime().optional(),
+      }),
+    )
+    .min(1)
+    .max(BULK_ASSIGN_MAX),
+});
+
+export type BulkAssignInput = z.infer<typeof bulkAssignSchema>;
+
+/**
+ * What happened to one row. ALREADY_ASSIGNED makes a retry safe: sending the
+ * same request again assigns nothing twice and emails nobody twice.
+ */
+export const bulkAssignOutcomeSchema = z.enum(['ASSIGNED', 'ALREADY_ASSIGNED', 'REFUSED']);
+
+export const bulkAssignResultSchema = z.object({
+  data: z.array(
+    z.object({
+      paperId: z.string().uuid(),
+      reviewerUserId: z.string().uuid(),
+      outcome: bulkAssignOutcomeSchema,
+      assignmentId: z.string().uuid().optional(),
+      /** Why a row was refused, or a plain confirmation. */
+      message: z.string(),
+    }),
+  ),
+  assigned: z.number().int().nonnegative(),
+  /** Reviewers who were emailed: one email each, listing their new papers. */
+  reviewersEmailed: z.number().int().nonnegative(),
+});
+
+export type BulkAssignResult = z.infer<typeof bulkAssignResultSchema>;
+
+/** Why someone cannot be given a paper. */
+export const candidateBlockSchema = z.object({
+  code: z.enum(['AUTHOR', 'CONFLICT', 'ON_PAPER', 'DECLINED']),
+  message: z.string(),
+});
+
+/** One person who could review a paper, with what an organiser needs to choose. */
+export const reviewerCandidateSchema = z.object({
+  userId: z.string().uuid(),
+  name: z.string(),
+  email: z.string().email(),
+  researchFields: z.array(z.string()),
+  /** The research fields that match the paper's keywords. */
+  matchedFields: z.array(z.string()),
+  /** Papers they hold in open review cycles, and how many of those are not in yet or late. */
+  assigned: z.number().int().nonnegative(),
+  outstanding: z.number().int().nonnegative(),
+  overdue: z.number().int().nonnegative(),
+  /** True when they were on this paper before and were taken off; they can be put back. */
+  wasReleased: z.boolean(),
+  blocked: candidateBlockSchema.nullable(),
+});
+
+export type ReviewerCandidate = z.infer<typeof reviewerCandidateSchema>;
+
+export const reviewerCandidatesSchema = z.object({
+  paperId: z.string().uuid(),
+  keywords: z.array(z.string()),
+  minimumReviews: z.number().int().positive(),
+  /** Unblocked people first, best field match first, then the lightest load. */
+  data: z.array(reviewerCandidateSchema),
+});
+
+export type ReviewerCandidates = z.infer<typeof reviewerCandidatesSchema>;
+
 export const assignmentListSchema = z.object({
   data: z.array(
     reviewerAssignmentSchema.extend({

@@ -41,6 +41,9 @@ import {
   copyAssignmentsFromPreviousRoundResponseSchema,
   problemEnvelopeSchema,
   myAssignmentsSchema,
+  bulkAssignSchema,
+  bulkAssignResultSchema,
+  reviewerCandidatesSchema,
   declineAssignmentSchema,
   declineAssignmentResponseSchema,
   reviewSchema,
@@ -605,6 +608,33 @@ export const reviewContract = c.router({
       409: problemEnvelopeSchema,
     },
     summary: 'Submit a completed review',
+  },
+  assignMany: {
+    method: 'POST',
+    path: '/conferences/:conferenceId/assignments/bulk',
+    pathParams: conferenceParams,
+    body: bulkAssignSchema,
+    responses: {
+      200: bulkAssignResultSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary:
+      'Assign many reviewers at once, with a result per row. Each reviewer gets one email. Safe to send again.',
+  },
+  listReviewerCandidates: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/papers/:paperId/reviewer-candidates',
+    pathParams: paperParams,
+    responses: {
+      200: reviewerCandidatesSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Who could review a paper: load, research fields, and why someone is blocked',
   },
   declineAssignment: {
     method: 'POST',

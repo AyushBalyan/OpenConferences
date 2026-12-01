@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,11 +15,18 @@ import {
   phaseClosesAt,
 } from '@openconferences/db';
 import type {
+  BulkAssignInput,
+  BulkAssignResult,
   CopyAssignmentsFromPreviousRoundInput,
   CreateAssignmentInput,
   ReviewerAssignmentDto,
+  ReviewerCandidates,
 } from '@openconferences/schemas';
-import { reviewerAssignmentDueAt, effectiveReviewDeadline } from '@openconferences/schemas';
+import {
+  effectiveReviewDeadline,
+  isModuleOn,
+  reviewerAssignmentDueAt,
+} from '@openconferences/schemas';
 import {
   paginateItems,
   prismaCursorArgs,
@@ -32,6 +40,7 @@ import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { CoiCheckService } from './coi-check.service';
 import { RoundsService } from './rounds.service';
 import { mapReviewerAssignment } from './review.mapper';
+import { minimumReviewsFor } from './review-stage';
 
 type CreatedAssignment = {
   assignment: ReturnType<typeof mapReviewerAssignment>;
@@ -400,6 +409,362 @@ export class AssignmentsService {
     );
   }
 
+  /**
+   * Assigns many reviewers in one request, as the assignment workspace
+   * confirms its draft (decision D21). Every row goes through the same checks
+   * as a single assignment and gets its own result. Each reviewer receives one
+   * email listing their new papers. Sending the same request again is safe:
+   * rows that already exist come back as ALREADY_ASSIGNED and nobody is
+   * emailed twice.
+   */
+  async assignMany(
+    userId: string,
+    conferenceId: string,
+    input: BulkAssignInput,
+    roles: RoleKind[],
+  ): Promise<BulkAssignResult> {
+    if (!canCoordinateReview(roles)) {
+      throw new ForbiddenException('Insufficient permissions to assign reviewers');
+    }
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const tenant = { userId, conferenceId, organizationId: conference.organizationId };
+    const data: BulkAssignResult['data'] = [];
+    const created: Array<{
+      reviewerUserId: string;
+      reviewerEmail: string;
+      reviewerName: string;
+      paperTitle: string;
+      submissionNumber: string | null;
+      roundNumber: number;
+      assignmentId: string;
+      dueAt: string | null;
+    }> = [];
+    const seen = new Set<string>();
+
+    for (const item of input.items) {
+      const row = { paperId: item.paperId, reviewerUserId: item.reviewerUserId };
+      const refuse = (message: string) => data.push({ ...row, outcome: 'REFUSED', message });
+      const pair = `${item.paperId}:${item.reviewerUserId}`;
+      if (seen.has(pair)) {
+        refuse('This reviewer is listed twice for the paper');
+        continue;
+      }
+      seen.add(pair);
+      const explicitDueAt = item.dueAt ? new Date(item.dueAt) : undefined;
+      if (explicitDueAt && explicitDueAt <= new Date()) {
+        refuse('Choose a future individual review deadline');
+        continue;
+      }
+      try {
+        const round = await withTenantContext(tenant, async (tx) => {
+          const paper = await tx.paper.findFirst({
+            where: { id: item.paperId, conferenceId },
+            select: { id: true },
+          });
+          if (!paper) throw new NotFoundException('Paper not found');
+          const cycle = await this.rounds.ensureOpenCycle(tx, {
+            organizationId: conference.organizationId,
+            conferenceId,
+            paperId: item.paperId,
+            reviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+            rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE'),
+          });
+          const decided = await tx.decision.findFirst({
+            where: { roundId: cycle.id, conferenceId },
+            select: { id: true },
+          });
+          if (decided)
+            throw new ConflictException('Cannot assign reviewers after this cycle has a decision');
+          return cycle;
+        });
+
+        const outcome = await this.tryCreateAssignment(
+          userId,
+          conference.organizationId,
+          conferenceId,
+          round,
+          item.paperId,
+          item.reviewerUserId,
+          round.reviewDueAt ?? phaseClosesAt(conference, 'REVIEW'),
+          explicitDueAt,
+        );
+        if (outcome.kind === 'skipped' && outcome.assignmentId) {
+          data.push({
+            ...row,
+            outcome: 'ALREADY_ASSIGNED',
+            assignmentId: outcome.assignmentId,
+            message: 'Already assigned',
+          });
+          continue;
+        }
+        if (outcome.kind !== 'created') {
+          refuse(outcome.reason);
+          continue;
+        }
+        await this.audit.log({
+          actorUserId: userId,
+          organizationId: conference.organizationId,
+          conferenceId,
+          action: outcome.putBack ? 'reviewer.put_back' : 'reviewer.assigned',
+          entity: 'ReviewerAssignment',
+          entityId: outcome.assignment.id,
+          diff: {
+            paperId: item.paperId,
+            reviewerUserId: item.reviewerUserId,
+            roundId: round.id,
+            dueAt: outcome.assignment.dueAt,
+          },
+        });
+        data.push({
+          ...row,
+          outcome: 'ASSIGNED',
+          assignmentId: outcome.assignment.id,
+          message: outcome.putBack ? 'Put back on the paper' : 'Assigned',
+        });
+        created.push({
+          reviewerUserId: item.reviewerUserId,
+          reviewerEmail: outcome.reviewerEmail,
+          reviewerName: outcome.reviewerName,
+          paperTitle: outcome.paperTitle,
+          submissionNumber: outcome.submissionNumber,
+          roundNumber: round.roundNumber,
+          assignmentId: outcome.assignment.id,
+          dueAt: outcome.assignment.dueAt,
+        });
+      } catch (error) {
+        if (!(error instanceof HttpException)) throw error;
+        refuse(error.message);
+      }
+    }
+
+    // One email per reviewer, after everything is saved. A failure to queue an
+    // email does not undo an assignment.
+    const byReviewer = new Map<string, typeof created>();
+    for (const row of created)
+      byReviewer.set(row.reviewerUserId, [...(byReviewer.get(row.reviewerUserId) ?? []), row]);
+    let reviewersEmailed = 0;
+    for (const rows of byReviewer.values()) {
+      const first = rows[0]!;
+      const common = {
+        to: first.reviewerEmail,
+        reviewerName: first.reviewerName,
+        conferenceName: conference.name,
+        conferenceId,
+        organizationId: conference.organizationId,
+      };
+      try {
+        const queued =
+          rows.length === 1
+            ? await this.notifications.publishReviewerAssigned({
+                ...common,
+                paperTitle: first.paperTitle,
+                roundNumber: first.roundNumber,
+                dueAt: first.dueAt ?? 'TBD',
+                assignmentId: first.assignmentId,
+                idempotencyKey: `reviewer-assignment-${first.assignmentId}`,
+              })
+            : await this.notifications.publishReviewerAssignedBatch({
+                ...common,
+                papers: rows.map((row) => ({
+                  title: row.paperTitle,
+                  submissionNumber: row.submissionNumber,
+                  dueAt: row.dueAt,
+                })),
+                // The same set of new assignments always gives the same key.
+                idempotencyKey: `reviewer-assignments-${rows
+                  .map((row) => row.assignmentId)
+                  .sort()
+                  .join('-')
+                  .slice(0, 180)}`,
+              });
+        if (queued) reviewersEmailed += 1;
+      } catch {
+        // The assignment stands; the reviewer sees it in their list.
+      }
+    }
+
+    return { data, assigned: created.length, reviewersEmailed };
+  }
+
+  /**
+   * Who could review a paper, for "Add a reviewer" in the assignment
+   * workspace: each reviewer's research fields and load, and why someone
+   * cannot be given the paper.
+   */
+  async candidates(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    roles: RoleKind[],
+  ): Promise<ReviewerCandidates> {
+    if (!canCoordinateReview(roles)) {
+      throw new ForbiddenException('Insufficient permissions to assign reviewers');
+    }
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const now = new Date();
+    const conferenceDueAt = phaseClosesAt(conference, 'REVIEW');
+    const declarations = isModuleOn(conference.modules, 'conflictDeclaration');
+
+    return withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) => {
+        const paper = await tx.paper.findFirst({
+          where: { id: paperId, conferenceId },
+          select: {
+            id: true,
+            keywords: true,
+            submittedById: true,
+            authorships: { select: { userId: true, email: true } },
+            reviewRounds: {
+              orderBy: { roundNumber: 'desc' },
+              take: 1,
+              select: {
+                assignments: {
+                  select: {
+                    reviewerUserId: true,
+                    status: true,
+                    declinedAt: true,
+                    declineReason: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+        if (!paper) throw new NotFoundException('Paper not found');
+
+        const members = await tx.membership.findMany({
+          where: {
+            conferenceId,
+            scope: 'CONFERENCE',
+            roles: { some: { role: 'REVIEWER' } },
+            user: { deletedAt: null },
+          },
+          select: {
+            user: { select: { id: true, name: true, email: true, researchFields: true } },
+          },
+        });
+        const reviewerIds = members.map((member) => member.user.id);
+
+        // Their load: what they hold in open review cycles across the conference.
+        const work = await tx.reviewerAssignment.findMany({
+          where: {
+            conferenceId,
+            reviewerUserId: { in: reviewerIds },
+            status: { notIn: ['DECLINED', 'REPLACED'] },
+            paper: { status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } },
+            round: { reviewsReleasedAt: null, decisions: { none: {} } },
+          },
+          select: {
+            reviewerUserId: true,
+            createdAt: true,
+            dueAt: true,
+            review: { select: { submittedAt: true } },
+            round: { select: { reviewDueAt: true } },
+          },
+        });
+        const load = new Map<string, { assigned: number; outstanding: number; overdue: number }>();
+        for (const row of work) {
+          const entry = load.get(row.reviewerUserId) ?? { assigned: 0, outstanding: 0, overdue: 0 };
+          entry.assigned += 1;
+          if (!row.review?.submittedAt) {
+            entry.outstanding += 1;
+            if (effectiveReviewDeadline(row, row.round.reviewDueAt, conferenceDueAt) < now)
+              entry.overdue += 1;
+          }
+          load.set(row.reviewerUserId, entry);
+        }
+
+        const authorIds = new Set(
+          [paper.submittedById, ...paper.authorships.map((author) => author.userId)].filter(
+            (id): id is string => Boolean(id),
+          ),
+        );
+        const authorEmails = new Set(
+          paper.authorships.map((author) => author.email.trim().toLowerCase()),
+        );
+        const conflictBids = new Set(
+          (
+            await tx.bid.findMany({
+              where: { paperId, reviewerUserId: { in: reviewerIds }, value: 'CONFLICT' },
+              select: { reviewerUserId: true },
+            })
+          ).map((bid) => bid.reviewerUserId),
+        );
+        const declared = new Set(
+          declarations
+            ? (
+                await tx.conflictOfInterest.findMany({
+                  where: {
+                    userId: { in: reviewerIds },
+                    OR: [{ paperId }, { withUserId: { in: [...authorIds] } }],
+                  },
+                  select: { userId: true },
+                })
+              ).map((conflict) => conflict.userId)
+            : [],
+        );
+        const onPaper = new Map(
+          (paper.reviewRounds[0]?.assignments ?? []).map((row) => [row.reviewerUserId, row]),
+        );
+        const keywords = paper.keywords.map((keyword) => keyword.trim().toLowerCase());
+
+        const data = members.map(({ user }) => {
+          const current = onPaper.get(user.id);
+          const blocked =
+            authorIds.has(user.id) || authorEmails.has(user.email.trim().toLowerCase())
+              ? { code: 'AUTHOR' as const, message: 'An author of this paper' }
+              : declared.has(user.id) || conflictBids.has(user.id)
+                ? {
+                    code: 'CONFLICT' as const,
+                    message: 'Has a conflict of interest with this paper',
+                  }
+                : current?.status === 'DECLINED' && current.declinedAt
+                  ? {
+                      code: 'DECLINED' as const,
+                      message: current.declineReason
+                        ? `Declined this paper: ${current.declineReason}`
+                        : 'Declined this paper',
+                    }
+                  : current && current.status !== 'REPLACED' && current.status !== 'DECLINED'
+                    ? { code: 'ON_PAPER' as const, message: 'Already on this paper' }
+                    : null;
+          const matchedFields = user.researchFields.filter((field) => {
+            const wanted = field.trim().toLowerCase();
+            return keywords.some(
+              (keyword) =>
+                keyword === wanted || keyword.includes(wanted) || wanted.includes(keyword),
+            );
+          });
+          return {
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            researchFields: user.researchFields,
+            matchedFields,
+            ...(load.get(user.id) ?? { assigned: 0, outstanding: 0, overdue: 0 }),
+            wasReleased: current?.status === 'REPLACED',
+            blocked,
+          };
+        });
+        data.sort(
+          (a, b) =>
+            Number(Boolean(a.blocked)) - Number(Boolean(b.blocked)) ||
+            b.matchedFields.length - a.matchedFields.length ||
+            a.outstanding - b.outstanding ||
+            a.assigned - b.assigned ||
+            a.name.localeCompare(b.name),
+        );
+        return {
+          paperId,
+          keywords: paper.keywords,
+          minimumReviews: minimumReviewsFor(conference),
+          data,
+        };
+      },
+    );
+  }
+
   private async tryCreateAssignment(
     userId: string,
     organizationId: string,
@@ -416,8 +781,11 @@ export class AssignmentsService {
         reviewerEmail: string;
         reviewerName: string;
         paperTitle: string;
+        submissionNumber: string | null;
+        /** True when an earlier row for this reviewer was made active again. */
+        putBack: boolean;
       }
-    | { kind: 'skipped'; reason: string }
+    | { kind: 'skipped'; reason: string; assignmentId?: string }
     | { kind: 'failed'; reason: string }
   > {
     const existing = await withTenantContext({ userId, conferenceId }, async (tx) =>
@@ -426,8 +794,18 @@ export class AssignmentsService {
       }),
     );
 
-    if (existing) {
-      return { kind: 'skipped', reason: 'Already assigned in this round' };
+    if (existing?.status === 'DECLINED' && existing.declinedAt) {
+      return { kind: 'failed', reason: 'This reviewer declined the paper' };
+    }
+    // Someone who was taken off the paper can be put back: their old row is
+    // made active again, since the database keeps one row per reviewer, paper and cycle.
+    const reactivateId = existing?.status === 'REPLACED' ? existing.id : null;
+    if (existing && !reactivateId) {
+      return {
+        kind: 'skipped',
+        reason: 'Already assigned in this round',
+        assignmentId: existing.id,
+      };
     }
 
     const paper = await withTenantContext({ userId, conferenceId }, async (tx) =>
@@ -488,24 +866,36 @@ export class AssignmentsService {
           }
 
           const runtime = explicitDueAt ? null : await loadConferenceRuntime(tx, conferenceId);
-          const assignment = await tx.reviewerAssignment.create({
-            data: {
-              id: generateId(),
-              organizationId,
-              conferenceId,
-              roundId: round.id,
-              paperId,
-              reviewerUserId,
-              status: 'ASSIGNED',
-              dueAt:
-                explicitDueAt ??
-                reviewerAssignmentDueAt(
-                  new Date(),
-                  finalReviewDueAt,
-                  runtime?.settings['review.assignmentWindowDays'],
-                ),
-            },
-          });
+          const dueAt =
+            explicitDueAt ??
+            reviewerAssignmentDueAt(
+              new Date(),
+              finalReviewDueAt,
+              runtime?.settings['review.assignmentWindowDays'],
+            );
+          const assignment = reactivateId
+            ? await tx.reviewerAssignment.update({
+                where: { id: reactivateId },
+                data: {
+                  status: 'ASSIGNED',
+                  dueAt,
+                  releasedAt: null,
+                  releaseReason: null,
+                  version: { increment: 1 },
+                },
+              })
+            : await tx.reviewerAssignment.create({
+                data: {
+                  id: generateId(),
+                  organizationId,
+                  conferenceId,
+                  roundId: round.id,
+                  paperId,
+                  reviewerUserId,
+                  status: 'ASSIGNED',
+                  dueAt,
+                },
+              });
 
           if (paper.status === 'SUBMITTED') {
             await tx.paper.update({
@@ -524,6 +914,8 @@ export class AssignmentsService {
         reviewerEmail: reviewerMembership.user.email,
         reviewerName: reviewerMembership.user.name,
         paperTitle: paper.title,
+        submissionNumber: paper.submissionNumber,
+        putBack: reactivateId !== null,
       };
     } catch (error) {
       if (error instanceof ConflictException) {
