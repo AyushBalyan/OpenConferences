@@ -1,17 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
-import { Button, EmptyState, ButtonLink, Message, NavMenu, SectionCard } from '@/components';
+import { EmptyState, ButtonLink, Message, NavMenu, SectionCard } from '@/components';
 import { brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { landingPath, navFor, rolesInWords } from './nav';
-import { SignedIn, useMe, useSignOut } from './session';
+import { SignedIn } from './session';
+import { TopBar, UpdatesBell } from './top-bar';
 import shell from './shell.module.css';
 
 export type Conference = z.infer<typeof conferenceSchema>;
@@ -31,8 +31,6 @@ interface Choice {
 }
 
 function Frame({ conferenceId, children }: { conferenceId: string; children: ReactNode }) {
-  const me = useMe();
-  const signOut = useSignOut();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -54,21 +52,20 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     return { conference, choices: [...choices.values()] };
   }, [conferenceId]);
 
+  // The bell's count. It is asked for again when the person moves to another screen.
+  const updates = useLoad(async () => {
+    const result = await api.messaging.countConferenceUpdates({
+      params: { id: conferenceId },
+      query: {},
+    });
+    return result.status === 200 ? result.body.unreadCount : 0;
+  }, [conferenceId, pathname]);
+
   const bar = (switcher: ReactNode) => (
-    <header className={shell.bar}>
-      <div className={shell.barGroup}>
-        <Link href="/" className={shell.home}>
-          Home
-        </Link>
-        {switcher}
-      </div>
-      <div className={shell.barGroup}>
-        <span className={shell.who}>{me.name}</span>
-        <Button kind="quiet" onClick={() => void signOut()}>
-          Sign out
-        </Button>
-      </div>
-    </header>
+    <TopBar
+      switcher={switcher}
+      bell={<UpdatesBell href={`/c/${conferenceId}/updates`} unread={updates.data ?? 0} />}
+    />
   );
 
   if (loaded.state !== 'ready') {

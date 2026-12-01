@@ -30,6 +30,13 @@ if (process.env.SKIP_ENV_FILE !== 'true') {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: monorepoRoot,
+  // Addresses that emails already point at. The query, which carries the
+  // link's token, is passed on.
+  async redirects() {
+    return [
+      { source: '/reset-password', destination: '/account/reset-password', permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

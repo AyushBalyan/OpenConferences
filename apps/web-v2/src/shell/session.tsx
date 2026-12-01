@@ -12,15 +12,52 @@ export interface Me {
   id: string;
   name: string;
   email: string;
+  affiliation: string;
+  researchFields: string[];
+  /** False for someone who joined from an invitation and has not chosen a password yet. */
+  hasPassword: boolean;
+  /** Whether a code is emailed at every sign-in. */
+  signInCodes: boolean;
+  /** True for a chair, an organiser or an organisation admin: codes cannot be switched off. */
+  signInCodesRequired: boolean;
+}
+
+/** The API's profile, as the screens use it. */
+export function toMe(profile: {
+  id: string;
+  name: string;
+  email: string;
+  affiliation?: string | null;
+  researchFields?: string[];
+  hasPassword: boolean;
+  twoFactorEnabled?: boolean | null;
+  signInCodesRequired?: boolean;
+}): Me {
+  return {
+    id: profile.id,
+    name: profile.name,
+    email: profile.email,
+    affiliation: profile.affiliation ?? '',
+    researchFields: profile.researchFields ?? [],
+    hasPassword: profile.hasPassword,
+    signInCodes: profile.twoFactorEnabled === true,
+    signInCodesRequired: profile.signInCodesRequired === true,
+  };
 }
 
 const MeContext = createContext<Me | null>(null);
+const RefreshContext = createContext<() => void>(() => undefined);
 
 /** The signed-in person. Only screens inside <SignedIn> may call this. */
 export function useMe(): Me {
   const me = useContext(MeContext);
   if (!me) throw new Error('useMe needs a <SignedIn> above it');
   return me;
+}
+
+/** Asks the API again who is signed in, after the person changed their own details. */
+export function useRefreshMe(): () => void {
+  return useContext(RefreshContext);
 }
 
 /** Sign-in for someone who was on their way to `path`; they are returned there afterwards. */
@@ -42,7 +79,7 @@ export function SignedIn({ children }: { children: ReactNode }) {
       return null;
     }
     const profile = expectStatus(result, 200, "We couldn't check who is signed in.");
-    return { id: profile.id, name: profile.name, email: profile.email };
+    return toMe(profile);
   }, []);
 
   if (me.state === 'failed') {
@@ -71,7 +108,11 @@ export function SignedIn({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  return <MeContext.Provider value={me.data}>{children}</MeContext.Provider>;
+  return (
+    <RefreshContext.Provider value={me.reload}>
+      <MeContext.Provider value={me.data}>{children}</MeContext.Provider>
+    </RefreshContext.Provider>
+  );
 }
 
 /** Signs out on this device and goes to the sign-in page. */
