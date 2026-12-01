@@ -380,6 +380,22 @@ export class ReviewController {
     });
   }
 
+  @TsRestHandler(reviewContract.declineAssignment)
+  @RequireRole('REVIEWER')
+  @RequireMembership()
+  declineAssignment(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.declineAssignment, async ({ params, body }) => {
+      const result = await this.reviews.declineAssignment(
+        user.id,
+        params.conferenceId,
+        params.assignmentId,
+        body.reason,
+        roles,
+      );
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(reviewContract.saveAssignmentReview)
   @RequireRole('REVIEWER')
   @RequireMembership()

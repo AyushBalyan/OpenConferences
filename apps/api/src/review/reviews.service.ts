@@ -115,6 +115,8 @@ export class ReviewsService {
             paper: {
               select: {
                 title: true,
+                abstract: true,
+                keywords: true,
                 status: true,
                 submissionNumber: true,
                 currentVersionId: true,
@@ -147,6 +149,8 @@ export class ReviewsService {
           phaseClosesAt(conference, 'REVIEW'),
         ).toISOString(),
         paperTitle: a.paper.title,
+        paperAbstract: a.paper.abstract,
+        paperKeywords: a.paper.keywords,
         paperSubmittedAt: a.paper.submittedAt?.toISOString() ?? null,
         submissionNumber: a.paper.submissionNumber,
         currentVersionId: a.paper.currentVersionId,
@@ -182,6 +186,11 @@ export class ReviewsService {
 
     const paperMeta = {
       paperTitle: paper.title,
+      // The assigned reviewer reads what the paper is about; a chair looking at
+      // the review already has the paper page.
+      ...(assignment.reviewerUserId === userId
+        ? { paperAbstract: paper.abstract, paperKeywords: paper.keywords }
+        : {}),
       submissionNumber: paper.submissionNumber,
       currentVersionId: paper.currentVersionId,
     };
@@ -718,6 +727,82 @@ export class ReviewsService {
     };
   }
 
+  /**
+   * The reviewer says they cannot review the paper (decision D21). The
+   * assignment stops counting, so the paper needs a reviewer again; the
+   * people who run reviews see the reason.
+   */
+  async declineAssignment(
+    userId: string,
+    conferenceId: string,
+    assignmentId: string,
+    reason: string,
+    roles: RoleKind[],
+  ) {
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const { assignment, paper } = await this.loadAssignmentForReviewer(
+      userId,
+      conferenceId,
+      assignmentId,
+      roles,
+    );
+    if (assignment.reviewerUserId !== userId) {
+      throw new ForbiddenException('Only the assigned reviewer may decline this paper');
+    }
+    if (paper.status === 'WITHDRAWN' || paper.status === 'WITHDRAWN_NONPAYMENT') {
+      throw new ConflictException('This paper has been withdrawn');
+    }
+
+    const declined = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) => {
+        await lockReviewRound(tx, conferenceId, assignment.roundId);
+        const current = await tx.reviewerAssignment.findFirst({
+          where: { id: assignmentId, conferenceId },
+          include: { review: { select: { submittedAt: true } } },
+        });
+        if (!current) throw new NotFoundException('Assignment not found');
+        if (current.status === 'COMPLETED' || current.review?.submittedAt) {
+          throw new ConflictException({
+            code: 'REVIEW_ALREADY_SUBMITTED',
+            message: 'You have already submitted this review, so the paper cannot be declined',
+          });
+        }
+        if (current.status === 'DECLINED' || current.status === 'REPLACED') {
+          throw new ConflictException({
+            code: 'ASSIGNMENT_NOT_ACTIVE',
+            message: 'This paper is no longer assigned to you',
+          });
+        }
+        await this.assertCycleOpen(tx, conferenceId, assignment.roundId);
+        return tx.reviewerAssignment.update({
+          where: { id: assignmentId },
+          data: {
+            status: 'DECLINED',
+            declinedAt: new Date(),
+            declineReason: reason,
+            version: { increment: 1 },
+          },
+        });
+      },
+    );
+
+    await this.audit.log({
+      actorUserId: userId,
+      organizationId: conference.organizationId,
+      conferenceId,
+      action: 'assignment.declined',
+      entity: 'ReviewerAssignment',
+      entityId: assignmentId,
+      diff: { paperId: assignment.paperId, reason },
+    });
+
+    return {
+      assignment: mapReviewerAssignment(declined),
+      message: 'You declined this paper. The people running reviews have been told why.',
+    };
+  }
+
   private async revisionResponseForPaper(
     userId: string,
     conferenceId: string,
@@ -761,6 +846,8 @@ export class ReviewsService {
           paper: {
             select: {
               title: true,
+              abstract: true,
+              keywords: true,
               status: true,
               submissionNumber: true,
               currentVersionId: true,
