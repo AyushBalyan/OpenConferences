@@ -71,11 +71,13 @@ export async function emailedInvitationLinks(
   const path = (pattern: RegExp, name: string): string => {
     const href = html.match(pattern)?.[1];
     if (!href) throw new Error(`No ${name} link found in the invitation email for ${email}`);
-    const url = new URL(href.replace(/&amp;/g, '&'));
+    // A link written out in a sentence may be followed by its full stop.
+    const url = new URL(href.replace(/&amp;/g, '&').replace(/\.$/, ''));
     return `${url.pathname}${url.search}${url.hash}`;
   };
   return {
     accept: path(/href="([^"]*\/join\/reviewer\?[^"]*)"/, 'accept'),
-    decline: path(/href="([^"]*\/reviewer-invite\/decline#[^"]*)"/, 'decline'),
+    // The decline address is written out in the text, not behind a button.
+    decline: path(/(https?:\/\/[^\s"<]*\/reviewer-invite\/decline#[^\s"<]*)/, 'decline'),
   };
 }
