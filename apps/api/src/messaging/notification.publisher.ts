@@ -25,6 +25,12 @@ import { NotificationService } from './notification.service';
  * Direct notification dispatch — avoids relying on @OnEvent listener registration,
  * which can be skipped when subscriber providers are not eagerly instantiated.
  */
+/** How an invitation greets the person: by name when one is known, otherwise plainly. */
+export function invitationGreeting(name: string | null | undefined): string {
+  const known = nameWithoutTitle(name ?? '').trim();
+  return known ? `Dear ${known},` : 'Hello,';
+}
+
 @Injectable()
 export class NotificationPublisher {
   private readonly logger = new Logger(NotificationPublisher.name);
@@ -158,6 +164,8 @@ export class NotificationPublisher {
       templateKey: 'reviewer.invitation',
       to: payload.to,
       context: {
+        // "Dear {name}," when a name is known, otherwise "Hello," (decision D20).
+        greeting: invitationGreeting(payload.reviewerName),
         conferenceName: payload.conferenceName,
         signupUrl: payload.signupUrl,
         declineUrl: payload.declineUrl ?? '',

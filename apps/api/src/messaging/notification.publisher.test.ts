@@ -421,3 +421,30 @@ describe('decision email for a paper that was not accepted', () => {
     expect(html).not.toContain('{{');
   });
 });
+
+describe('reviewer invitation greeting', () => {
+  it('uses the name when one is known, without a title, and "Hello," when not', async () => {
+    const { invitationGreeting } = await import('./notification.publisher');
+    expect(invitationGreeting('Mira Castell')).toBe('Dear Mira Castell,');
+    expect(invitationGreeting('Prof. Mira Castell')).toBe('Dear Mira Castell,');
+    expect(invitationGreeting(undefined)).toBe('Hello,');
+    expect(invitationGreeting('  ')).toBe('Hello,');
+  });
+
+  it('is passed to the invitation email', async () => {
+    const enqueue = vi.fn().mockResolvedValue('notification-id');
+    const publisher = new NotificationPublisher({ enqueue } as never);
+    await publisher.publishReviewerInvitation({
+      to: 'reviewer@example.org',
+      conferenceId: 'conference',
+      organizationId: 'organisation',
+      conferenceName: 'Example Conference',
+      reviewerName: 'Mira Castell',
+      signupUrl: 'https://example.org/join',
+      expiresAt: '1 January 2027',
+      invitationId: 'invitation',
+      idempotencyKey: 'key',
+    });
+    expect(enqueue.mock.calls[0]?.[0].context.greeting).toBe('Dear Mira Castell,');
+  });
+});

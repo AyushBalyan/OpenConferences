@@ -29,6 +29,8 @@ export type ReviewerInvitationMagicLinkMetadata = {
   organizationId: string;
   conferenceName: string;
   expiresAt: string;
+  /** The invited person's name, when they already have an account with a real one. */
+  reviewerName?: string;
 };
 
 export type AuthDependencies = {
@@ -265,6 +267,7 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
             conferenceId: metadata.conferenceId,
             organizationId: metadata.organizationId,
             conferenceName: metadata.conferenceName,
+            reviewerName: metadata.reviewerName,
             signupUrl,
             declineUrl: metadata.declineUrl,
             expiresAt: formatEmailDate(new Date(metadata.expiresAt)),

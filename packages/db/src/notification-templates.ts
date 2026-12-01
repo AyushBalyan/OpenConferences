@@ -449,20 +449,20 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Reviewer invitation for {{conferenceName}}',
     headline: 'Reviewer invitation',
     paragraphs: [
-      'Dear Professor,',
-      'You have been invited to serve as a reviewer for {{conferenceName}}. The programme organisers would value your expertise in evaluating submissions for this conference.',
+      '{{greeting}}',
+      'You have been invited to serve as a reviewer for {{conferenceName}}. The organisers would value your expertise in evaluating submissions for this conference.',
     ],
     stepsTitle: 'How to accept',
     steps: [
-      'Open the invitation link below.',
-      'Sign in with the same email address that received this message. If you are new, you will be asked to choose a name and password.',
-      'After you accept, the dashboard may appear empty at first. Please wait until a paper is assigned to you.',
+      'Press “Accept invitation” below. It signs you in with this email address and accepts the invitation in one step.',
+      'If you are new, you will be asked for your name. A password is optional.',
+      'We will email you when a paper is assigned to you. Until then there is nothing you need to do.',
     ],
     details: [{ label: 'Expires', value: '{{expiresAt}}' }],
     cta: { label: 'Accept invitation', url: '{{signupUrl}}' },
     secondaryNote:
       'To decline this invitation, open {{declineUrl}}. You will be asked to confirm; no login is needed.',
-    variables: ['conferenceName', 'signupUrl', 'declineUrl', 'expiresAt'],
+    variables: ['greeting', 'conferenceName', 'signupUrl', 'declineUrl', 'expiresAt'],
   }),
   letter({
     key: 'assignment.notified',
