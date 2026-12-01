@@ -9,7 +9,7 @@ import { brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
-import { landingPath, navFor, rolesInWords } from './nav';
+import { RUNS_REVIEWS, landingPath, navFor, rolesInWords, type Role } from './nav';
 import { SignedIn } from './session';
 import { TopBar, UpdatesBell } from './top-bar';
 import shell from './shell.module.css';
@@ -52,14 +52,19 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     return { conference, choices: [...choices.values()] };
   }, [conferenceId]);
 
-  // The bell's count. It is asked for again when the person moves to another screen.
+  // The bell's count. The API counts updates only for the people who run
+  // reviews; for everyone else the bell opens Updates without a number. It is
+  // asked for again when the person moves to another screen.
+  const counts =
+    loaded.data?.conference.myRoles.some((role) => RUNS_REVIEWS.includes(role as Role)) ?? false;
   const updates = useLoad(async () => {
+    if (!counts) return 0;
     const result = await api.messaging.countConferenceUpdates({
       params: { id: conferenceId },
       query: {},
     });
     return result.status === 200 ? result.body.unreadCount : 0;
-  }, [conferenceId, pathname]);
+  }, [conferenceId, pathname, counts]);
 
   const bar = (switcher: ReactNode) => (
     <TopBar

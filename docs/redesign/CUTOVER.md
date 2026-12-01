@@ -13,9 +13,21 @@ Ground rule 2.3 is why this list exists: a destructive change happens in two ste
 
 ## Safe to leave
 
-| What                                | Where                  | Why                                                                                 |
-| ----------------------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| The rule that skips Vercel previews | `apps/web/vercel.json` | It names the `redesign` and `rd/` branches only, so it does nothing on `main` (D13) |
+| What                                | Where                              | Why                                                                                                                          |
+| ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The rule that skips Vercel previews | `apps/web/vercel.json`             | It names the `redesign` and `rd/` branches only, so it does nothing on `main` (D13)                                          |
+| `AUTH_RELAX_RATE_LIMITS`            | `packages/config/src/env/index.ts` | It lifts the per-minute sign-in limits for the browser tests. The API ignores it in production, and it must not be set there |
+
+## Email links that the new app forwards
+
+Emails already sent, and emails the API still writes, point at the addresses of the current web app. `apps/web-v2` forwards them (`apps/web-v2/next.config.mjs`), so a link in an old email keeps working after cutover. Phase 4 step 6 changes the API to write the new addresses; the forwards stay for the emails already in people's inboxes.
+
+| Old address                                | Goes to                                 |
+| ------------------------------------------ | --------------------------------------- |
+| `/reset-password?token=…`                  | `/account/reset-password?token=…`       |
+| `/join/reviewer?token=…&invitationToken=…` | `/invitation?token=…&invitationToken=…` |
+| `/sign-in?reviewerInvite=…`                | `/invitation?invitationToken=…`         |
+| `/reviewer-invite/decline#token=…`         | `/invitation/decline#token=…`           |
 
 ## Rehearse before the day
 

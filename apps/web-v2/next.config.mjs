@@ -35,6 +35,17 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/reset-password', destination: '/account/reset-password', permanent: false },
+      // An emailed reviewer invitation, with its sign-in link.
+      { source: '/join/reviewer', destination: '/invitation', permanent: false },
+      // An invitation link shared by hand or made through the bot API.
+      {
+        source: '/sign-in',
+        has: [{ type: 'query', key: 'reviewerInvite', value: '(?<invitation>.+)' }],
+        destination: '/invitation?invitationToken=:invitation',
+        permanent: false,
+      },
+      // The decline link. Its token is after the "#", which the browser carries over.
+      { source: '/reviewer-invite/decline', destination: '/invitation/decline', permanent: false },
     ];
   },
 };

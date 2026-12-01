@@ -3,6 +3,13 @@
  * src/design/themes.ts, which the root layout writes out as custom properties.
  * Components arrive with the next Phase 3 card.
  */
+/* A width includes its padding and border, so a full-width field fits its card. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 :root {
   font-family: var(--font-body);
   font-size: 100%;

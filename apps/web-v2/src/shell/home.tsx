@@ -5,6 +5,7 @@ import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { landingPath, rolesInWords } from './nav';
 import { SignedIn, useMe } from './session';
+import { PendingInvitations } from './pending-invitations';
 import { TopBar } from './top-bar';
 import shell from './shell.module.css';
 
@@ -57,6 +58,7 @@ function Conferences() {
       <main className={shell.main}>
         <div className={shell.column}>
           <PageHeader title="Your conferences" lead={`Signed in as ${me.email}`} />
+          <PendingInvitations onAnswered={loaded.reload} />
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
           {loaded.state === 'loading' ? (
             <SectionCard>
