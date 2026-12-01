@@ -164,8 +164,19 @@ export class MembershipGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    // Someone who is a chair, an organiser or an organisation admin here acts
+    // with those powers on every route in this scope, including the ones that
+    // only ask for membership (reading all reviews, revenue, another person's
+    // paper). So the second sign-in step is required of them everywhere, not
+    // only on routes that name their role (decision D22).
+    const actsWithPrivilege =
+      Boolean(conferenceId || organizationId) &&
+      roleGrants.some((role) => MFA_REQUIRED_ROLES.includes(role));
+
     const privilegedAction =
-      mfaRequired || (requiredRoles?.some((role) => MFA_REQUIRED_ROLES.includes(role)) ?? false);
+      mfaRequired ||
+      actsWithPrivilege ||
+      (requiredRoles?.some((role) => MFA_REQUIRED_ROLES.includes(role)) ?? false);
 
     if (privilegedAction) {
       const userRecord = await prisma.user.findUnique({

@@ -66,6 +66,8 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 
 - Migration `20261129200000_notification_template_scopes` stops if the platform has two email templates with the same key and version. The rehearsal on invented data cannot show this; the rehearsal on a copy of production (P6-1) will. If it stops, keep the newest of each pair and run it again.
 
+- Every chair, organiser and organisation admin must have sign-in codes switched on before the day. From Phase 4 the second sign-in step is required on every route they use in their conference, not only the ones that name their role, so one without codes would be refused even reading the conference. Check on the real copy: `select count(*) from users u where coalesce(u."twoFactorEnabled", false) = false and exists (select 1 from memberships m join role_grants g on g."membershipId" = m.id where m."userId" = u.id and g.role in ('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'))`. It should be zero.
+
 ## Old addresses and fields to retire with `apps/web`
 
 Every API field and address kept only so the current web app, or the payment account in use today, keeps working.

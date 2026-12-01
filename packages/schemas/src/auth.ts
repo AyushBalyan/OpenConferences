@@ -80,7 +80,58 @@ export const userProfileSchema = z.object({
   createdAt: z.string().datetime(),
   hasPassword: z.boolean(),
   needsProfileSetup: z.boolean(),
+  /** Where the person works or studies. Always sent; older fixtures may omit it. */
+  affiliation: z.string().nullable().optional(),
+  /** What the person works on, in their own words. */
+  researchFields: z.array(z.string()).optional(),
+  /**
+   * True when the person holds a role that must use sign-in codes (chair,
+   * organiser, organisation admin), so codes cannot be switched off.
+   */
+  signInCodesRequired: z.boolean().optional(),
 });
+
+export const RESEARCH_FIELDS_MAX = 30;
+export const RESEARCH_FIELD_MAX_LENGTH = 100;
+
+/** Tidies research fields as typed: trimmed, single-spaced, no repeats whatever the case. */
+export function cleanResearchFields(fields: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of fields) {
+    const field = raw.trim().replace(/\s+/g, ' ');
+    const key = field.toLowerCase();
+    if (!field || seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(field);
+  }
+  return cleaned;
+}
+
+/** What a person may change about themselves. Anything left out stays as it is. */
+export const updateMyProfileSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Name is required').max(255),
+    affiliation: z.string().trim().max(500).nullable(),
+    researchFields: z
+      .array(z.string().trim().min(1).max(RESEARCH_FIELD_MAX_LENGTH))
+      .max(RESEARCH_FIELDS_MAX)
+      .transform(cleanResearchFields),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
+
+export type UpdateMyProfileInput = z.infer<typeof updateMyProfileSchema>;
+
+/** A first password, for someone who joined from an invitation and has none. */
+export const setFirstPasswordSchema = z.object({
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password must be at most 128 characters'),
+});
+
+export type SetFirstPasswordInput = z.infer<typeof setFirstPasswordSchema>;
 
 export const accountSetupSchema = z
   .object({
