@@ -31,7 +31,9 @@ import type { Registration } from '@/lib/registration';
 import { megabytes, pdfProblem, type Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { uploadPaperPdf } from '@/lib/upload';
+import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
+import { RUNS_REVIEWS, type Role } from '@/shell/nav';
 import { useMe } from '@/shell/session';
 import flow from '@/flow/flow.module.css';
 import { RegistrationSection } from './registration';
@@ -54,6 +56,16 @@ export const STATUS: Record<Paper['status'], { label: string; tone: BadgeTone }>
   CAMERA_READY: { label: 'Final version in', tone: 'good' },
   WITHDRAWN: { label: 'Withdrawn', tone: 'late' },
   WITHDRAWN_NONPAYMENT: { label: 'Withdrawn', tone: 'late' },
+};
+
+const RECOMMENDATION_WORDS: Record<string, string> = {
+  STRONG_ACCEPT: 'Strong accept',
+  ACCEPT: 'Accept',
+  WEAK_ACCEPT: 'Weak accept',
+  BORDERLINE: 'Borderline',
+  WEAK_REJECT: 'Weak reject',
+  REJECT: 'Reject',
+  STRONG_REJECT: 'Strong reject',
 };
 
 const OUTCOME: Record<Decision['outcome'], { label: string; tone: BadgeTone; text: string }> = {
@@ -650,9 +662,12 @@ function ResponseSection({
 function ReviewsSection({
   reviews,
   latestCycleId,
+  staff,
 }: {
   reviews: Review[];
   latestCycleId: string | null;
+  /** True for the people who run reviews: they see names, and whether each review is shared. */
+  staff: boolean;
 }) {
   // One group per review cycle, newest first.
   const cycles = new Map<string, { number: number; reviews: Review[] }>();
@@ -667,16 +682,37 @@ function ReviewsSection({
   const list = (items: Review[]) =>
     items.map((review, index) => (
       <div key={review.id} className={flow.box}>
-        <span className={flow.strong}>Review {index + 1}</span>
+        <div className={flow.row}>
+          <span className={flow.strong}>
+            {review.reviewerName ? `Review by ${review.reviewerName}` : `Review ${index + 1}`}
+          </span>
+          {review.recommendation ? (
+            <Badge>{RECOMMENDATION_WORDS[review.recommendation] ?? review.recommendation}</Badge>
+          ) : null}
+          {staff ? (
+            <Badge tone={review.visibility === 'HIDDEN' ? 'neutral' : 'good'}>
+              {review.visibility === 'HIDDEN'
+                ? 'Not shared with the authors'
+                : 'Shared with the authors'}
+            </Badge>
+          ) : null}
+        </div>
         <p className={styles.prose}>
           {review.commentsToAuthors?.trim() || 'This reviewer left no comments for the authors.'}
         </p>
+        {review.commentsToChairs?.trim() ? (
+          <p className={flow.small}>For the people deciding: {review.commentsToChairs}</p>
+        ) : null}
       </div>
     ));
 
   return (
     <SectionCard id="reviews" title="Reviews">
-      <p className={flow.text}>What the reviewers wrote for you. Their names are not shown.</p>
+      <p className={flow.text}>
+        {staff
+          ? 'Every review that has been sent in, with its reviewer.'
+          : 'What the reviewers wrote for you. Their names are not shown.'}
+      </p>
       {ordered.map(([cycleId, cycle], index) =>
         index === 0 ? (
           <div key={cycleId} className={flow.stack}>
@@ -702,14 +738,23 @@ function ReviewsSection({
   );
 }
 
-function Withdraw({ paper, reload }: { paper: Paper; reload: () => Promise<void> }) {
+function Withdraw({
+  paper,
+  staff,
+  reload,
+}: {
+  paper: Paper;
+  /** True when someone who runs reviews withdraws the paper for its authors. */
+  staff: boolean;
+  reload: () => Promise<void>;
+}) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   // An author may withdraw until reviewing starts; after that the organisers do it.
-  if (paper.status !== 'SUBMITTED') {
+  if (!staff && paper.status !== 'SUBMITTED') {
     return (
       <p className={flow.small}>
         To withdraw this paper now, write to the organisers of the conference.
@@ -766,12 +811,13 @@ function Withdraw({ paper, reload }: { paper: Paper; reload: () => Promise<void>
         }
       >
         <p className={flow.text}>
-          “{paper.title}” will not be reviewed, and its co-authors and the organisers are told. To
-          take part again you would have to submit it as a new paper while submissions are open.
+          {staff
+            ? `“${paper.title}” is taken out of the conference. Its authors and the other organisers are told, unfinished reviews of it stop, and an unpaid registration is cancelled.`
+            : `“${paper.title}” will not be reviewed, and its co-authors and the organisers are told. To take part again you would have to submit it as a new paper while submissions are open.`}
         </p>
         <TextArea
           label="Why are you withdrawing it?"
-          hint="The organisers see this."
+          hint={staff ? 'The authors see this.' : 'The organisers see this.'}
           rows={3}
           maxLength={1000}
           value={reason}
@@ -780,6 +826,75 @@ function Withdraw({ paper, reload }: { paper: Paper; reload: () => Promise<void>
         {problem ? <Message tone="danger">{problem}</Message> : null}
       </Modal>
     </div>
+  );
+}
+
+/** Who is reviewing the paper, for the people who run reviews. The work itself is done in Reviews. */
+function ReviewersSection({
+  conferenceId,
+  paper,
+  timeZone,
+}: {
+  conferenceId: string;
+  paper: Paper;
+  timeZone: string | null;
+}) {
+  const loaded = useLoad(async () => {
+    const answer = expectStatus(
+      await api.review.getCoordination({
+        params: { conferenceId },
+        query: { paperId: paper.id, currentOnly: 'true' },
+      }),
+      200,
+      "We couldn't load the reviewers.",
+    );
+    return { row: answer.data[0] ?? null, minimum: answer.minimumReviews };
+  }, [conferenceId, paper.id]);
+
+  if (loaded.state !== 'ready' || !loaded.data.row) return null;
+  const { row, minimum } = loaded.data;
+  const active = row.assignments.filter((a) => a.status !== 'REPLACED' && a.status !== 'DECLINED');
+  const declined = row.assignments.filter((a) => a.status === 'DECLINED' && a.declinedAt);
+  return (
+    <SectionCard id="reviewers" title="Reviewers">
+      <p className={flow.text}>
+        {active.length} of the {minimum} {minimum === 1 ? 'reviewer' : 'reviewers'} this paper
+        needs.
+        {row.submittedReviewCount > 0
+          ? ` ${row.submittedReviewCount} of their reviews are in.`
+          : ''}
+      </p>
+      {active.length + declined.length > 0 ? (
+        <ul className={styles.people}>
+          {[...active, ...declined].map((a) => (
+            <li key={a.id}>
+              <span className={flow.strong}>{a.reviewerName}</span>
+              {a.status === 'DECLINED' ? (
+                <Badge tone="late">Declined</Badge>
+              ) : a.reviewProgress === 'SUBMITTED' ? (
+                <Badge tone="good">Submitted</Badge>
+              ) : a.overdue ? (
+                <Badge tone="late">Overdue</Badge>
+              ) : (
+                <Badge>{a.reviewProgress === 'DRAFT' ? 'Draft saved' : 'Not started'}</Badge>
+              )}
+              <span className={flow.small}>
+                {a.status === 'DECLINED'
+                  ? (a.declineReason ?? '')
+                  : a.reviewProgress === 'SUBMITTED'
+                    ? ''
+                    : `Due ${formatDay(a.dueAt, timeZone)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div>
+        <ButtonLink kind="second" href={`/c/${conferenceId}/reviews?paper=${paper.id}`}>
+          Manage reviewers in Reviews
+        </ButtonLink>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -832,6 +947,9 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
   const mine = authors.find((author) => author.userId === me.id);
   const isAuthor = Boolean(mine) || paper.submittedById === me.id;
   const corresponding = Boolean(mine?.isCorresponding) || paper.submittedById === me.id;
+  // Someone who runs reviews sees the paper as staff, unless it is their own:
+  // an author is always an author of their own paper.
+  const staff = !isAuthor && conference.myRoles.some((role) => RUNS_REVIEWS.includes(role as Role));
   const status = STATUS[paper.status];
 
   const newestReviewed = reviews.some((review) => review.roundId === paper.latestCycleId);
@@ -925,6 +1043,10 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
         </section>
       ) : null}
 
+      {staff ? (
+        <ReviewersSection conferenceId={conferenceId} paper={paper} timeZone={timeZone} />
+      ) : null}
+
       {decision ? <DecisionSection decision={decision} timeZone={timeZone} /> : null}
 
       {isAuthor && decision && revisionAsked && modules.revisions && !isWithdrawn(paper) ? (
@@ -972,7 +1094,11 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       ) : null}
 
       {reviews.length > 0 ? (
-        <ReviewsSection reviews={reviews} latestCycleId={paper.latestCycleId ?? null} />
+        <ReviewsSection
+          reviews={reviews}
+          latestCycleId={paper.latestCycleId ?? null}
+          staff={staff}
+        />
       ) : null}
 
       <SectionCard id="submission" title="The submission">
@@ -986,10 +1112,15 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       </SectionCard>
 
       <div className={flow.spread}>
-        <ButtonLink kind="quiet" href={`/c/${conferenceId}/papers`}>
-          Back to my papers
+        <ButtonLink
+          kind="quiet"
+          href={staff ? `/c/${conferenceId}/submissions` : `/c/${conferenceId}/papers`}
+        >
+          {staff ? 'Back to submissions' : 'Back to my papers'}
         </ButtonLink>
-        {isAuthor && !isWithdrawn(paper) ? <Withdraw paper={paper} reload={reload} /> : null}
+        {(isAuthor || staff) && !isWithdrawn(paper) ? (
+          <Withdraw paper={paper} staff={staff} reload={reload} />
+        ) : null}
       </div>
     </>
   );

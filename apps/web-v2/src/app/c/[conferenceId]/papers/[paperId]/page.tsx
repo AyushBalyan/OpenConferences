@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import shell from '@/shell/shell.module.css';
 import { PaperPage } from '@/papers/paper-page';
 
-export const metadata: Metadata = { title: 'Your paper' };
+export const metadata: Metadata = { title: 'Paper' };
 
 export default async function Page({
   params,

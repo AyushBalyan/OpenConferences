@@ -12,6 +12,7 @@ import { useLoad } from '@/lib/use-load';
 import { RUNS_REVIEWS, landingPath, navFor, rolesInWords, type Role } from './nav';
 import { SignedIn } from './session';
 import { TopBar, UpdatesBell } from './top-bar';
+import { Overview } from '@/running/overview';
 import shell from './shell.module.css';
 
 export type Conference = z.infer<typeof conferenceSchema>;
@@ -129,11 +130,20 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
       ),
     }))
     .filter((group) => group.entries.length > 0);
-  const current = groups
-    .flatMap((group) => group.entries)
-    .map((entry) => entry.href)
-    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
-    .sort((a, b) => b.length - a.length)[0];
+  const hrefs = groups.flatMap((group) => group.entries).map((entry) => entry.href);
+  const home = `/c/${conference.id}`;
+  // The menu item the screen belongs to: the longest address it sits under.
+  // Overview is the conference's own address, so it only matches exactly. A
+  // paper page belongs to My papers for its author and to Submissions otherwise.
+  const current =
+    hrefs
+      .filter((href) =>
+        href === home ? pathname === home : pathname === href || pathname.startsWith(`${href}/`),
+      )
+      .sort((a, b) => b.length - a.length)[0] ??
+    (pathname.startsWith(`${home}/papers/`)
+      ? hrefs.find((href) => href === `${home}/submissions`)
+      : undefined);
 
   const switcher =
     choices.length > 1 ? (
@@ -208,6 +218,8 @@ export function ConferenceLanding() {
   useEffect(() => {
     if (target && target !== pathname) router.replace(target);
   }, [target, pathname, router]);
+  // For the people who run reviews, the conference's own address is their Overview.
+  if (target === pathname) return <Overview />;
   return (
     <div className={`${shell.column} ${shell.narrow}`}>
       <SectionCard>

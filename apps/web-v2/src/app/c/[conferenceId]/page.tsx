@@ -1,6 +1,12 @@
+import type { Metadata } from 'next';
 import { ConferenceLanding } from '@/shell/conference-shell';
 
-/** A conference's bare address forwards to the person's first screen in it. */
+export const metadata: Metadata = { title: 'Overview' };
+
+/**
+ * A conference's own address. For the people who run reviews it is their
+ * Overview; everyone else is forwarded to their first screen.
+ */
 export default function ConferencePage() {
   return <ConferenceLanding />;
 }
