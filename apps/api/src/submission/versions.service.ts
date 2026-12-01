@@ -67,6 +67,44 @@ export class VersionsService {
     };
   }
 
+  /**
+   * The note about a revision that is not uploaded yet. Only the people who
+   * may upload the revision may read or write it, and only while they may.
+   */
+  async revisionNoteDraft(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    roles: RoleKind[],
+  ) {
+    const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
+    this.assertAuthorOnly(userId, paper, 'Only paper authors can read the revision note');
+    const row = await withTenantContext(
+      { userId, conferenceId, organizationId: paper.organizationId },
+      (tx) => tx.paper.findUnique({ where: { id: paperId }, select: { revisionNoteDraft: true } }),
+    );
+    return { note: row?.revisionNoteDraft ?? '' };
+  }
+
+  async saveRevisionNoteDraft(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    note: string,
+    roles: RoleKind[],
+  ) {
+    const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
+    await this.assertCanUploadVersion(userId, conferenceId, paper, 'REVISION', roles);
+    await withTenantContext({ userId, conferenceId, organizationId: paper.organizationId }, (tx) =>
+      tx.paper.update({
+        where: { id: paperId },
+        // Saving a note is not a change to the paper itself, so its version stays.
+        data: { revisionNoteDraft: note.trim().length > 0 ? note : null },
+      }),
+    );
+    return { note: note.trim().length > 0 ? note : '' };
+  }
+
   async complete(
     userId: string,
     conferenceId: string,
