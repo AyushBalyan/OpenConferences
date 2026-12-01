@@ -20,7 +20,7 @@ import {
   invitationLifecycle,
   sealInvitationData,
 } from '@openconferences/db';
-import type { IssueReviewerInvitationInput } from '@openconferences/schemas';
+import type { InvitationProblemCode, IssueReviewerInvitationInput } from '@openconferences/schemas';
 import { getConfig } from '@openconferences/config/env';
 import {
   paginateItems,
@@ -33,13 +33,15 @@ import { AuthService } from '../auth/auth.service';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canManageConferenceReview } from '../tenancy/role-hierarchy';
 import { mapReviewerInvitation } from './review.mapper';
-import {
-  invitationLinks,
-  lockInvitationEmails,
-  REVIEWER_INVITATION_TTL_DAYS,
-} from './invitation-links';
+import { invitationLinks, lockInvitationEmails } from './invitation-links';
 
-const INVITATION_TTL_DAYS = REVIEWER_INVITATION_TTL_DAYS;
+/** A refusal the screens can explain: a sentence, and a code that names the reason. */
+function refused(code: InvitationProblemCode, detail: string, status: 403 | 404 | 409 = 409) {
+  const body = { detail, code };
+  if (status === 403) return new ForbiddenException(body);
+  if (status === 404) return new NotFoundException(body);
+  return new ConflictException(body);
+}
 
 type TenantDb = Parameters<Parameters<typeof withTenantContext>[1]>[0];
 
@@ -174,8 +176,7 @@ export class InvitationsService {
 
     const secret = newInvitationSecret(getConfig().auth.secret);
     const token = secret.token;
-    const lifetimeDays =
-      input.lifetimeDays ?? conference.invitationLifetimeDays ?? INVITATION_TTL_DAYS;
+    const lifetimeDays = input.lifetimeDays ?? conference.invitationLifetimeDays;
     const expiresAt = new Date(Date.now() + lifetimeDays * 86400000);
 
     const invitation = await withTenantContext(
@@ -291,7 +292,7 @@ export class InvitationsService {
           where: { id: current.id },
           data: {
             status: 'PENDING',
-            expiresAt: new Date(Date.now() + (conference.invitationLifetimeDays ?? 7) * 86400000),
+            expiresAt: new Date(Date.now() + conference.invitationLifetimeDays * 86400000),
             sentAt: current.sentAt ?? new Date(),
             version: { increment: 1 },
           },
@@ -346,18 +347,19 @@ export class InvitationsService {
         await tx.$queryRaw`SELECT id FROM reviewer_invitations WHERE id=${invitation.id}::uuid FOR UPDATE`;
         const current = await tx.reviewerInvitation.findUnique({ where: { id: invitation.id } });
         if (!current || !invitationTokenMatches(current, token))
-          throw new ConflictException('This invitation link is no longer available');
-        if (current.revokedAt) throw new ConflictException('This invitation has been revoked');
+          throw refused('INVITATION_NOT_FOUND', 'This invitation link is no longer available');
+        if (current.revokedAt)
+          throw refused('INVITATION_REVOKED', 'This invitation has been revoked');
         if (current.status === 'ACCEPTED') {
           if (current.invitedUserId !== userId)
-            throw new ConflictException('Invitation was accepted by another account');
+            throw refused('INVITATION_USED', 'Invitation was accepted by another account');
           // A replay must not restore reviewer access deliberately removed later.
           return current;
         }
         if (current.status === 'DECLINED')
-          throw new ConflictException('This invitation has already been declined');
+          throw refused('INVITATION_DECLINED', 'This invitation has already been declined');
         if (current.status !== 'PENDING' || current.expiresAt <= new Date())
-          throw new ConflictException('This invitation has expired');
+          throw refused('INVITATION_EXPIRED', 'This invitation has expired');
         await this.materializeReviewerMembership(userId, current, tx);
         const row = await tx.reviewerInvitation.update({
           where: { id: current.id },
@@ -413,6 +415,107 @@ export class InvitationsService {
           ? `Accepted ${accepted.length} reviewer invitation${accepted.length === 1 ? '' : 's'}`
           : 'No pending reviewer invitations',
     };
+  }
+
+  /**
+   * Accepts the invitation behind a link, then every other pending invitation
+   * the same organisation has sent this person. Invitations from other
+   * organisations are left for the person to answer themselves (decision D20).
+   */
+  async acceptFromLink(userId: string, token: string) {
+    const { invitation } = await this.accept(userId, token);
+    const secret = getConfig().auth.secret;
+
+    const { names, siblings } = await withTenantContext({}, async (tx) => {
+      const conference = await tx.conference.findUnique({
+        where: { id: invitation.conferenceId },
+        select: { name: true, organization: { select: { name: true } } },
+      });
+      const others = await tx.reviewerInvitation.findMany({
+        where: {
+          organizationId: invitation.organizationId,
+          email: invitation.email,
+          id: { not: invitation.id },
+          status: 'PENDING',
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        orderBy: { createdAt: 'asc' },
+        include: { conference: { select: { name: true } } },
+      });
+      return {
+        names: {
+          conferenceName: conference?.name ?? '',
+          organizationName: conference?.organization.name ?? '',
+        },
+        siblings: others,
+      };
+    });
+
+    const alsoAccepted: Array<{ id: string; conferenceId: string; conferenceName: string }> = [];
+    for (const sibling of siblings) {
+      try {
+        await this.accept(userId, recoverInvitationToken(sibling, secret));
+        alsoAccepted.push({
+          id: sibling.id,
+          conferenceId: sibling.conferenceId,
+          conferenceName: sibling.conference.name,
+        });
+      } catch {
+        // One that changed in the meantime stays for the person to answer on Home.
+      }
+    }
+
+    return { invitation, ...names, alsoAccepted };
+  }
+
+  /** The invitations still waiting for this person's answer, from any organisation. */
+  async listPendingForUser(userId: string) {
+    const user = await this.loadUser(userId);
+    const rows = await withTenantContext({}, async (tx) =>
+      tx.reviewerInvitation.findMany({
+        where: {
+          email: user.email.trim().toLowerCase(),
+          status: 'PENDING',
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        orderBy: { expiresAt: 'asc' },
+        include: {
+          conference: { select: { name: true, organization: { select: { name: true } } } },
+        },
+      }),
+    );
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        conferenceId: row.conferenceId,
+        conferenceName: row.conference.name,
+        organizationName: row.conference.organization.name,
+        expiresAt: row.expiresAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Accepts or declines one of the person's own invitations, chosen on Home. */
+  async answerOwn(userId: string, invitationId: string, answer: 'accept' | 'decline') {
+    const user = await this.loadUser(userId);
+    const row = await withTenantContext({}, async (tx) =>
+      tx.reviewerInvitation.findUnique({ where: { id: invitationId } }),
+    );
+    // Someone else's invitation is reported as missing, not as forbidden.
+    if (!row || row.email.toLowerCase() !== user.email.trim().toLowerCase())
+      throw refused('INVITATION_NOT_FOUND', 'Invitation not found', 404);
+    const token = recoverInvitationToken(row, getConfig().auth.secret);
+    return answer === 'accept' ? this.accept(userId, token) : this.decline(userId, token);
+  }
+
+  private async loadUser(userId: string) {
+    const user = await withTenantContext({ userId }, async (tx) =>
+      tx.user.findFirst({ where: { id: userId, deletedAt: null } }),
+    );
+    if (!user) throw new NotFoundException('User not found');
+    return user;
   }
 
   async decline(userId: string | null, token: string) {
@@ -494,7 +597,11 @@ export class InvitationsService {
     }
 
     if (user.email.toLowerCase() !== invitedEmail.toLowerCase()) {
-      throw new ForbiddenException('Invitation email does not match your account');
+      throw refused(
+        'INVITATION_OTHER_ADDRESS',
+        'Invitation email does not match your account',
+        403,
+      );
     }
 
     return user;
@@ -599,7 +706,7 @@ export class InvitationsService {
     );
 
     if (!invitation || !invitationTokenMatches(invitation, token)) {
-      throw new NotFoundException('Invitation not found');
+      throw refused('INVITATION_NOT_FOUND', 'Invitation not found', 404);
     }
 
     return invitation;

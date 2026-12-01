@@ -623,6 +623,38 @@ export class ReviewInvitationController {
     });
   }
 
+  @TsRestHandler(reviewContract.acceptInvitationFromLink)
+  acceptInvitationFromLink(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.acceptInvitationFromLink, async ({ body }) => {
+      const result = await this.invitations.acceptFromLink(user.id, body.token);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.listMyPendingInvitations)
+  listMyPendingInvitations(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.listMyPendingInvitations, async () => {
+      const result = await this.invitations.listPendingForUser(user.id);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.acceptMyInvitation)
+  acceptMyInvitation(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.acceptMyInvitation, async ({ params }) => {
+      const result = await this.invitations.answerOwn(user.id, params.invitationId, 'accept');
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.declineMyInvitation)
+  declineMyInvitation(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.declineMyInvitation, async ({ params }) => {
+      const result = await this.invitations.answerOwn(user.id, params.invitationId, 'decline');
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(reviewContract.declineInvitation)
   declineInvitation(@CurrentUser() user: AuthUser) {
     return tsRestHandler(reviewContract.declineInvitation, async ({ body }) => {

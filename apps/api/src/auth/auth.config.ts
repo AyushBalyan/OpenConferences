@@ -9,7 +9,7 @@ import { prisma, generateId } from '@openconferences/db';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { formatEmailDate } from '../messaging/format-email-date';
-import { REVIEWER_INVITATION_TTL_DAYS } from '../review/invitation-links';
+import { INVITATION_LIFETIME_MAX_DAYS } from '../review/invitation-links';
 import type {
   AuthEmailVerifyPayload,
   AuthMfaOtpPayload,
@@ -248,7 +248,8 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
         },
       }),
       magicLink({
-        expiresIn: REVIEWER_INVITATION_TTL_DAYS * 24 * 60 * 60,
+        // The auth controller refuses the link once its own invitation has expired.
+        expiresIn: INVITATION_LIFETIME_MAX_DAYS * 24 * 60 * 60,
         storeToken: 'hashed',
         sendMagicLink: async ({ email, token, metadata }) => {
           if (!isReviewerInvitationMetadata(metadata)) {

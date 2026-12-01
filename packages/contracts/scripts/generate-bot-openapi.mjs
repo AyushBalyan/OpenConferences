@@ -35,7 +35,7 @@ const details = {
   ],
   generateInvitations: [
     'invitations:write + invitations:read + reviewers:read + reviewers:identity:read + reviewers:contacts:read',
-    'JSON body: requestId (UUID stable for retries), emails (1–25 valid email addresses, normalized and deduplicated). Reuses live pending invitations; otherwise creates normal seven-day pending invitations and returns their invitationUrl. Generating links marks Sent (SENT_LINK_GENERATED); no email is sent. Requires an organizer or organization-admin authorizer. Same requestId and normalized email set replay the original invitation IDs; links are returned only while still pending and unexpired. Removed/consumed links are null on replay and are never recreated. Reusing requestId with different operation details returns 409.',
+    'JSON body: requestId (UUID stable for retries), emails (1–25 valid email addresses, normalized and deduplicated). Reuses live pending invitations; otherwise creates pending invitations that last for the invitation lifetime set on the conference and returns their invitationUrl. Generating links marks Sent (SENT_LINK_GENERATED); no email is sent. Requires an organizer or organization-admin authorizer. Same requestId and normalized email set replay the original invitation IDs; links are returned only while still pending and unexpired. Removed/consumed links are null on replay and are never recreated. Reusing requestId with different operation details returns 409.',
   ],
   removeInvitation: [
     'invitations:write + invitations:read + reviewers:read + reviewers:identity:read + reviewers:contacts:read',

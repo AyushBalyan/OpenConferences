@@ -163,6 +163,55 @@ export const invitationActionResponseSchema = z.object({
   message: z.string(),
 });
 
+/**
+ * Why an invitation cannot be used, as a code the screen turns into words.
+ * Sent as `code` in the problem response.
+ */
+export const INVITATION_PROBLEM_CODES = [
+  'INVITATION_EXPIRED',
+  'INVITATION_REVOKED',
+  'INVITATION_DECLINED',
+  'INVITATION_OTHER_ADDRESS',
+  'INVITATION_USED',
+  'INVITATION_NOT_FOUND',
+] as const;
+
+export type InvitationProblemCode = (typeof INVITATION_PROBLEM_CODES)[number];
+
+/** Accepting from an invitation link also accepts the same organisation's other pending invitations (D20). */
+export const acceptInvitationFromLinkResponseSchema = z.object({
+  invitation: reviewerInvitationSchema,
+  conferenceName: z.string(),
+  organizationName: z.string(),
+  /** Other invitations from the same organisation that were accepted with it. */
+  alsoAccepted: z.array(
+    z.object({
+      id: z.string().uuid(),
+      conferenceId: z.string().uuid(),
+      conferenceName: z.string(),
+    }),
+  ),
+});
+
+export type AcceptInvitationFromLinkResponse = z.infer<
+  typeof acceptInvitationFromLinkResponseSchema
+>;
+
+/** An invitation waiting for the signed-in person's answer, for Home. */
+export const myPendingInvitationSchema = z.object({
+  id: z.string().uuid(),
+  conferenceId: z.string().uuid(),
+  conferenceName: z.string(),
+  organizationName: z.string(),
+  expiresAt: z.string().datetime(),
+});
+
+export const myPendingInvitationListSchema = z.object({
+  data: z.array(myPendingInvitationSchema),
+});
+
+export type MyPendingInvitation = z.infer<typeof myPendingInvitationSchema>;
+
 export const acceptPendingInvitationsResponseSchema = z.object({
   data: z.array(reviewerInvitationSchema),
   message: z.string(),
