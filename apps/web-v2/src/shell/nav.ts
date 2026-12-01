@@ -42,7 +42,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     path: '/papers',
     roles: ['AUTHOR'],
     group: 'mine',
-    built: false,
+    built: true,
   },
   {
     key: 'submit',

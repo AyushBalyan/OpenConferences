@@ -2,18 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import {
-  Badge,
-  Button,
-  ButtonLink,
-  Illustration,
-  Message,
-  PageHeader,
-  SectionCard,
-  type BadgeTone,
-} from '@/components';
+import { ButtonLink, Illustration, Message, SectionCard } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
-import { megabytes, pdfState, type Paper } from '@/lib/submission';
+import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import flow from './flow.module.css';
 
@@ -128,123 +119,5 @@ export function Submitted({ conferenceId, paperId }: { conferenceId: string; pap
         <ButtonLink href={`/c/${conferenceId}/submit`}>Submit another</ButtonLink>
       </div>
     </SectionCard>
-  );
-}
-
-const STATUS: Record<Paper['status'], { label: string; tone: BadgeTone }> = {
-  DRAFT: { label: 'Draft', tone: 'neutral' },
-  SUBMITTED: { label: 'Submitted', tone: 'action' },
-  UNDER_REVIEW: { label: 'In review', tone: 'action' },
-  DECISION_MADE: { label: 'Decision made', tone: 'good' },
-  CAMERA_READY: { label: 'Final version', tone: 'good' },
-  WITHDRAWN: { label: 'Withdrawn', tone: 'late' },
-  WITHDRAWN_NONPAYMENT: { label: 'Withdrawn', tone: 'late' },
-};
-
-/**
- * The paper page, as an author sees it after submitting: where the paper is,
- * the one next step, and the submission. The sections that come later in a
- * paper's life (reviews, decision, revision, registration) arrive in Phase 4.
- */
-export function PaperView({ conferenceId, paperId }: { conferenceId: string; paperId: string }) {
-  const { loaded, problem } = usePaper(conferenceId, paperId);
-  const [opening, setOpening] = useState(false);
-  const [openProblem, setOpenProblem] = useState<string | null>(null);
-  if (!loaded) return <Waiting problem={problem} />;
-  const { paper, conferenceName, timeZone, closes } = loaded;
-  const status = STATUS[paper.status];
-  const pdf = pdfState(paper);
-  const authors = [...(paper.authorships ?? [])].sort((a, b) => a.order - b.order);
-  const inReview = paper.status === 'UNDER_REVIEW';
-  const waiting = paper.status === 'SUBMITTED' || inReview;
-
-  const openPdf = async () => {
-    const version = paper.currentVersion ?? paper.latestVersion;
-    if (!version || opening) return;
-    setOpening(true);
-    setOpenProblem(null);
-    try {
-      const link = expectStatus(
-        await api.submission.downloadVersion({
-          params: { conferenceId, paperId, versionId: version.id },
-          query: { disposition: 'inline' },
-        }),
-        200,
-        "We couldn't open the PDF.",
-      );
-      window.open(link.downloadUrl, '_blank', 'noopener');
-    } catch (error) {
-      setOpenProblem(problemText(error, "We couldn't open the PDF."));
-    } finally {
-      setOpening(false);
-    }
-  };
-
-  return (
-    <>
-      <PageHeader title={paper.title} lead={authors.map((author) => author.fullName).join(', ')}>
-        <div className={flow.row}>
-          {paper.submissionNumber ? <Badge>{paper.submissionNumber}</Badge> : null}
-          <Badge tone={status.tone}>{status.label}</Badge>
-        </div>
-      </PageHeader>
-
-      <ol className={flow.steps} aria-label="Where this paper is">
-        <li className={`${flow.step} ${flow.stepDone}`}>
-          <span className={flow.strong}>Submitted</span>
-          <span>{formatDay(paper.submittedAt ?? null, timeZone) ?? 'Done'}</span>
-        </li>
-        <li className={`${flow.step} ${waiting ? flow.stepNow : flow.stepDone}`}>
-          <span className={flow.strong}>In review</span>
-          <span>
-            {inReview
-              ? 'Under way'
-              : waiting && closes
-                ? `After ${closes}`
-                : waiting
-                  ? 'Next'
-                  : 'Done'}
-          </span>
-        </li>
-        <li className={flow.step}>
-          <span className={flow.strong}>Decision</span>
-          <span>By email, and here</span>
-        </li>
-      </ol>
-
-      {waiting ? (
-        <SectionCard title="Nothing for you to do right now">
-          <p className={flow.text}>
-            {closes && !inReview
-              ? `Reviewers read your paper after submissions to ${conferenceName} close on ${closes}. We will email you when there is a decision.`
-              : `Your paper is with the reviewers of ${conferenceName}. We will email you when there is a decision.`}
-          </p>
-        </SectionCard>
-      ) : null}
-
-      <SectionCard title="The submission">
-        <p className={flow.text}>{paper.abstract}</p>
-        {paper.keywords.length > 0 ? (
-          <p className={flow.small}>Keywords: {paper.keywords.join(', ')}</p>
-        ) : null}
-        {pdf.kind === 'ready' ? (
-          <div className={flow.row}>
-            <Button busy={opening} onClick={() => void openPdf()}>
-              Open the PDF
-            </Button>
-            <span className={flow.small}>
-              {pdf.filename} · {megabytes(pdf.sizeBytes)}
-            </span>
-          </div>
-        ) : null}
-        {openProblem ? <Message tone="danger">{openProblem}</Message> : null}
-      </SectionCard>
-
-      <div className={flow.row}>
-        <ButtonLink kind="quiet" href={`/c/${conferenceId}/submit`}>
-          Submit another paper
-        </ButtonLink>
-      </div>
-    </>
   );
 }

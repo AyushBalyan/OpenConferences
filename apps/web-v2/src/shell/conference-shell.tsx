@@ -119,7 +119,16 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
 
   const { conference, choices } = loaded.data;
   const look = conferenceLook(conference.appearance);
-  const groups = navFor(conference.id, conference.myRoles, conference.modules);
+  // "Submit a paper" is offered only while submissions are open.
+  const submitHref = `/c/${conference.id}/submit`;
+  const groups = navFor(conference.id, conference.myRoles, conference.modules)
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter(
+        (entry) => entry.href !== submitHref || conference.status === 'CFP_OPEN',
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
   const current = groups
     .flatMap((group) => group.entries)
     .map((entry) => entry.href)

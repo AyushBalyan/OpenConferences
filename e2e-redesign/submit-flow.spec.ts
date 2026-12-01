@@ -142,7 +142,8 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('1 paper', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Open', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Submit a paper' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My papers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
 
   // 7. After signing out, a signed-in address asks for sign-in and then returns there.
   await page.getByRole('button', { name: 'Nora Varga' }).click();

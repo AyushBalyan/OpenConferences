@@ -72,6 +72,26 @@ async function main(): Promise<void> {
       });
     }
 
+    // Kept at the product's defaults. A database made before settings existed
+    // gave this conference the older limit of two papers per author.
+    if (Object.keys((conference.settings ?? {}) as object).length > 0) {
+      conference = await tx.conference.update({
+        where: { id: conference.id },
+        data: { settings: {} },
+      });
+    }
+
+    // A date for final versions, so an accepted paper can take one.
+    const finalVersionSoon =
+      !conference.cameraReadyDueAt ||
+      conference.cameraReadyDueAt.getTime() < Date.now() + 7 * DAY_MS;
+    if (finalVersionSoon) {
+      conference = await tx.conference.update({
+        where: { id: conference.id },
+        data: { cameraReadyDueAt: new Date(Date.now() + (OPEN_FOR_DAYS + 30) * DAY_MS) },
+      });
+    }
+
     return { organisation, organisationCreated, conference, conferenceCreated };
   });
 
