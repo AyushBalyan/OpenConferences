@@ -1,0 +1,73 @@
+/* The screens for the people who run reviews and the conference. Tokens only. */
+.attentionList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+}
+.attention {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--min-target);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--attention-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+.attention:hover {
+  background: color-mix(in srgb, var(--attention-soft) 80%, var(--attention));
+}
+.attention:focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 2px;
+}
+.attentionCount {
+  min-width: 2ch;
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  text-align: right;
+}
+.attentionDetail {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.list {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+.split > aside {
+  flex: 1 1 340px;
+  max-width: 100%;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  text-align: left;
+}
+.prose {
+  margin: 0;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+.search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
