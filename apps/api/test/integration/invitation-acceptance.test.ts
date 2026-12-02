@@ -257,6 +257,31 @@ describe('Accepting reviewer invitations', () => {
     }
   });
 
+  it('keeps the name and research fields the inviter gives, and greets by that name', async () => {
+    await ensureNotificationTemplates();
+    const email = address('described');
+    const res = await request(app.getHttpServer())
+      .post(`${base}/conferences/${first.id}/reviewer-invitations`)
+      .set('Cookie', organiserA.cookie)
+      .send({
+        email,
+        delivery: 'EMAIL',
+        name: 'Dr Lena Fischer',
+        affiliation: 'Harbour Institute',
+        researchFields: ['tide gauges', ' sediment '],
+      });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({
+      name: 'Dr Lena Fischer',
+      affiliation: 'Harbour Institute',
+      researchFields: ['tide gauges', 'sediment'],
+    });
+    const sent = lastTestNotifications.filter(
+      (mail) => mail.templateKey === 'reviewer.invitation' && mail.to === email,
+    );
+    expect(sent[0]!.html).toContain('Dear Lena Fischer,');
+  });
+
   it('gives an invitation the lifetime its conference has chosen', async () => {
     await prisma.conference.update({
       where: { id: second.id },

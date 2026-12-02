@@ -212,6 +212,9 @@ export class InvitationsService {
             expiresAt,
             roleNote: input.roleNote ?? null,
             conferenceName: conference.name,
+            displayName: input.name ?? null,
+            affiliation: input.affiliation || null,
+            researchFields: input.researchFields ?? [],
           },
         });
         await recordInvitationChange(tx, created, 'SENT_LINK_GENERATED', userId);
@@ -674,6 +677,7 @@ export class InvitationsService {
       token: string;
       tokenCiphertext?: string | null;
       expiresAt: Date;
+      displayName?: string | null;
     },
     conference: { id: string; organizationId: string; name: string },
   ): Promise<void> {
@@ -683,16 +687,19 @@ export class InvitationsService {
     callbackURL.searchParams.set('invitationToken', rawToken);
     const errorCallbackURL = new URL('/join/reviewer/error', config.webUrl);
 
-    // Greet by name only someone who has an account and has given a name of
-    // their own; a name made up from the address is not one.
+    // Greet by the name someone gave their own account; a name made up from
+    // the address is not one.
     const known = await withTenantContext({}, (tx) =>
       tx.user.findFirst({
         where: { email: { equals: invitation.email, mode: 'insensitive' }, deletedAt: null },
         select: { name: true },
       }),
     );
+    // Failing that, the name the inviter gave for them.
     const reviewerName =
-      known && !isPlaceholderDisplayName(known.name, invitation.email) ? known.name : undefined;
+      known && !isPlaceholderDisplayName(known.name, invitation.email)
+        ? known.name
+        : (invitation.displayName ?? undefined);
 
     await this.authService.signInMagicLink({
       email: invitation.email,

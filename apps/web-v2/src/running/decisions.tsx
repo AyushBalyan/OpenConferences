@@ -135,9 +135,6 @@ export function Decisions() {
   const conferenceId = conference.id;
   const base = `/c/${conferenceId}/decisions`;
   const revisions = conference.modules.revisions === true;
-  const managesMembers = conference.myRoles.some((role) =>
-    ['ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(role),
-  );
   const outcomes = OUTCOMES.filter(
     (option) => revisions || (option.key !== 'MINOR_REVISION' && option.key !== 'MAJOR_REVISION'),
   );
@@ -171,13 +168,10 @@ export function Decisions() {
         .then((answer) => (answer.status === 200 ? answer.body.data : null))
         .catch(() => null),
       decisionEmails(conferenceId),
-      // Only the people who manage members may list them; a chair sees no names here.
-      managesMembers
-        ? api.conferences
-            .listMembers({ params: { id: conferenceId }, query: { limit: 100 } })
-            .then((answer) => (answer.status === 200 ? answer.body.data : []))
-            .catch(() => [])
-        : Promise.resolve([]),
+      api.conferences
+        .listMembers({ params: { id: conferenceId }, query: { limit: 100 } })
+        .then((answer) => (answer.status === 200 ? answer.body.data : []))
+        .catch(() => []),
     ]);
     const body = expectStatus(progress, 200, "We couldn't load the papers.");
     return {

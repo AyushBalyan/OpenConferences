@@ -266,3 +266,54 @@ test('a chair writes to chosen reviewers, reads the message, sends it, and finds
     'Kind of email: conference.message',
   );
 });
+
+test('a chair invites a reviewer with what they work on, withdraws the invitation, and sees the members', async ({
+  browser,
+}) => {
+  const page = await asChair(browser);
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'People' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
+
+  // Invite with a name and a research field, as a link to send by hand.
+  const email = `e2e-people-${stamp()}@example.org`;
+  await page.getByRole('button', { name: 'Invite a reviewer' }).click();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Name (optional)').fill('Dr Lena Fischer');
+  const fields = page.getByLabel('Research fields (optional)');
+  await fields.fill('tide gauges');
+  await fields.press('Enter');
+  await page.getByLabel('Only make a link, which I will send myself').check();
+  await page.getByRole('button', { name: 'Make the link' }).click();
+  await expect(page.getByText(`The invitation for ${email} is ready.`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy the link' })).toBeVisible();
+
+  // It is in the list with what was given, waiting for an answer.
+  await page.getByLabel('Search by name, email or research field').fill(email);
+  const row = page.getByRole('row', { name: /Dr Lena Fischer/ });
+  await expect(row).toContainText('tide gauges');
+  await expect(row).toContainText('Waiting for an answer');
+
+  // Withdrawing asks first.
+  await row.getByRole('button', { name: /Dr Lena Fischer/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Dr Lena Fischer' });
+  await panel.getByRole('button', { name: 'Withdraw' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Withdraw the invitation to Dr Lena Fischer?' });
+  await confirm.getByRole('button', { name: 'Withdraw the invitation' }).click();
+  await expect(page.getByText(`The invitation to ${email} is withdrawn.`)).toBeVisible();
+  await expect(row).toContainText('Withdrawn');
+  await expect(panel.getByRole('button', { name: 'Invite again' })).toBeVisible();
+
+  // Members: everyone in the conference, to look at.
+  await page.getByRole('button', { name: 'Members' }).click();
+  await expect(page).toHaveURL(/view=members/);
+  await expect(page.getByText('An organiser changes who has which role.')).toBeVisible();
+  await page.getByRole('button', { name: /^Chairs\s*1$/ }).click();
+  await expect(page.getByRole('row', { name: /Chidi Okafor/ })).toContainText('Chair');
+  await page.getByRole('button', { name: /^Everyone/ }).click();
+  await page.getByLabel('Search by name or email').fill('reviewer1@');
+  await expect(page.getByRole('row', { name: /Rana Lindqvist/ })).toContainText('Reviewer');
+});
