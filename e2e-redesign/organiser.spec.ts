@@ -313,3 +313,78 @@ test('an organiser changes the review form, which becomes a new version', async 
   await expect(page.getByText(/The review form is saved as version \d+\./)).toBeVisible();
   await expect(page.getByRole('group', { name: /^Criterion \d+$/ })).toHaveCount(count);
 });
+
+test('an organiser sets the fees, which are kept as typed', async ({ browser }) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+  await page.getByRole('tab', { name: 'Fees' }).click();
+  await expect(page).toHaveURL(/section=fees/);
+  const save = page.getByRole('button', { name: 'Save fees' });
+  await expect(save).toBeDisabled();
+
+  const early = page.getByLabel('Regular, early price');
+  const before = await early.inputValue();
+  await early.fill('abc');
+  await expect(page.getByText(/Regular, early price: enter an amount/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  const next = before === '95.50' ? '96.50' : '95.50';
+  await early.fill(next);
+  await save.click();
+  await expect(page.getByText(/The fees are saved\./)).toBeVisible();
+
+  // Still there after a reload, with the dates that live under Dates and phases untouched.
+  await page.reload();
+  await expect(page.getByLabel('Regular, early price')).toHaveValue(next);
+  await page.getByRole('tab', { name: 'Dates and phases' }).click();
+  await expect(page.getByLabel('Last moment to register and pay')).not.toHaveValue('');
+
+  // Put the fee back.
+  await page.getByRole('tab', { name: 'Fees' }).click();
+  await page.getByLabel('Regular, early price').fill(before);
+  await page.getByRole('button', { name: 'Save fees' }).click();
+  await expect(page.getByText(/The fees are saved\./)).toBeVisible();
+});
+
+test('an organiser renames the track, and adds and removes one while several are allowed', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+
+  // With one track there is nothing to add or remove until the feature is on.
+  await page.getByRole('tab', { name: 'Tracks' }).click();
+  await expect(page.getByText('A conference keeps at least one track.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add a track' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Features' }).click();
+  await page.getByLabel('Multiple tracks', { exact: true }).click();
+  await expect(page.getByText('Multiple tracks is on.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Tracks' }).click();
+
+  const name = `Short papers ${stamp()}`;
+  const add = page.locator('section', { has: page.getByRole('heading', { name: 'Add a track' }) });
+  await add.getByLabel('Name').fill(name);
+  await add.getByRole('button', { name: 'Add track' }).click();
+  await expect(page.getByText(`“${name}” is added.`, { exact: false })).toBeVisible();
+
+  // Rename it.
+  await page.getByRole('button', { name: `Change ${name}` }).click();
+  const renamed = `${name} (renamed)`;
+  const list = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Tracks', exact: true }),
+  });
+  await list.getByLabel('Name').fill(renamed);
+  await list.getByRole('button', { name: 'Save track' }).click();
+  await expect(page.getByText('The track is saved.')).toBeVisible();
+
+  // Removing warns first.
+  await page.getByRole('button', { name: `Remove ${renamed}` }).click();
+  const confirm = page.getByRole('dialog', { name: `Remove “${renamed}”?` });
+  await confirm.getByRole('button', { name: 'Remove the track' }).click();
+  await expect(page.getByText(`“${renamed}” is removed.`)).toBeVisible();
+
+  // Leave the conference with one track, as it was.
+  await page.getByRole('tab', { name: 'Features' }).click();
+  await page.getByLabel('Multiple tracks', { exact: true }).click();
+  await expect(page.getByText('Multiple tracks is off.')).toBeVisible();
+});

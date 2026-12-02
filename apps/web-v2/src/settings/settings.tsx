@@ -6,12 +6,16 @@ import { useConference } from '@/shell/conference-shell';
 import shell from '@/shell/shell.module.css';
 import { Dates } from './dates';
 import { Features } from './features';
+import { Fees } from './fees';
 import { ReviewForm } from './review-form';
+import { Tracks } from './tracks';
 
 const SECTIONS = [
   { key: 'dates', label: 'Dates and phases' },
   { key: 'features', label: 'Features' },
   { key: 'review-form', label: 'Review form' },
+  { key: 'fees', label: 'Fees' },
+  { key: 'tracks', label: 'Tracks' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
@@ -44,6 +48,8 @@ export function Settings() {
       {section === 'dates' ? <Dates /> : null}
       {section === 'features' ? <Features /> : null}
       {section === 'review-form' ? <ReviewForm /> : null}
+      {section === 'fees' ? <Fees /> : null}
+      {section === 'tracks' ? <Tracks /> : null}
     </div>
   );
 }
