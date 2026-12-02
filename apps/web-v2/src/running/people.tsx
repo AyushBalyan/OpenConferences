@@ -27,6 +27,8 @@ import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
+import { rolesAsNouns } from '@/shell/nav';
+import { useMe } from '@/shell/session';
 import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
@@ -552,11 +554,167 @@ function Invitations({
   );
 }
 
-function Members({ conferenceId, canChange }: { conferenceId: string; canChange: boolean }) {
+const STAFF_ROLES = [
+  {
+    key: 'ORGANIZER',
+    label: 'Organiser',
+    does: 'Sets the conference up, and sees registrations and payments.',
+  },
+  { key: 'CHAIR', label: 'Chair', does: 'Runs reviews and decisions.' },
+  { key: 'REVIEWER', label: 'Reviewer', does: 'Reviews the papers assigned to them.' },
+] as const;
+type StaffRoleKey = (typeof STAFF_ROLES)[number]['key'];
+const RANK: Record<string, number> = {
+  AUTHOR: 1,
+  REVIEWER: 2,
+  CHAIR: 3,
+  ORGANIZER: 4,
+  ORG_ADMIN: 5,
+  PLATFORM_ADMIN: 6,
+};
+/** A role can be given or taken away only by someone whose own role is above it. */
+function mayGive(myRoles: ReadonlyArray<string>, role: string): boolean {
+  return (RANK[role] ?? 99) < Math.max(0, ...myRoles.map((mine) => RANK[mine] ?? 0));
+}
+/** Chairs and organisers sign in with an emailed code each time. */
+const NEEDS_CODES: ReadonlyArray<string> = ['ORGANIZER', 'CHAIR'];
+
+/** Add a person by email. With an account they get the roles at once; without, an invitation. */
+function AddPerson({
+  conferenceId,
+  myRoles,
+  onDone,
+  onClose,
+}: {
+  conferenceId: string;
+  myRoles: ReadonlyArray<string>;
+  onDone: (note: Note) => void;
+  onClose: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [roles, setRoles] = useState<Set<StaffRoleKey>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (roles.size === 0) {
+      setProblem('Choose at least one role for them.');
+      return;
+    }
+    setProblem(null);
+    setBusy(true);
+    try {
+      const answer = expectStatus(
+        await api.conferences.addMember({
+          params: { id: conferenceId },
+          body: {
+            email: email.trim(),
+            roles: [...roles],
+            ...(name.trim() ? { name: name.trim() } : {}),
+          },
+        }),
+        201,
+        "We couldn't add them. Check the address and try again.",
+      );
+      onDone({
+        tone: 'good',
+        text:
+          answer.outcome === 'INVITED'
+            ? `${answer.email} has no account yet, so we emailed them an invitation. They appear here once they accept.`
+            : answer.addedRoles.length > 0
+              ? `${answer.message}.`
+              : `${answer.message}. Nothing was changed.`,
+      });
+    } catch (error) {
+      setProblem(problemText(error, "We couldn't add them. Check the address and try again."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard title="Add a person">
+      <form className={flow.stack} onSubmit={(event) => void submit(event)}>
+        <TextField
+          label="Their email"
+          type="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <TextField
+          label="Their name (optional)"
+          hint="Used to greet them if they have no account yet."
+          maxLength={200}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <fieldset className={styles.pick}>
+          <legend className={flow.strong}>Roles</legend>
+          {STAFF_ROLES.filter((role) => mayGive(myRoles, role.key)).map((role) => (
+            <Choice
+              key={role.key}
+              label={`${role.label}. ${role.does}`}
+              checked={roles.has(role.key)}
+              onChange={(event) => {
+                const next = new Set(roles);
+                if (event.target.checked) next.add(role.key);
+                else next.delete(role.key);
+                setRoles(next);
+              }}
+            />
+          ))}
+        </fieldset>
+        {[...roles].some((role) => NEEDS_CODES.includes(role)) ? (
+          <Message tone="attention">
+            Chairs and organisers sign in with a code we email them each time. This person will be
+            asked to switch that on.
+          </Message>
+        ) : null}
+        {problem ? <Message tone="danger">{problem}</Message> : null}
+        <div className={flow.row}>
+          <Button kind="main" type="submit" busy={busy}>
+            Add them
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}
+
+function Members({
+  conferenceId,
+  myRoles,
+  myUserId,
+  canChange,
+  openId,
+  onOpen,
+}: {
+  conferenceId: string;
+  myRoles: ReadonlyArray<string>;
+  myUserId: string;
+  canChange: boolean;
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+}) {
   const [queue, setQueue] = useState<RoleQueue>('ALL');
   const [typed, setTyped] = useState('');
-  const loaded = useLoad(
-    () =>
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState<
+    { kind: 'give'; role: StaffRoleKey } | { kind: 'remove' } | null
+  >(null);
+
+  const loaded = useLoad(async () => {
+    const [members, invited] = await Promise.all([
       everyPage<Member>(async (cursor) =>
         expectStatus(
           await api.conferences.listMembers({
@@ -567,42 +725,130 @@ function Members({ conferenceId, canChange }: { conferenceId: string; canChange:
           "We couldn't load the members.",
         ),
       ),
-    [conferenceId],
-  );
-  const all = loaded.data ?? [];
+      // People who were invited and have not answered yet are shown too.
+      everyPage<Invitation>(async (cursor) =>
+        expectStatus(
+          await api.review.listInvitations({
+            params: { conferenceId },
+            query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load the invitations.",
+        ),
+      ).catch(() => [] as Invitation[]),
+    ]);
+    return { members, invited: invited.filter((row) => invitationState(row) === 'WAITING') };
+  }, [conferenceId]);
+
+  type Row =
+    | { key: string; kind: 'member'; member: Member; name: string; email: string; roles: string[] }
+    | { key: string; kind: 'invited'; name: string; email: string; roles: string[] };
+  const rows: Row[] = [
+    ...(loaded.data?.members ?? []).map((member): Row => ({
+      key: member.membershipId,
+      kind: 'member',
+      member,
+      name: member.name,
+      email: member.email,
+      roles: member.roles,
+    })),
+    ...(loaded.data?.invited ?? []).map((invitation): Row => ({
+      key: invitation.id,
+      kind: 'invited',
+      name: invitation.name || invitation.email,
+      email: invitation.email,
+      roles: invitation.roles?.length ? invitation.roles : ['REVIEWER'],
+    })),
+  ];
   const wanted = typed.trim().toLowerCase();
-  const has = (member: Member, role: RoleQueue) =>
-    role === 'ALL' || (member.roles as string[]).includes(role);
-  const shown = all
+  const has = (row: Row, role: RoleQueue) => role === 'ALL' || row.roles.includes(role);
+  const shown = rows
     .filter(
-      (member) =>
-        has(member, queue) &&
+      (row) =>
+        has(row, queue) &&
         (!wanted ||
-          member.name.toLowerCase().includes(wanted) ||
-          member.email.toLowerCase().includes(wanted)),
+          row.name.toLowerCase().includes(wanted) ||
+          row.email.toLowerCase().includes(wanted)),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
+  const chosen = rows.find((row) => row.key === openId && row.kind === 'member');
+  const person = chosen?.kind === 'member' ? chosen.member : null;
+  const wholeOrganisation = person?.scope === 'ORGANIZATION';
 
-  const columns: Column<Member>[] = [
+  const act = async (work: () => Promise<Note>) => {
+    if (busy) return;
+    setProblem(null);
+    setBusy(true);
+    try {
+      setNote(await work());
+      setAsking(null);
+      loaded.reload();
+    } catch (error) {
+      setProblem(problemText(error, "That didn't work. Reload the page and try again."));
+    }
+    setBusy(false);
+  };
+  const give = (member: Member, role: StaffRoleKey) =>
+    act(async () => {
+      expectStatus(
+        await api.conferences.grantRole({
+          params: { id: conferenceId },
+          body: { userId: member.userId, role, scope: 'CONFERENCE' },
+        }),
+        201,
+        "We couldn't give them the role.",
+      );
+      return { tone: 'good', text: `${member.name} is now ${rolesAsNouns([role])}.` };
+    });
+  const take = (member: Member, role: StaffRoleKey) =>
+    act(async () => {
+      expectStatus(
+        await api.conferences.revokeRole({
+          params: { id: conferenceId },
+          body: { userId: member.userId, role, scope: 'CONFERENCE' },
+        }),
+        200,
+        "We couldn't take the role away.",
+      );
+      return { tone: 'good', text: `${member.name} is no longer ${rolesAsNouns([role])}.` };
+    });
+  const remove = (member: Member) =>
+    act(async () => {
+      const answer = expectStatus(
+        await api.conferences.removeMember({
+          params: { id: conferenceId },
+          body: { userId: member.userId },
+        }),
+        200,
+        "We couldn't remove them.",
+      );
+      onOpen(null);
+      return { tone: 'good', text: `${answer.message}.` };
+    });
+
+  const columns: Column<Row>[] = [
     {
       key: 'person',
       heading: 'Person',
-      cell: (member) => (
+      cell: (row) => (
         <span className={styles.cell}>
-          <span className={flow.strong}>{member.name}</span>
-          <span className={flow.small}>{member.email}</span>
+          <span className={flow.strong}>{row.name}</span>
+          <span className={flow.small}>{row.email}</span>
         </span>
       ),
     },
     {
       key: 'roles',
       heading: 'Roles',
-      cell: (member) => (
+      cell: (row) => (
         <span className={flow.row}>
-          {member.roles.map((role) => (
+          {row.roles.map((role) => (
             <Badge key={role}>{ROLE_WORDS[role] ?? role}</Badge>
           ))}
-          {member.scope === 'ORGANIZATION' ? <Badge tone="action">Whole organisation</Badge> : null}
+          {row.kind === 'invited' ? <Badge tone="action">Invited, not answered yet</Badge> : null}
+          {row.kind === 'member' && row.member.scope === 'ORGANIZATION' ? (
+            <Badge tone="action">Whole organisation</Badge>
+          ) : null}
         </span>
       ),
     },
@@ -610,7 +856,33 @@ function Members({ conferenceId, canChange }: { conferenceId: string; canChange:
 
   return (
     <>
-      {canChange ? null : (
+      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
+      {canChange ? (
+        adding ? (
+          <AddPerson
+            conferenceId={conferenceId}
+            myRoles={myRoles}
+            onDone={(result) => {
+              setNote(result);
+              setAdding(false);
+              loaded.reload();
+            }}
+            onClose={() => setAdding(false)}
+          />
+        ) : (
+          <div>
+            <Button
+              kind="main"
+              onClick={() => {
+                setNote(null);
+                setAdding(true);
+              }}
+            >
+              Add a person
+            </Button>
+          </div>
+        )
+      ) : (
         <p className={flow.small}>
           You can see who is in the conference. An organiser changes who has which role.
         </p>
@@ -621,10 +893,13 @@ function Members({ conferenceId, canChange }: { conferenceId: string; canChange:
           options={(Object.keys(ROLE_QUEUES) as RoleQueue[]).map((key) => ({
             key,
             label: ROLE_QUEUES[key],
-            count: all.filter((member) => has(member, key)).length,
+            count: rows.filter((row) => has(row, key)).length,
           }))}
           current={queue}
-          onChange={setQueue}
+          onChange={(next) => {
+            setQueue(next);
+            onOpen(null);
+          }}
         />
       </div>
       <div className={styles.toolbar}>
@@ -639,20 +914,156 @@ function Members({ conferenceId, canChange }: { conferenceId: string; canChange:
         </div>
       </div>
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      <DataList
-        caption="Members of the conference"
-        columns={columns}
-        rows={shown}
-        rowKey={(member) => member.membershipId}
-        loading={loaded.state === 'loading'}
-        empty={
-          <EmptyState
-            illustration="noResults"
-            title="Nobody matches"
-            text="Try another name, email or role."
+
+      <div className={styles.split}>
+        <div className={styles.list}>
+          <DataList
+            caption="Members of the conference"
+            columns={columns}
+            rows={shown}
+            rowKey={(row) => row.key}
+            selectedKey={openId}
+            onSelect={
+              canChange
+                ? (row) => {
+                    setProblem(null);
+                    onOpen(row.kind === 'member' && row.key !== openId ? row.key : null);
+                  }
+                : undefined
+            }
+            loading={loaded.state === 'loading'}
+            empty={
+              <EmptyState
+                illustration="noResults"
+                title="Nobody matches"
+                text="Try another name, email or role."
+              />
+            }
           />
-        }
-      />
+        </div>
+
+        {person && canChange ? (
+          <SidePanel
+            key={person.membershipId}
+            kicker={person.email}
+            title={person.name}
+            onClose={() => onOpen(null)}
+          >
+            <div className={flow.stack}>
+              {wholeOrganisation ? (
+                <p className={flow.small}>
+                  This person has their role in the whole organisation, not only in this conference.
+                  It is changed on the organisation&apos;s page.
+                </p>
+              ) : (
+                <>
+                  <fieldset className={styles.pick}>
+                    <legend className={flow.strong}>Roles in this conference</legend>
+                    {STAFF_ROLES.map((role) => {
+                      const held = person.roles.includes(role.key);
+                      const allowed = mayGive(myRoles, role.key) && person.userId !== myUserId;
+                      return (
+                        <div key={role.key}>
+                          <Choice
+                            label={role.label}
+                            checked={held}
+                            disabled={busy || !allowed}
+                            onChange={() => {
+                              setProblem(null);
+                              if (held) void take(person, role.key);
+                              else if (NEEDS_CODES.includes(role.key))
+                                setAsking({ kind: 'give', role: role.key });
+                              else void give(person, role.key);
+                            }}
+                          />
+                          <span className={styles.load}>
+                            {role.does}
+                            {allowed
+                              ? ''
+                              : person.userId === myUserId
+                                ? ' You cannot change your own roles.'
+                                : ' Only someone with a higher role than this can change it.'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </fieldset>
+                  <p className={flow.small}>
+                    {person.roles.includes('AUTHOR')
+                      ? 'They are also an author, which comes from submitting a paper.'
+                      : 'Author is not a role you give: it comes from submitting a paper.'}
+                  </p>
+                  {problem && !asking ? <Message tone="danger">{problem}</Message> : null}
+                  {person.userId !== myUserId && person.roles.some((role) => role !== 'AUTHOR') ? (
+                    <div>
+                      <Button
+                        kind="quiet"
+                        onClick={() => {
+                          setProblem(null);
+                          setAsking({ kind: 'remove' });
+                        }}
+                      >
+                        Remove from conference
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </SidePanel>
+        ) : null}
+      </div>
+
+      {asking?.kind === 'give' && person ? (
+        <Modal
+          open
+          warning
+          kicker="This role needs sign-in codes"
+          title={`Make ${person.name} ${rolesAsNouns([asking.role])}?`}
+          onClose={() => setAsking(null)}
+          actions={
+            <>
+              <Button kind="second" onClick={() => setAsking(null)}>
+                Cancel
+              </Button>
+              <Button kind="main" busy={busy} onClick={() => void give(person, asking.role)}>
+                Give the role
+              </Button>
+            </>
+          }
+        >
+          <p className={flow.text}>
+            Chairs and organisers sign in with a code we email them each time. {person.name} will be
+            asked to switch that on before they can use the role.
+          </p>
+          {problem ? <Message tone="danger">{problem}</Message> : null}
+        </Modal>
+      ) : null}
+      {asking?.kind === 'remove' && person ? (
+        <Modal
+          open
+          warning
+          kicker="They lose their roles here"
+          title={`Remove ${person.name} from the conference?`}
+          onClose={() => setAsking(null)}
+          actions={
+            <>
+              <Button kind="second" onClick={() => setAsking(null)}>
+                Keep them
+              </Button>
+              <Button kind="main" busy={busy} onClick={() => void remove(person)}>
+                Remove from conference
+              </Button>
+            </>
+          }
+        >
+          <p className={flow.text}>
+            Their account stays, and so do the reviews they have sent in. If they are an author of a
+            paper they stay as an author. They are not told.
+          </p>
+          {problem ? <Message tone="danger">{problem}</Message> : null}
+        </Modal>
+      ) : null}
     </>
   );
 }
@@ -660,6 +1071,7 @@ function Members({ conferenceId, canChange }: { conferenceId: string; canChange:
 /** People: the reviewers who were invited, and everyone who is in the conference. */
 export function People() {
   const conference = useConference();
+  const me = useMe();
   const router = useRouter();
   const params = useSearchParams();
   const base = `/c/${conference.id}/people`;
@@ -691,7 +1103,9 @@ export function People() {
           { key: 'members', label: 'Members' },
         ]}
         current={view}
-        onChange={(next) => go({ view: next === 'invitations' ? null : next, invitation: null })}
+        onChange={(next) =>
+          go({ view: next === 'invitations' ? null : next, invitation: null, member: null })
+        }
       />
       {view === 'invitations' ? (
         <Invitations
@@ -701,7 +1115,14 @@ export function People() {
           onOpen={(id) => go({ invitation: id })}
         />
       ) : (
-        <Members conferenceId={conference.id} canChange={canChange} />
+        <Members
+          conferenceId={conference.id}
+          myRoles={conference.myRoles}
+          myUserId={me.id}
+          canChange={canChange}
+          openId={params.get('member')}
+          onOpen={(id) => go({ member: id })}
+        />
       )}
     </div>
   );

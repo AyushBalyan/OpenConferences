@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { rolesAsNouns } from '@/shell/nav';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AcceptInvitationFromLinkResponse } from '@openconferences/schemas';
 import { Button, ButtonLink, EmptyState, Message, SectionCard, TextField } from '@/components';
@@ -236,13 +237,17 @@ export function Invitation() {
   }
 
   const { result } = stage;
+  // An invitation gives the reviewer role unless it says otherwise.
+  const given = result.invitation.roles?.length ? result.invitation.roles : ['REVIEWER'];
+  const onlyReviews = given.length === 1 && given[0] === 'REVIEWER';
+  const asWhat = rolesAsNouns(given) || 'a member';
   if (stage.askName) {
     return (
       <SectionCard>
         <p className={flow.kicker}>Invitation accepted</p>
         <h1 className={flow.title}>Welcome. What should we call you?</h1>
         <p className={flow.text}>
-          You are now a reviewer for {result.conferenceName}, run by {result.organizationName}.
+          You are now {asWhat} for {result.conferenceName}, run by {result.organizationName}.
         </p>
         <FirstVisit name={stage.name} onDone={() => setStage({ ...stage, askName: false })} />
       </SectionCard>
@@ -253,8 +258,12 @@ export function Invitation() {
     <SectionCard>
       <EmptyState
         illustration="invited"
-        title={`You are a reviewer for ${result.conferenceName}`}
-        text={`${result.organizationName} will email you when a paper is assigned to you. Until then there is nothing you need to do.`}
+        title={`You are ${asWhat} for ${result.conferenceName}`}
+        text={
+          onlyReviews
+            ? `${result.organizationName} will email you when a paper is assigned to you. Until then there is nothing you need to do.`
+            : `Open the conference to start. You will be asked to switch on a sign-in code by email, which the people who run a conference need.`
+        }
       >
         <ButtonLink kind="main" href={`/c/${result.invitation.conferenceId}`}>
           Open the conference

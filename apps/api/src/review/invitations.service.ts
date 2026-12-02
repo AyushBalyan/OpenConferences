@@ -517,6 +517,7 @@ export class InvitationsService {
         conferenceName: row.conference.name,
         organizationName: row.conference.organization.name,
         expiresAt: row.expiresAt.toISOString(),
+        roles: row.roles.map((role) => String(role)),
       })),
     };
   }

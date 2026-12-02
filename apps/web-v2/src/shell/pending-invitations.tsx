@@ -6,6 +6,7 @@ import { Button, Message, SectionCard } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import shell from './shell.module.css';
+import { rolesAsNouns } from './nav';
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
@@ -43,7 +44,7 @@ export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
       setNote({
         tone: 'good',
         text: accept
-          ? `You are now a reviewer for ${invitation.conferenceName}.`
+          ? `You are now ${rolesAsNouns(invitation.roles ?? ['REVIEWER']) || 'a reviewer'} for ${invitation.conferenceName}.`
           : `You declined the invitation from ${invitation.conferenceName}.`,
       });
       invitations.reload();
@@ -62,14 +63,15 @@ export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
   if (waiting.length === 0 && !note) return null;
 
   return (
-    <SectionCard title="Invitations to review">
+    <SectionCard title="Invitations">
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {waiting.map((invitation) => (
         <div key={invitation.id} className={shell.cardRow}>
           <div>
             <p className={shell.strong}>{invitation.conferenceName}</p>
             <p className={shell.text}>
-              From {invitation.organizationName}. Answer by {day(invitation.expiresAt)}.
+              To be {rolesAsNouns(invitation.roles ?? ['REVIEWER']) || 'a reviewer'}, from{' '}
+              {invitation.organizationName}. Answer by {day(invitation.expiresAt)}.
             </p>
           </div>
           <div className={shell.barGroup}>
