@@ -28,6 +28,7 @@ import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration } from './billing.mapper';
 import {
+  earlyRateHasEnded,
   effectiveEarlyBirdEndsAt,
   getEarlyBirdEndsAt,
   getRegistrationDeadline,
@@ -184,8 +185,12 @@ export class RegistrationsService {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
-    const registration = await this.loadRegistration(userId, conferenceId, paperId);
     const feeSchedule = parseFeeSchedule(conference.feeSchedule);
+    // An early rate fixed by an unfinished checkout ends with the early-bird date.
+    const registration = await this.releaseEndedEarlyRate(
+      await this.loadRegistration(userId, conferenceId, paperId),
+      feeSchedule,
+    );
     let paymentQuote = null;
     let paymentQuoteError: string | null = null;
     if (registration.status === 'PENDING' && !registration.lockedTiming) {
@@ -473,10 +478,92 @@ export class RegistrationsService {
     return this.loadRegistration(userId, conferenceId, paperId);
   }
 
+  /**
+   * Ends an early rate that was fixed on an unpaid registration once its
+   * early-bird date has passed. Opening a checkout before the date fixes the
+   * early amount; without this, that amount would stay payable until the
+   * payment deadline. The unfinished checkout is dropped and the price is
+   * worked out afresh the next time payment is started, at the regular rate.
+   *
+   * A registration with money already received is left alone here: a payment
+   * that completes after the date is handled when it is recorded.
+   */
+  async releaseEndedEarlyRate(
+    registration: Registration,
+    feeSchedule: BillingFeeSchedule,
+    now: Date = new Date(),
+  ): Promise<Registration> {
+    const ended = (row: Registration) =>
+      row.status === 'PENDING' &&
+      row.lockedTiming === 'EARLY' &&
+      earlyRateHasEnded(feeSchedule, row.earlyBirdExtendedUntil, now);
+    if (!ended(registration)) return registration;
+
+    const released = await withTenantContext(
+      {
+        userId: registration.userId ?? undefined,
+        conferenceId: registration.conferenceId,
+        organizationId: registration.organizationId,
+      },
+      async (tx) => {
+        const current = await lockRegistrationForUpdate(tx, registration.id);
+        if (!current || !ended(current)) return null;
+        const received = await tx.payment.count({
+          where: {
+            registrationId: current.id,
+            status: { in: ['CAPTURED', 'REFUNDED', 'PARTIALLY_REFUNDED'] },
+          },
+        });
+        if (received) return null;
+        await tx.payment.updateMany({
+          where: { registrationId: current.id, status: 'CREATED' },
+          data: { status: 'FAILED' },
+        });
+        return tx.registration.update({
+          where: { id: current.id },
+          data: {
+            lockedTiming: null,
+            amountDueMinor: 0,
+            regularAmountDueMinor: null,
+            isAdditionalPaper: false,
+            version: { increment: 1 },
+          },
+        });
+      },
+    );
+    if (!released) return this.loadRegistrationById(registration);
+
+    await this.audit.log({
+      actorUserId: null,
+      organizationId: released.organizationId,
+      conferenceId: released.conferenceId,
+      action: 'registration.early_rate_ended',
+      entity: 'Registration',
+      entityId: released.id,
+      diff: { earlyBirdExtendedUntil: released.earlyBirdExtendedUntil?.toISOString() ?? null },
+    });
+    return released;
+  }
+
+  /** The registration as it is now, after another request may have changed it. */
+  private async loadRegistrationById(registration: Registration): Promise<Registration> {
+    const current = await withTenantContext(
+      {
+        userId: registration.userId ?? undefined,
+        conferenceId: registration.conferenceId,
+        organizationId: registration.organizationId,
+      },
+      async (tx) => tx.registration.findUnique({ where: { id: registration.id } }),
+    );
+    return current ?? registration;
+  }
+
   async quoteForPayment(
     userId: string,
     registration: Registration,
     feeSchedule: BillingFeeSchedule,
+    /** The moment the price is for. A payment recorded later is priced at when it was made. */
+    at: Date = new Date(),
   ) {
     const bases = await withTenantContext(
       { userId, conferenceId: registration.conferenceId },
@@ -511,7 +598,7 @@ export class RegistrationsService {
       registration.audience,
       registration.billingCountry,
       hasPaidBasePaper,
-      new Date(),
+      at,
       registration.earlyBirdExtendedUntil,
     );
   }

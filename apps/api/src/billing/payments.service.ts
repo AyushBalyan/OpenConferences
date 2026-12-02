@@ -26,7 +26,7 @@ import {
 import { PaymentProviderRegistry } from './payment-provider.registry';
 import { RegistrationsService } from './registrations.service';
 import { InvoicesService } from './invoices.service';
-import { parseFeeSchedule } from './fee-resolver';
+import { earlyRateHasEnded, parseFeeSchedule } from './fee-resolver';
 import { RazorpayProvider } from './razorpay.provider';
 import type { ParsedWebhookEvent } from './payment-provider.interface';
 
@@ -53,14 +53,14 @@ export class PaymentsService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
-    const registration = await this.registrations.loadRegistrationForPayment(
-      userId,
-      conferenceId,
-      paperId,
-      roles,
+    const feeSchedule = parseFeeSchedule(conference.feeSchedule);
+    // An early rate fixed by an earlier, unfinished checkout ends with the
+    // early-bird date: after it, this payment is priced afresh at the regular rate.
+    const registration = await this.registrations.releaseEndedEarlyRate(
+      await this.registrations.loadRegistrationForPayment(userId, conferenceId, paperId, roles),
+      feeSchedule,
     );
 
-    const feeSchedule = parseFeeSchedule(conference.feeSchedule);
     const billingAffiliation = await this.registrations.resolveBillingAffiliation(
       userId,
       registration,
@@ -428,6 +428,41 @@ export class PaymentsService {
         amountDueMinor = resolved.amountDueMinor;
       }
 
+      // A checkout opened at the early rate can be completed after the
+      // early-bird date, for instance from a payment window left open. The
+      // early rate ended at that date, so the registration then costs the
+      // regular rate and the difference is still to pay.
+      let lateEarlyPayment: { regularAmountDueMinor: number } | null = null;
+      // The same holds when that checkout was already dropped because the date
+      // had passed, and is completed all the same.
+      const wasEarlyCheckout =
+        locked.lockedTiming === 'EARLY' ||
+        (!locked.lockedTiming && currentPayment.status === 'FAILED');
+      const paidForMinor =
+        locked.lockedTiming === 'EARLY' ? locked.amountDueMinor : event.amountMinor;
+      if (payment.kind === 'INITIAL' && wasEarlyCheckout) {
+        const conference = await tx.conference.findFirst({ where: { id: locked.conferenceId } });
+        if (!conference) throw new NotFoundException('Conference not found');
+        const feeSchedule = parseFeeSchedule(conference.feeSchedule);
+        if (
+          locked.userId &&
+          earlyRateHasEnded(feeSchedule, locked.earlyBirdExtendedUntil, event.capturedAt)
+        ) {
+          const regular = await this.registrations.quoteForPayment(
+            locked.userId,
+            locked,
+            feeSchedule,
+            event.capturedAt,
+          );
+          // Only when the two prices are in the same currency and really differ.
+          if (regular.currency === locked.currency && regular.amountMinor > paidForMinor) {
+            lockedTiming = regular.timing;
+            amountDueMinor = regular.amountMinor;
+            lateEarlyPayment = { regularAmountDueMinor: regular.regularAmountMinor };
+          }
+        }
+      }
+
       await tx.payment.update({
         where: { id: payment.id },
         data: {
@@ -442,6 +477,9 @@ export class PaymentsService {
         data: {
           lockedTiming: lockedTiming ?? locked.lockedTiming,
           amountDueMinor: payment.kind === 'INITIAL' ? amountDueMinor : locked.amountDueMinor,
+          ...(lateEarlyPayment
+            ? { regularAmountDueMinor: lateEarlyPayment.regularAmountDueMinor }
+            : {}),
           // The registration date is the first payment, not a later top-up.
           registeredAt: locked.registeredAt ?? event.capturedAt,
           version: { increment: 1 },
@@ -470,6 +508,32 @@ export class PaymentsService {
           orderBy: { createdAt: 'desc' },
         });
         if (verification?.status === 'APPROVED') nextStatus = 'PAID';
+      }
+      // The early amount was received after the early rate ended: the rest is owed.
+      if (
+        eligible &&
+        lateEarlyPayment &&
+        nextStatus === 'PENDING' &&
+        paidState.netMinor < updatedRegistration.amountDueMinor
+      ) {
+        nextStatus = 'ADDITIONAL_PAYMENT_REQUIRED';
+      }
+      // A student who then pays that difference is still a student whose proof
+      // may be waiting: they are not marked paid until it is approved.
+      if (
+        nextStatus === 'PAID' &&
+        payment.kind === 'ADDITIONAL' &&
+        updatedRegistration.audience === 'STUDENT' &&
+        // Someone whose proof was refused pays the regular fee and is done.
+        updatedRegistration.regularAmountDueMinor !== null &&
+        updatedRegistration.amountDueMinor < updatedRegistration.regularAmountDueMinor
+      ) {
+        const verification = await tx.studentVerification.findFirst({
+          where: { registrationId: locked.id },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (verification && ['PENDING', 'CLARIFICATION_REQUESTED'].includes(verification.status))
+          nextStatus = 'AWAITING_VERIFICATION';
       }
 
       await tx.registration.update({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFERENCE_2026_FEES } from '@openconferences/schemas';
-import { quoteRegistration } from './fee-resolver';
+import { earlyRateHasEnded, quoteRegistration } from './fee-resolver';
 
 const early = new Date('2026-11-19T18:29:59.999Z');
 const regular = new Date('2026-11-19T18:30:00.000Z');
@@ -85,5 +85,37 @@ describe('Conference registration pricing', () => {
       currency: 'INR',
       isAdditionalPaper: false,
     });
+  });
+});
+
+describe('when the early rate ends', () => {
+  const schedule = (earlyBirdEndsAt?: string) =>
+    ({
+      currency: 'INR',
+      ...(earlyBirdEndsAt ? { earlyBirdEndsAt } : {}),
+      matrix: { REGULAR: { EARLY: 100, REGULAR: 200 }, STUDENT: { EARLY: 50, REGULAR: 100 } },
+    }) as never;
+  const date = '2026-12-01T18:29:00.000Z';
+
+  it('ends at the date and time itself, not after it', () => {
+    expect(earlyRateHasEnded(schedule(date), null, new Date('2026-12-01T18:28:59.999Z'))).toBe(
+      false,
+    );
+    expect(earlyRateHasEnded(schedule(date), null, new Date(date))).toBe(true);
+    expect(earlyRateHasEnded(schedule(date), null, new Date('2026-12-02T08:00:00.000Z'))).toBe(
+      true,
+    );
+  });
+
+  it('follows a later date given to one paper, and ends then', () => {
+    const extended = new Date('2026-12-05T18:29:00.000Z');
+    expect(earlyRateHasEnded(schedule(date), extended, new Date('2026-12-03T00:00:00.000Z'))).toBe(
+      false,
+    );
+    expect(earlyRateHasEnded(schedule(date), extended, extended)).toBe(true);
+  });
+
+  it('has nothing to end when no date is set', () => {
+    expect(earlyRateHasEnded(schedule(), null, new Date('2030-01-01T00:00:00.000Z'))).toBe(false);
   });
 });
