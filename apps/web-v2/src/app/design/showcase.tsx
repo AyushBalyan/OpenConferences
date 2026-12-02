@@ -16,6 +16,7 @@ import {
   OverviewHeader,
   PageHeader,
   QueueChips,
+  LockedSection,
   SectionCard,
   SelectField,
   SidePanel,
@@ -90,6 +91,8 @@ export function Showcase() {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('pending');
   const [selected, setSelected] = useState<string | null>('112');
   const [modal, setModal] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [days, setDays] = useState('7');
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [email, setEmail] = useState('k.tanaka@');
@@ -228,6 +231,29 @@ export function Showcase() {
               onFile={() => undefined}
             />
           </SectionCard>
+
+          <LockedSection
+            title="A locked section"
+            editing={unlocked}
+            onEdit={() => setUnlocked(true)}
+          >
+            <TextField
+              label="Days to finish a review"
+              hint="Locked until the pencil is pressed."
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+            />
+            {unlocked ? (
+              <div className={page.row}>
+                <Button kind="main" onClick={() => setUnlocked(false)}>
+                  Save
+                </Button>
+                <Button kind="quiet" onClick={() => setUnlocked(false)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : null}
+          </LockedSection>
 
           <SectionCard title="Messages">
             <Message tone="good">4 papers assigned. 3 emails sent.</Message>

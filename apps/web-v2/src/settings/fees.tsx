@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BILLING_COUNTRIES } from '@openconferences/schemas';
-import { Button, Message, SectionCard, SelectField, TextField } from '@/components';
+import { Button, LockedSection, Message, SelectField, TextField } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { fromMinor, toMinor } from '@/lib/fees';
 import { countryName } from '@/lib/registration';
@@ -57,6 +57,29 @@ export function Fees() {
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // Locked until a pencil is pressed, and locked again on Save or Cancel.
+  const [editing, setEditing] = useState(false);
+
+  /** Back to what is saved, and locked. */
+  const reset = () => {
+    setCurrency(stored.currency === NO_CURRENCY ? '' : stored.currency);
+    setAmounts(
+      Object.fromEntries(
+        CELLS.map((cell) => [
+          `${cell.audience}:${cell.timing}`,
+          fromMinor(stored.matrix?.[cell.audience]?.[cell.timing]),
+        ]),
+      ) as Record<CellKey, string>,
+    );
+    setExtra(fromMinor(stored.additionalPaperMinor));
+    setLocal({
+      country: stored.localPrice?.country ?? '',
+      currency: stored.localPrice?.currency ?? '',
+      rate: stored.localPrice ? String(stored.localPrice.rate) : '',
+    });
+    setChanged(false);
+    setEditing(false);
+  };
 
   const cells = CELLS.filter((cell) => studentRate || cell.audience === 'REGULAR');
   const touch = () => setChanged(true);
@@ -119,6 +142,7 @@ export function Fees() {
         text: 'The fees are saved. A registration that was already paid keeps the price it paid.',
       });
       setChanged(false);
+      setEditing(false);
       refresh();
     } catch (error) {
       setNote({
@@ -138,7 +162,7 @@ export function Fees() {
           the registration date under Dates and phases, then switch it on under Features.
         </Message>
       )}
-      <SectionCard title="Registration fees">
+      <LockedSection title="Registration fees" editing={editing} onEdit={() => setEditing(true)}>
         <div className={flow.stack}>
           <p className={flow.small}>
             The fee to register one accepted paper. The early price runs until the date set under
@@ -193,9 +217,13 @@ export function Fees() {
             }}
           />
         </div>
-      </SectionCard>
+      </LockedSection>
 
-      <SectionCard title="A local price for one country (optional)">
+      <LockedSection
+        title="A local price for one country (optional)"
+        editing={editing}
+        onEdit={() => setEditing(true)}
+      >
         <div className={flow.stack}>
           <p className={flow.small}>
             People billed in this country pay in its currency, at the rate you set. Everyone else
@@ -267,18 +295,23 @@ export function Fees() {
               </ul>
             </Message>
           ) : null}
-          <div>
-            <Button
-              kind="main"
-              busy={busy}
-              disabled={!changed || problems.length > 0}
-              onClick={() => void save()}
-            >
-              Save fees
-            </Button>
-          </div>
+          {editing ? (
+            <div className={flow.row}>
+              <Button
+                kind="main"
+                busy={busy}
+                disabled={!changed || problems.length > 0}
+                onClick={() => void save()}
+              >
+                Save fees
+              </Button>
+              <Button kind="quiet" onClick={reset}>
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
     </>
   );
 }

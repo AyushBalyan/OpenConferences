@@ -2,7 +2,16 @@
 
 import { useState, type FormEvent } from 'react';
 import { CONFERENCE_PHASES, type ConferencePhaseKind } from '@openconferences/schemas';
-import { Badge, Button, Message, Modal, SectionCard, SelectField, TextField } from '@/components';
+import {
+  Badge,
+  Button,
+  LockedSection,
+  Message,
+  Modal,
+  SectionCard,
+  SelectField,
+  TextField,
+} from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { fromLocalInput, toLocalInput, workingZone } from '@/lib/zoned';
@@ -42,6 +51,8 @@ export function Dates() {
   const [note, setNote] = useState<Note>(null);
   const [closing, setClosing] = useState(false);
   const [rotating, setRotating] = useState(false);
+  // Each card is locked until its pencil is pressed, and locks again on Save or Cancel.
+  const [editing, setEditing] = useState<'dates' | 'reviewing' | null>(null);
   const [blinding, setBlinding] = useState(conference.blindingMode);
   const [lifetime, setLifetime] = useState(String(conference.invitationLifetimeDays ?? 14));
 
@@ -108,6 +119,7 @@ export function Dates() {
           "We couldn't save the dates. Reload the page and try again.",
         );
         loaded.reload();
+        setEditing(null);
         return { tone: 'good', text: 'The dates are saved.' };
       },
       "We couldn't save the dates. Reload the page and try again.",
@@ -142,6 +154,7 @@ export function Dates() {
           200,
           "We couldn't save that. Try again.",
         );
+        setEditing(null);
         return { tone: 'good', text: 'Saved.' };
       },
       "We couldn't save that. Try again.",
@@ -241,55 +254,76 @@ export function Dates() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Dates">
+      <LockedSection title="Dates" editing={editing === 'dates'} onEdit={() => setEditing('dates')}>
         <form className={flow.stack} onSubmit={saveDates}>
           <p className={flow.small}>
             Times are in {zone === 'UTC' ? 'UTC' : zone}, the conference&apos;s time zone. A phase
             that belongs to a feature shows here while that feature is on.
           </p>
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-          {kinds.map((kind) => {
-            const phase = CONFERENCE_PHASES[kind];
-            return (
-              <fieldset key={kind} className={styles.pick}>
-                <legend className={flow.strong}>{phase.label}</legend>
-                <div className={styles.filters}>
-                  {phase.hasOpening ? (
+          <div className={styles.phases}>
+            {kinds.map((kind) => {
+              const phase = CONFERENCE_PHASES[kind];
+              return (
+                <fieldset
+                  key={kind}
+                  className={`${styles.phase} ${phase.hasOpening ? styles.phaseWide : ''}`}
+                >
+                  <legend className={styles.phaseTitle}>{phase.label}</legend>
+                  <div className={styles.phaseFields}>
+                    {phase.hasOpening ? (
+                      <TextField
+                        label={`${phase.label} opens`}
+                        type="datetime-local"
+                        value={dates[kind]?.opensAt ?? ''}
+                        onChange={(event) => set(kind, 'opensAt', event.target.value)}
+                      />
+                    ) : null}
                     <TextField
-                      label={`${phase.label} opens`}
+                      label={phase.hasOpening ? `${phase.label} closes` : phase.closes}
+                      hint={phase.hasOpening ? phase.closes : undefined}
                       type="datetime-local"
-                      value={dates[kind]?.opensAt ?? ''}
-                      onChange={(event) => set(kind, 'opensAt', event.target.value)}
+                      value={dates[kind]?.closesAt ?? ''}
+                      onChange={(event) => set(kind, 'closesAt', event.target.value)}
                     />
-                  ) : null}
-                  <TextField
-                    label={phase.hasOpening ? `${phase.label} closes` : phase.closes}
-                    hint={phase.hasOpening ? phase.closes : undefined}
-                    type="datetime-local"
-                    value={dates[kind]?.closesAt ?? ''}
-                    onChange={(event) => set(kind, 'closesAt', event.target.value)}
-                  />
-                </div>
-              </fieldset>
-            );
-          })}
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
           <p className={flow.small}>
             A reviewer who was already given a paper keeps the date they were given.
           </p>
-          <div>
-            <Button
-              kind="main"
-              type="submit"
-              busy={busy === 'dates'}
-              disabled={!changed || loaded.state !== 'ready'}
-            >
-              Save dates
-            </Button>
-          </div>
+          {editing === 'dates' ? (
+            <div className={flow.row}>
+              <Button
+                kind="main"
+                type="submit"
+                busy={busy === 'dates'}
+                disabled={!changed || loaded.state !== 'ready'}
+              >
+                Save dates
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  // Back to what is saved.
+                  loaded.reload();
+                  setEditing(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </form>
-      </SectionCard>
+      </LockedSection>
 
-      <SectionCard title="Reviewing">
+      <LockedSection
+        title="Reviewing"
+        editing={editing === 'reviewing'}
+        onEdit={() => setEditing('reviewing')}
+      >
         <div className={flow.stack}>
           <SelectField
             label="Who sees whose name"
@@ -310,22 +344,34 @@ export function Dates() {
             error={lifetimeOk ? undefined : 'Enter a whole number from 1 to 30.'}
             onChange={(event) => setLifetime(event.target.value)}
           />
-          <div>
-            <Button
-              kind="main"
-              busy={busy === 'reviewing'}
-              disabled={
-                !lifetimeOk ||
-                (blinding === conference.blindingMode &&
-                  Number(lifetime) === (conference.invitationLifetimeDays ?? 14))
-              }
-              onClick={() => void saveReviewing()}
-            >
-              Save
-            </Button>
-          </div>
+          {editing === 'reviewing' ? (
+            <div className={flow.row}>
+              <Button
+                kind="main"
+                busy={busy === 'reviewing'}
+                disabled={
+                  !lifetimeOk ||
+                  (blinding === conference.blindingMode &&
+                    Number(lifetime) === (conference.invitationLifetimeDays ?? 14))
+                }
+                onClick={() => void saveReviewing()}
+              >
+                Save
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setBlinding(conference.blindingMode);
+                  setLifetime(String(conference.invitationLifetimeDays ?? 14));
+                  setEditing(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
 
       {closing ? (
         <Modal

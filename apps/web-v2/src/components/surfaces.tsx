@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { CloseIcon, cx, IconButton } from './buttons';
+import { CloseIcon, cx, IconButton, PencilIcon } from './buttons';
 import styles from './ui.module.css';
 
 /** The title of a screen, with one line under it and room for a control beside it. */
@@ -42,6 +42,48 @@ export function SectionCard({
       <div className={styles.cardBody}>
         {title ? <h2 className={styles.cardTitle}>{title}</h2> : null}
         {children}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * A card whose fields are locked until its edit button is pressed, so a
+ * setting is never changed by a stray click. While locked, everything inside
+ * is disabled and reads as plain values; the owner shows Save and Cancel
+ * while it is being edited, and locks it again afterwards.
+ */
+export function LockedSection({
+  id,
+  title,
+  editing,
+  onEdit,
+  canEdit = true,
+  children,
+}: {
+  id?: string;
+  title: string;
+  editing: boolean;
+  onEdit: () => void;
+  /** False when the person may look but not change, which hides the edit button. */
+  canEdit?: boolean;
+  children: ReactNode;
+}) {
+  const named = title.charAt(0).toLowerCase() + title.slice(1);
+  return (
+    <section id={id} className={styles.card}>
+      <div className={styles.cardBody}>
+        <div className={styles.cardHead}>
+          <h2 className={styles.cardTitle}>{title}</h2>
+          {canEdit && !editing ? (
+            <IconButton label={`Edit ${named}`} onClick={onEdit}>
+              <PencilIcon />
+            </IconButton>
+          ) : null}
+        </div>
+        <fieldset className={styles.lockBody} disabled={!editing}>
+          {children}
+        </fieldset>
       </div>
     </section>
   );

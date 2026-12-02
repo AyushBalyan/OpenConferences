@@ -2,7 +2,15 @@
 
 import { useState } from 'react';
 import { APPEARANCE_THEMES, type AppearanceTheme } from '@openconferences/schemas';
-import { Badge, Button, Choice, Message, SectionCard, TextField } from '@/components';
+import {
+  Badge,
+  Button,
+  Choice,
+  LockedSection,
+  Message,
+  SectionCard,
+  TextField,
+} from '@/components';
 import { BRAND_SAMPLES, brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
@@ -29,6 +37,8 @@ export function LookSettings() {
   const [colour, setColour] = useState(current?.brandColour ?? '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // Locked until a pencil is pressed; the preview stays readable either way.
+  const [editing, setEditing] = useState(false);
 
   // Only the version is needed from here: it stops two people overwriting each other.
   const loaded = useLoad(
@@ -68,6 +78,7 @@ export function LookSettings() {
       );
       setNote({ tone: 'good', text: 'The look is saved. Everyone in the conference sees it.' });
       setVersion(answer.version);
+      setEditing(false);
       refresh();
     } catch (error) {
       setNote({
@@ -82,7 +93,7 @@ export function LookSettings() {
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      <SectionCard title="Style and theme">
+      <LockedSection title="Style and theme" editing={editing} onEdit={() => setEditing(true)}>
         <div className={flow.stack}>
           <p className={flow.small}>
             Everyone sees the conference&apos;s screens this way. Their own account pages keep the
@@ -109,9 +120,9 @@ export function LookSettings() {
             </fieldset>
           ))}
         </div>
-      </SectionCard>
+      </LockedSection>
 
-      <SectionCard title="Brand colour">
+      <LockedSection title="Brand colour" editing={editing} onEdit={() => setEditing(true)}>
         <div className={flow.stack}>
           <p className={flow.small}>
             Your own colour takes the place of the theme&apos;s accent, on buttons and links. If it
@@ -138,7 +149,7 @@ export function LookSettings() {
             ) : null}
           </div>
         </div>
-      </SectionCard>
+      </LockedSection>
 
       <SectionCard title="Preview">
         <div
@@ -163,16 +174,28 @@ export function LookSettings() {
             <Badge tone="late">Overdue</Badge>
           </div>
         </div>
-        <div>
-          <Button
-            kind="main"
-            busy={busy}
-            disabled={!changed || !colourOk || loaded.state !== 'ready'}
-            onClick={() => void save()}
-          >
-            Save the look
-          </Button>
-        </div>
+        {editing ? (
+          <div className={flow.row}>
+            <Button
+              kind="main"
+              busy={busy}
+              disabled={!changed || !colourOk || loaded.state !== 'ready'}
+              onClick={() => void save()}
+            >
+              Save the look
+            </Button>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setTheme(current?.theme ?? 'classic');
+                setColour(current?.brandColour ?? '');
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : null}
       </SectionCard>
     </>
   );

@@ -6,6 +6,7 @@ import {
   DataList,
   EmptyState,
   Illustration,
+  LockedSection,
   ILLUSTRATION_NAMES,
   Message,
   NavMenu,
@@ -151,5 +152,36 @@ describe('illustrations', () => {
   it.each(ILLUSTRATION_NAMES)('%s is hidden when decorative and named when not', (name) => {
     expect(html(<Illustration name={name} />)).toContain('aria-hidden="true"');
     expect(html(<Illustration name={name} decorative={false} />)).toMatch(/aria-label="[A-Z]/);
+  });
+});
+
+describe('LockedSection', () => {
+  it('disables everything inside and offers a named edit button while locked', () => {
+    const markup = html(
+      <LockedSection title="Dates" editing={false} onEdit={() => undefined}>
+        <TextField label="Reviews are due" value="" onChange={() => undefined} />
+      </LockedSection>,
+    );
+    expect(markup).toContain('aria-label="Edit dates"');
+    expect(markup).toMatch(/<fieldset[^>]*disabled/);
+  });
+
+  it('unlocks its fields and drops the edit button while being edited', () => {
+    const markup = html(
+      <LockedSection title="Dates" editing onEdit={() => undefined}>
+        <TextField label="Reviews are due" value="" onChange={() => undefined} />
+      </LockedSection>,
+    );
+    expect(markup).not.toContain('aria-label="Edit dates"');
+    expect(markup).not.toMatch(/<fieldset[^>]*disabled/);
+  });
+
+  it('has no edit button for someone who may only look', () => {
+    const markup = html(
+      <LockedSection title="Dates" editing={false} canEdit={false} onEdit={() => undefined}>
+        <span>x</span>
+      </LockedSection>,
+    );
+    expect(markup).not.toContain('Edit dates');
   });
 });
