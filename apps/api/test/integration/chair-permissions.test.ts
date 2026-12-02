@@ -86,6 +86,10 @@ describe('What a chair may do (decision D22)', () => {
       expect(listed.body.data.map((row: { id: string }) => row.id)).toContain(invited.body.id);
     });
 
+    it('sees who a message would reach', async () => {
+      expect((await get(chair, '/messages/recipients?audience=REVIEWERS')).status).toBe(200);
+    });
+
     it('reads the email log', async () => {
       expect((await get(chair, '/notification-logs')).status).toBe(200);
     });

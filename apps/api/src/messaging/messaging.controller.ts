@@ -12,6 +12,7 @@ import { ConferenceService } from '../tenancy/conference.service';
 import { NotificationService } from './notification.service';
 import { TemplateService } from './template.service';
 import { InboxService } from './inbox.service';
+import { MessagesService } from './messages.service';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
 
 @Controller()
@@ -22,6 +23,7 @@ export class MessagingController {
     private readonly notifications: NotificationService,
     private readonly templates: TemplateService,
     private readonly inbox: InboxService,
+    private readonly messages: MessagesService,
   ) {}
 
   @TsRestHandler(messagingContract.listInbox)
@@ -110,6 +112,39 @@ export class MessagingController {
       await this.conferences.loadConference(user.id, params.id, roles);
       const result = await this.notifications.resend(params.id, params.logId);
       return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(messagingContract.listMessageRecipients)
+  // A chair may write to authors and reviewers (decision D22).
+  @RequireRole('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  listMessageRecipients(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(messagingContract.listMessageRecipients, async ({ params, query }) => {
+      await this.conferences.loadConference(user.id, params.id, roles);
+      return {
+        status: 200 as const,
+        body: {
+          audience: query.audience,
+          data: await this.messages.recipients(params.id, query.audience),
+        },
+      };
+    });
+  }
+
+  @TsRestHandler(messagingContract.sendMessage)
+  // A chair may write to authors and reviewers (decision D22).
+  @RequireRole('CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  sendMessage(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(messagingContract.sendMessage, async ({ params, body }) => {
+      const conference = await this.conferences.loadConference(user.id, params.id, roles);
+      return {
+        status: 200 as const,
+        body: await this.messages.send(
+          { userId: user.id, name: user.name },
+          { id: conference.id, organizationId: conference.organizationId, name: conference.name },
+          body,
+        ),
+      };
     });
   }
 

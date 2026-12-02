@@ -142,3 +142,46 @@ export type CreateNotificationTemplateInput = z.infer<typeof createNotificationT
 export type UpdateNotificationTemplateInput = z.infer<typeof updateNotificationTemplateSchema>;
 export type NotificationJobPayload = z.infer<typeof notificationJobPayloadSchema>;
 export type ReminderSweepJobPayload = z.infer<typeof reminderSweepJobPayloadSchema>;
+
+/** Who a message from the people running a conference goes to (decision D22). */
+export const messageAudienceSchema = z.enum(['AUTHORS', 'REVIEWERS']);
+export type MessageAudience = z.infer<typeof messageAudienceSchema>;
+
+export const messageRecipientsQuerySchema = z.object({ audience: messageAudienceSchema });
+
+export const messageRecipientSchema = z.object({
+  email: z.string().email(),
+  name: z.string(),
+  /** For an author, their papers; for a reviewer, nothing. */
+  papers: z.array(z.string()),
+});
+export type MessageRecipient = z.infer<typeof messageRecipientSchema>;
+
+export const messageRecipientsSchema = z.object({
+  audience: messageAudienceSchema,
+  data: z.array(messageRecipientSchema),
+});
+
+export const MESSAGE_RECIPIENT_LIMIT = 500;
+
+export const sendMessageSchema = z.object({
+  audience: messageAudienceSchema,
+  /**
+   * Only these people, each of whom must be in the audience. Omit to send to
+   * everyone in it.
+   */
+  to: z.array(z.string().email()).min(1).max(MESSAGE_RECIPIENT_LIMIT).optional(),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(10000),
+  /** Made once by the sender for this message, so sending it twice emails nobody twice. */
+  requestId: z.string().uuid(),
+});
+export type SendMessageInput = z.infer<typeof sendMessageSchema>;
+
+export const sendMessageResponseSchema = z.object({
+  recipientCount: z.number().int().nonnegative(),
+  /** Fewer than the recipients when an address is suppressed or was already sent this message. */
+  queuedCount: z.number().int().nonnegative(),
+  message: z.string(),
+});
+export type SendMessageResponse = z.infer<typeof sendMessageResponseSchema>;
