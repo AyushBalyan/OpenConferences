@@ -185,3 +185,44 @@ export const sendMessageResponseSchema = z.object({
   message: z.string(),
 });
 export type SendMessageResponse = z.infer<typeof sendMessageResponseSchema>;
+
+/** The parts of an email an organisation may reword, as plain text. */
+export const emailWordingPartsSchema = z.object({
+  headline: z.string().trim().min(1).max(200),
+  opening: z.array(z.string().trim().min(1).max(4000)).max(12),
+  closing: z.array(z.string().trim().min(1).max(4000)).max(12),
+  /** Null for an email that has no button. */
+  buttonLabel: z.string().trim().min(1).max(60).nullable(),
+});
+export type EmailWordingPartsDto = z.infer<typeof emailWordingPartsSchema>;
+
+export const emailWordingInputSchema = z.object({
+  subject: z.string().trim().min(1).max(500),
+  parts: emailWordingPartsSchema,
+});
+export type EmailWordingInput = z.infer<typeof emailWordingInputSchema>;
+
+export const emailWordingSchema = z.object({
+  key: z.string(),
+  /** The names in double braces this email can fill in. */
+  variables: z.array(z.string()),
+  standard: emailWordingInputSchema,
+  /** The organisation's own wording, when it was typed without HTML. */
+  own: emailWordingInputSchema.nullable(),
+  /** True when the organisation's wording in use was written as HTML and cannot be shown as parts. */
+  ownIsHtml: z.boolean(),
+  /** What the product adds around the parts. */
+  fixed: z.object({
+    details: z.array(z.string()),
+    hasSteps: z.boolean(),
+    hasButton: z.boolean(),
+  }),
+});
+export type EmailWordingDto = z.infer<typeof emailWordingSchema>;
+
+export const emailPreviewSchema = z.object({
+  subject: z.string(),
+  html: z.string(),
+  text: z.string(),
+});
+export type EmailPreviewDto = z.infer<typeof emailPreviewSchema>;

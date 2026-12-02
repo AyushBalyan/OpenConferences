@@ -535,7 +535,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await expect(page.getByText('Integrations is off.')).toBeVisible();
 });
 
-test('an organiser rewrites an email for the organisation and goes back to the standard wording', async ({
+test('an organiser rewords an email in plain text, sees it as it will read, and goes back to the standard wording', async ({
   browser,
 }) => {
   const page = await asOrganiser(browser);
@@ -543,41 +543,68 @@ test('an organiser rewrites an email for the organisation and goes back to the s
   await page.getByRole('button', { name: 'Email templates' }).click();
   await expect(page).toHaveURL(/view=templates/);
 
+  // Choosing an email opens the template maker for it.
   const name = 'Review: thank you';
   const row = page.getByRole('row', { name: new RegExp(name) });
   await row.getByRole('button', { name: new RegExp(name) }).click();
-  const panel = page.getByRole('complementary', { name });
+  await expect(page).toHaveURL(/template=review\.thank_you/);
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  const opening = page.getByLabel('Opening text');
+  await expect(opening).not.toHaveValue('');
   // A run that stopped half way may have left our own wording in place.
-  await expect(panel.getByLabel('Subject')).toBeVisible();
-  if (await panel.getByRole('button', { name: 'Go back to the standard wording' }).isVisible()) {
-    await panel.getByRole('button', { name: 'Go back to the standard wording' }).click();
+  const back = page.getByRole('button', { name: 'Go back to the standard wording' });
+  if (await back.isVisible()) {
+    await back.click();
     await page.getByRole('button', { name: 'Use the standard wording' }).click();
-    await expect(row).toContainText('Standard');
+    await expect(page.getByText('The standard wording is in use')).toBeVisible();
   }
-  const save = panel.getByRole('button', { name: 'Save as our wording' });
+  const save = page.getByRole('button', { name: 'Save as our wording' });
   await expect(save).toBeDisabled();
+  // No HTML is shown anywhere in the text to edit.
+  expect(await opening.inputValue()).not.toMatch(/<[a-z/]/i);
 
   // A name the email cannot fill in is caught before saving.
-  const subject = panel.getByLabel('Subject');
-  const standard = await subject.inputValue();
-  await subject.fill('Thank you, {{reviewerNam}}');
-  await expect(panel.getByText(/This email cannot fill in \{\{reviewerNam\}\}/)).toBeVisible();
+  await opening.fill('Dear {{reviewerNam}},');
+  await expect(page.getByText(/This email cannot fill in \{\{reviewerNam\}\}/)).toBeVisible();
   await expect(save).toBeDisabled();
-  await subject.fill('Thank you for reviewing: {{paperTitle}}');
+
+  // Plain paragraphs, and a name put in from its button where the cursor is.
+  await opening.fill('Dear {{reviewerName}},\n\nThank you for your careful review.');
+  const subject = page.getByLabel('Subject');
+  await subject.fill('With thanks: ');
+  await page.getByRole('button', { name: 'Paper title', exact: true }).click();
+  await expect(subject).toHaveValue('With thanks: {{paperTitle}}');
+
+  // The finished email is drawn beside the text, with sample values.
+  const email = page.frameLocator('iframe[title="Preview of the email"]');
+  await expect(email.getByText('Thank you for your careful review.')).toBeVisible();
+  await expect(email.getByText('Dear [reviewer name],')).toBeVisible();
+  await expect(page.getByText('With thanks: [paper title]')).toBeVisible();
+
   await save.click();
   const confirm = page.getByRole('dialog', { name: `Use this wording for “${name}”?` });
   await expect(confirm.getByText(/every other conference of your organisation/)).toBeVisible();
   await confirm.getByRole('button', { name: 'Use this wording' }).click();
-  await expect(
-    page.getByText(`Your wording for “${name}” is saved`, { exact: false }),
-  ).toBeVisible();
-  await expect(row).toContainText('Your own');
+  await expect(page.getByText('Your wording is saved and is used from now on.')).toBeVisible();
+  await expect(page.getByText('Your own wording is in use')).toBeVisible();
+
+  // It is there to edit again, as typed, and the list says whose wording is used.
+  await page.reload();
+  await expect(page.getByLabel('Opening text')).toHaveValue(
+    'Dear {{reviewerName}},\n\nThank you for your careful review.',
+  );
+  await page.getByRole('button', { name: 'Back to all emails' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Your own');
 
   // Back to the standard wording.
-  await panel.getByRole('button', { name: 'Go back to the standard wording' }).click();
+  await page
+    .getByRole('row', { name: new RegExp(name) })
+    .getByRole('button', { name: new RegExp(name) })
+    .click();
+  await page.getByRole('button', { name: 'Go back to the standard wording' }).click();
   await page.getByRole('button', { name: 'Use the standard wording' }).click();
-  await expect(row).toContainText('Standard');
-  await expect(panel.getByLabel('Subject')).toHaveValue(standard);
+  await expect(page.getByText('The standard wording is in use')).toBeVisible();
+  await expect(page.getByLabel('Subject')).not.toHaveValue('With thanks: {{paperTitle}}');
 });
 
 test('an organiser sends an outreach campaign from a list, after reading it', async ({

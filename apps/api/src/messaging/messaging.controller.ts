@@ -158,6 +158,39 @@ export class MessagingController {
     });
   }
 
+  @TsRestHandler(messagingContract.getEmailWording)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  getEmailWording(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(messagingContract.getEmailWording, async ({ params }) => {
+      const conference = await this.conferences.loadConference(user.id, params.id, roles);
+      return {
+        status: 200 as const,
+        body: await this.templates.getWording(conference.organizationId, params.key),
+      };
+    });
+  }
+
+  @TsRestHandler(messagingContract.previewEmailWording)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  previewEmailWording(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(messagingContract.previewEmailWording, async ({ params, body }) => {
+      await this.conferences.loadConference(user.id, params.id, roles);
+      return { status: 200 as const, body: this.templates.previewWording(params.key, body) };
+    });
+  }
+
+  @TsRestHandler(messagingContract.saveEmailWording)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  saveEmailWording(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(messagingContract.saveEmailWording, async ({ params, body }) => {
+      const conference = await this.conferences.loadConference(user.id, params.id, roles);
+      return {
+        status: 200 as const,
+        body: await this.templates.saveWording(conference.organizationId, params.key, body),
+      };
+    });
+  }
+
   @TsRestHandler(messagingContract.createNotificationTemplate)
   @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
   createNotificationTemplate(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {

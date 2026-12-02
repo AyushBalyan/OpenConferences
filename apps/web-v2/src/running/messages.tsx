@@ -491,7 +491,7 @@ export function Messages() {
         current={view}
         onChange={(next) => {
           setNote(null);
-          go({ view: next === 'write' ? null : next, email: null, campaign: null });
+          go({ view: next === 'write' ? null : next, email: null, campaign: null, template: null });
         }}
       />
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
@@ -505,7 +505,13 @@ export function Messages() {
           onDone={setNote}
         />
       ) : null}
-      {view === 'templates' ? <Templates conferenceId={conference.id} /> : null}
+      {view === 'templates' ? (
+        <Templates
+          conferenceId={conference.id}
+          openKey={params.get('template')}
+          onOpen={(key) => go({ template: key })}
+        />
+      ) : null}
       {view === 'outreach' ? (
         <Outreach
           conferenceId={conference.id}

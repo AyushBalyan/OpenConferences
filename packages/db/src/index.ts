@@ -140,7 +140,12 @@ export { resolveNotificationTemplate } from './notification-template-lookup.js';
 export { loadEmailProfile } from './email-profile.js';
 export type { EmailProfile } from './email-profile.js';
 export type { ResolvedTemplate, TemplateLookup } from './notification-template-lookup.js';
-export { PLATFORM_NOTIFICATION_TEMPLATES } from './notification-templates.js';
+export {
+  PLATFORM_NOTIFICATION_TEMPLATES,
+  buildEmailFromParts,
+  platformEmailWording,
+} from './notification-templates.js';
+export type { EmailWordingParts, PlatformEmailWording } from './notification-templates.js';
 export {
   emailValue,
   escapeEmailHtml,
