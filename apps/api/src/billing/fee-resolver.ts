@@ -62,6 +62,22 @@ export function effectiveEarlyBirdEndsAt(
   return extendedUntil > conferenceEndsAt ? extendedUntil : conferenceEndsAt;
 }
 
+/**
+ * True once the early rate no longer applies to a registration: its early-bird
+ * date (the conference's, or the later one granted to the paper) has been
+ * reached. The early rate ends at that moment for everyone, whether or not a
+ * checkout was opened before it. With no date set there is nothing to end, so
+ * a price that was already fixed is left alone.
+ */
+export function earlyRateHasEnded(
+  feeSchedule: BillingFeeSchedule,
+  extendedUntil: Date | null | undefined,
+  at: Date,
+): boolean {
+  const endsAt = effectiveEarlyBirdEndsAt(getEarlyBirdEndsAt(feeSchedule, null), extendedUntil);
+  return endsAt !== null && at >= endsAt;
+}
+
 export function getRegistrationDeadline(
   feeSchedule: BillingFeeSchedule,
   conferenceRegistrationDueAt: Date | null,
