@@ -501,3 +501,106 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await page.getByLabel('Integrations', { exact: true }).click();
   await expect(page.getByText('Integrations is off.')).toBeVisible();
 });
+
+test('an organiser rewrites an email for the organisation and goes back to the standard wording', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Messages', OPEN_CONFERENCE);
+  await page.getByRole('button', { name: 'Email templates' }).click();
+  await expect(page).toHaveURL(/view=templates/);
+
+  const name = 'Review: thank you';
+  const row = page.getByRole('row', { name: new RegExp(name) });
+  await row.getByRole('button', { name: new RegExp(name) }).click();
+  const panel = page.getByRole('complementary', { name });
+  // A run that stopped half way may have left our own wording in place.
+  await expect(panel.getByLabel('Subject')).toBeVisible();
+  if (await panel.getByRole('button', { name: 'Go back to the standard wording' }).isVisible()) {
+    await panel.getByRole('button', { name: 'Go back to the standard wording' }).click();
+    await page.getByRole('button', { name: 'Use the standard wording' }).click();
+    await expect(row).toContainText('Standard');
+  }
+  const save = panel.getByRole('button', { name: 'Save as our wording' });
+  await expect(save).toBeDisabled();
+
+  // A name the email cannot fill in is caught before saving.
+  const subject = panel.getByLabel('Subject');
+  const standard = await subject.inputValue();
+  await subject.fill('Thank you, {{reviewerNam}}');
+  await expect(panel.getByText(/This email cannot fill in \{\{reviewerNam\}\}/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await subject.fill('Thank you for reviewing: {{paperTitle}}');
+  await save.click();
+  const confirm = page.getByRole('dialog', { name: `Use this wording for “${name}”?` });
+  await expect(confirm.getByText(/every other conference of your organisation/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Use this wording' }).click();
+  await expect(
+    page.getByText(`Your wording for “${name}” is saved`, { exact: false }),
+  ).toBeVisible();
+  await expect(row).toContainText('Your own');
+
+  // Back to the standard wording.
+  await panel.getByRole('button', { name: 'Go back to the standard wording' }).click();
+  await page.getByRole('button', { name: 'Use the standard wording' }).click();
+  await expect(row).toContainText('Standard');
+  await expect(panel.getByLabel('Subject')).toHaveValue(standard);
+});
+
+test('an organiser sends an outreach campaign from a list, after reading it', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  // Outreach has a view under Messages only while the feature is on.
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+  await page.getByRole('tab', { name: 'Features' }).click();
+  const feature = page.getByLabel('Outreach campaigns', { exact: true });
+  await expect(feature).toBeVisible();
+  if (!(await feature.isChecked())) {
+    await feature.click();
+    await expect(page.getByText('Outreach campaigns is on.')).toBeVisible();
+  }
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Messages' })
+    .click();
+  await page.getByRole('button', { name: 'Outreach' }).click();
+  await expect(page).toHaveURL(/view=outreach/);
+
+  const name = `Call for papers ${stamp()}`;
+  await page.getByRole('button', { name: 'Start a campaign' }).click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Start the campaign' }).click();
+  const panel = page.getByRole('complementary', { name });
+  await expect(panel.getByText('Nobody is on the list yet.')).toBeVisible();
+
+  // A list with one good row and one without an address.
+  const list =
+    'name,email,topic,paper\n' +
+    `Dr Imani Njoroge,e2e-outreach-${stamp()}@example.org,river sensors,Low-cost gauges\n` +
+    'No Address,,tides,Something\n';
+  await panel
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from(list) });
+  await expect(page.getByText(/1 person is on the list\. 1 row was left out/)).toBeVisible();
+  await expect(panel.getByText(/Row 3/)).toBeVisible();
+
+  // The wording, then the email as the first person gets it.
+  await panel.getByRole('radio', { name: /fits this kind of campaign/ }).click();
+  await expect(panel.getByText('3. How it reads')).toBeVisible();
+  await expect(panel.getByText(/As Dr Imani Njoroge will get it/)).toBeVisible();
+
+  // Sending needs a tick as well as the button.
+  await panel.getByRole('button', { name: 'Send the campaign' }).click();
+  const confirm = page.getByRole('dialog', { name: `Send “${name}” to 1 person?` });
+  const send = confirm.getByRole('button', { name: 'Send to 1' });
+  await expect(send).toBeDisabled();
+  await confirm.getByLabel(/I have checked the list and the wording/).check();
+  await send.click();
+  await expect(
+    page.getByText(`“${name}” is being sent to 1 person.`, { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText(
+    /Sending|Sent|Failed/,
+  );
+});
