@@ -392,6 +392,8 @@ function EmailLog({
             selectedKey={openId}
             onSelect={(row) => onOpen(row.id === openId ? null : row.id)}
             loading={loaded.state === 'loading'}
+            hasMore={Boolean(cursor)}
+            onReachEnd={() => void showMore()}
             empty={
               <EmptyState
                 illustration={search || status ? 'noResults' : 'allDone'}
@@ -404,13 +406,6 @@ function EmailLog({
               />
             }
           />
-          {cursor ? (
-            <div>
-              <Button kind="second" busy={busy} onClick={() => void showMore()}>
-                Show more
-              </Button>
-            </div>
-          ) : null}
         </div>
 
         {chosen ? (

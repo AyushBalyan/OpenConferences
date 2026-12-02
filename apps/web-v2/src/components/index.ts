@@ -16,7 +16,7 @@ export {
 } from './fields';
 export { Illustration, ILLUSTRATION_NAMES } from './illustrations';
 export type { IllustrationName } from './illustrations';
-export { DataList } from './list';
+export { DataList, LIST_ROWS_SHOWN } from './list';
 export type { Column } from './list';
 export {
   LockedSection,

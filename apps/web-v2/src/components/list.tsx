@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Button } from './buttons';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Button, cx } from './buttons';
 import { Skeleton } from './feedback';
 import styles from './ui.module.css';
 
@@ -11,10 +11,16 @@ export interface Column<Row> {
   cell: (row: Row) => ReactNode;
 }
 
+/** How many rows a list shows at once. The rest are reached by scrolling inside its box. */
+export const LIST_ROWS_SHOWN = 20;
+
 /**
  * The one list every dense screen uses. A row can be selected to open its
- * details in a side panel. On a narrow screen the list scrolls sideways inside
- * its box.
+ * details in a side panel. Its box always has the height of twenty rows, so a
+ * page keeps its size whatever the list holds; more rows scroll inside the
+ * box, under headings that stay in place, and a list that is fetched a page
+ * at a time asks for the next page when its end comes into view. On a narrow
+ * screen the list also scrolls sideways inside its box.
  */
 export function DataList<Row>({
   caption,
@@ -25,7 +31,8 @@ export function DataList<Row>({
   onSelect,
   loading = false,
   total,
-  onShowMore,
+  hasMore = false,
+  onReachEnd,
   empty,
 }: {
   /** Read out by screen readers, such as "Papers that need reviewers". */
@@ -36,17 +43,46 @@ export function DataList<Row>({
   selectedKey?: string | null;
   onSelect?: (row: Row) => void;
   loading?: boolean;
-  /** How many rows exist in all, when more can be shown. */
+  /** How many rows exist in all, when that is known. */
   total?: number;
-  onShowMore?: () => void;
+  /** True while the server has rows that are not loaded yet. */
+  hasMore?: boolean;
+  /** Called when the end of the loaded rows scrolls into view, to load the next ones. */
+  onReachEnd?: () => void;
   /** Shown in place of the rows when there are none. */
   empty?: ReactNode;
 }) {
-  if (!loading && rows.length === 0 && empty) return <div className={styles.listBox}>{empty}</div>;
+  const scroll = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const reach = useRef(onReachEnd);
+  reach.current = onReachEnd;
+  const wantsMore = hasMore && !loading && Boolean(onReachEnd);
+
+  // The next rows are asked for when the end of the list comes into view.
+  useEffect(() => {
+    const mark = end.current;
+    if (!wantsMore || !mark || typeof IntersectionObserver === 'undefined') return;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) reach.current?.();
+      },
+      { root: scroll.current, rootMargin: '200px' },
+    );
+    watcher.observe(mark);
+    return () => watcher.disconnect();
+  }, [wantsMore, rows.length]);
+
+  if (!loading && rows.length === 0 && empty) {
+    return (
+      <div className={styles.listBox}>
+        <div className={cx(styles.listScroll, styles.listEmpty)}>{empty}</div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.listBox}>
-      <div className={styles.listScroll}>
+      <div ref={scroll} className={styles.listScroll}>
         <table className={styles.list} aria-busy={loading || undefined}>
           <caption className={styles.fileInput}>{caption}</caption>
           <thead>
@@ -101,14 +137,18 @@ export function DataList<Row>({
               : null}
           </tbody>
         </table>
+        <div ref={end} aria-hidden="true" />
       </div>
-      {total !== undefined ? (
+      {total !== undefined || hasMore ? (
         <div className={styles.listFoot}>
           <span>
-            Showing {rows.length} of {total}
+            {total !== undefined
+              ? `Showing ${rows.length} of ${total}`
+              : `Showing the first ${rows.length}`}
           </span>
-          {onShowMore && rows.length < total ? (
-            <Button kind="quiet" onClick={onShowMore}>
+          {/* Scrolling to the end loads more by itself; the button does the same from the keyboard. */}
+          {hasMore && onReachEnd ? (
+            <Button kind="quiet" busy={loading} onClick={onReachEnd}>
               Show more
             </Button>
           ) : null}

@@ -97,12 +97,22 @@ describe('DataList', () => {
         selectedKey="Second"
         onSelect={() => {}}
         total={47}
-        onShowMore={() => {}}
+        hasMore
+        onReachEnd={() => {}}
       />,
     );
     expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
     expect(markup).toContain('Showing 2 of 47');
+    // Scrolling loads more; the button does the same from the keyboard.
     expect(markup).toContain('Show more');
+  });
+
+  it('has no button once everything is loaded', () => {
+    const markup = html(
+      <DataList caption="Papers" columns={columns} rows={rows} rowKey={(row) => row.title} />,
+    );
+    expect(markup).not.toContain('Show more');
+    expect(markup).not.toContain('Showing');
   });
 
   it('shows the empty state in place of an empty list', () => {

@@ -623,6 +623,8 @@ function List({
         <div className={styles.list}>
           <DataList
             caption="Registrations"
+            hasMore={Boolean(cursor)}
+            onReachEnd={() => void showMore()}
             columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
@@ -641,13 +643,6 @@ function List({
               />
             }
           />
-          {cursor ? (
-            <div>
-              <Button kind="second" busy={busy} onClick={() => void showMore()}>
-                Show more
-              </Button>
-            </div>
-          ) : null}
         </div>
         {chosen ? (
           <RegistrationPanel
