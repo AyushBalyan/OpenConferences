@@ -603,6 +603,8 @@ test('an admin of the organisation creates a conference and keeps the organisati
 
   // The organisation's profile.
   await page.getByRole('link', { name: 'Organisation', exact: true }).click();
+  // The first visit to a page can take a while on a development server.
+  await page.waitForURL(/\/organisation$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Organisation', level: 1 })).toBeVisible();
   const sender = page.getByLabel('Name emails are sent from (optional)');
   const senderName = `Conference office ${stamp()}`;
@@ -616,6 +618,7 @@ test('an admin of the organisation creates a conference and keeps the organisati
   // A new conference, which lands on its settings with submissions not open yet.
   await page.goto('/');
   await page.getByRole('link', { name: 'Create a conference' }).click();
+  await page.waitForURL(/\/conferences\/new$/, { timeout: 60_000 });
   const name = `Meeting on Lake Data ${stamp()}`;
   await page.getByLabel('Name of the conference').fill(name);
   await expect(page.getByLabel('Short name')).toHaveValue(/^meeting-on-lake-data-/);
