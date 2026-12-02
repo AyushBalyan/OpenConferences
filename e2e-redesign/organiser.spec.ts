@@ -551,7 +551,19 @@ test('an organiser sends an outreach campaign from a list, after reading it', as
   browser,
 }) => {
   const page = await asOrganiser(browser);
-  await openMenu(page, 'Messages', OPEN_CONFERENCE);
+  // Outreach has a view under Messages only while the feature is on.
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+  await page.getByRole('tab', { name: 'Features' }).click();
+  const feature = page.getByLabel('Outreach campaigns', { exact: true });
+  await expect(feature).toBeVisible();
+  if (!(await feature.isChecked())) {
+    await feature.click();
+    await expect(page.getByText('Outreach campaigns is on.')).toBeVisible();
+  }
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Messages' })
+    .click();
   await page.getByRole('button', { name: 'Outreach' }).click();
   await expect(page).toHaveURL(/view=outreach/);
 
