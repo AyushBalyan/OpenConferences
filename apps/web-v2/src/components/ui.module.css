@@ -145,6 +145,7 @@
 .choice input {
   width: 18px;
   height: 18px;
+  flex: none;
   accent-color: var(--action);
 }
 .fileDrop {
