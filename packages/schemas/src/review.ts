@@ -136,6 +136,10 @@ export const issueReviewerInvitationSchema = z.object({
   roleNote: z.string().max(500).optional(),
   delivery: z.enum(['EMAIL', 'LINK_ONLY']).optional(),
   lifetimeDays: z.number().int().min(1).max(30).optional(),
+  /** What the inviter knows about the person. Shown in the lists, and used to greet them. */
+  name: z.string().trim().min(1).max(200).optional(),
+  affiliation: z.string().trim().max(300).optional(),
+  researchFields: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
 });
 
 export type IssueReviewerInvitationInput = z.infer<typeof issueReviewerInvitationSchema>;
