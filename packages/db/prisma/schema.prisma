@@ -707,6 +707,8 @@ model ReviewerInvitation {
   displayName            String?
   affiliation            String?
   researchFields         String[]         @default([])
+  /// The roles accepting gives. A reviewer invitation gives REVIEWER only.
+  roles                  RoleKind[]       @default([REVIEWER])
   externalReference      String?
   tokenCiphertext        String?
   sentAt                 DateTime?

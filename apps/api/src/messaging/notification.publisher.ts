@@ -162,10 +162,13 @@ export class NotificationPublisher {
       { to: payload.to, invitationId: payload.invitationId },
       'Publishing reviewer invitation',
     );
+    // An invitation to help run the conference has its own wording.
+    const templateKey = payload.roleWords ? 'member.invitation' : 'reviewer.invitation';
     await this.notifications.enqueue({
-      templateKey: 'reviewer.invitation',
+      templateKey,
       to: payload.to,
       context: {
+        ...(payload.roleWords ? { roleWords: payload.roleWords } : {}),
         // "Dear {name}," when a name is known, otherwise "Hello," (decision D20).
         greeting: invitationGreeting(payload.reviewerName),
         conferenceName: payload.conferenceName,
@@ -176,7 +179,7 @@ export class NotificationPublisher {
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
       idempotencyKey: payload.idempotencyKey,
-      tags: ['reviewer.invitation'],
+      tags: [templateKey],
       relatedEntity: 'ReviewerInvitation',
       relatedEntityId: payload.invitationId,
     });

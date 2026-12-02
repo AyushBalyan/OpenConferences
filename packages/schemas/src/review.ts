@@ -113,6 +113,8 @@ export const reviewerInvitationSchema = z.object({
   name: z.string().nullable().optional(),
   affiliation: z.string().nullable().optional(),
   researchFields: z.array(z.string()).optional(),
+  /** The roles accepting gives: REVIEWER for a reviewer invitation. */
+  roles: z.array(z.string()).optional(),
   expiresAt: z.string().datetime(),
   roleNote: z.string().nullable(),
   createdAt: z.string().datetime(),

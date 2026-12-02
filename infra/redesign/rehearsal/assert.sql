@@ -276,7 +276,8 @@ BEGIN
         'reviewer.invitation',
         'assignment.batch_notified',
         'assignment.released',
-        'conference.message'
+        'conference.message',
+        'member.invitation'
       )
         THEN 4
       ELSE 3

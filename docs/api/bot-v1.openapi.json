@@ -9066,6 +9066,12 @@
                               "type": "string"
                             }
                           },
+                          "roles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "expiresAt": {
                             "type": "string",
                             "format": "date-time"
@@ -9921,6 +9927,12 @@
                             "type": "string"
                           }
                         },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "expiresAt": {
                           "type": "string",
                           "format": "date-time"
@@ -10398,6 +10410,12 @@
                                     "nullable": true
                                   },
                                   "researchFields": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "roles": {
                                     "type": "array",
                                     "items": {
                                       "type": "string"
