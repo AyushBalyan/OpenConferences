@@ -207,10 +207,12 @@ describe('platform notification templates', () => {
     expect(template?.bodyHtml).toContain('{{greeting}}');
     expect(template?.bodyHtml).not.toContain('Dear Professor');
     expect(template?.variables).toContain('greeting');
-    // Only the invitation calls its steps "How to accept".
+    // Only the two invitations call their steps "How to accept".
     expect(
-      PLATFORM_NOTIFICATION_TEMPLATES.filter((row) => row.bodyHtml.includes('How to accept')),
-    ).toHaveLength(1);
+      PLATFORM_NOTIFICATION_TEMPLATES.filter((row) => row.bodyHtml.includes('How to accept')).map(
+        (row) => row.key,
+      ),
+    ).toEqual(['reviewer.invitation', 'member.invitation']);
     expect(template?.bodyHtml).not.toContain('dashboard may appear empty');
     expect(template?.bodyText).toContain('1. Press “Accept invitation” below.');
   });

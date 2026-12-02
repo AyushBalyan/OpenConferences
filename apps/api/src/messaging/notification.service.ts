@@ -24,6 +24,11 @@ export function resetLastTestNotification(): void {
   lastTestNotifications.length = 0;
 }
 
+/** Emails that carry a sign-in link, which is kept sealed in the email log. */
+function isInvitationEmail(templateKey: string): boolean {
+  return templateKey === 'reviewer.invitation' || templateKey === 'member.invitation';
+}
+
 export type EnqueueNotificationInput = {
   templateKey: string;
   to: string;
@@ -149,12 +154,11 @@ export class NotificationService {
       lastTestNotifications.push(lastTestNotification);
     }
 
-    const protectedHtml =
-      input.templateKey === 'reviewer.invitation'
-        ? sealInvitationMail(html, getConfig().auth.secret)
-        : html;
+    const protectedHtml = isInvitationEmail(input.templateKey)
+      ? sealInvitationMail(html, getConfig().auth.secret)
+      : html;
     const protectedText =
-      input.templateKey === 'reviewer.invitation' && text
+      isInvitationEmail(input.templateKey) && text
         ? sealInvitationMail(text, getConfig().auth.secret)
         : text;
     const logId = generateId();
@@ -309,10 +313,9 @@ export class NotificationService {
     );
 
     const originalHtml = original.renderedHtml ?? template.bodyHtml;
-    const resendHtml =
-      original.templateKey === 'reviewer.invitation'
-        ? sealInvitationMail(originalHtml, getConfig().auth.secret)
-        : originalHtml;
+    const resendHtml = isInvitationEmail(original.templateKey)
+      ? sealInvitationMail(originalHtml, getConfig().auth.secret)
+      : originalHtml;
     const newLogId = generateId();
     const idempotencyKey = `resend:${original.id}:${Date.now()}`;
 

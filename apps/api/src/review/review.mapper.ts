@@ -67,6 +67,7 @@ export function mapReviewerInvitation(invitation: ReviewerInvitation): ReviewerI
     name: invitation.displayName,
     affiliation: invitation.affiliation,
     researchFields: invitation.researchFields,
+    roles: invitation.roles,
     expiresAt: invitation.expiresAt.toISOString(),
     roleNote: invitation.roleNote,
     createdAt: invitation.createdAt.toISOString(),

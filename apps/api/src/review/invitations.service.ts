@@ -47,6 +47,19 @@ function refused(code: InvitationProblemCode, detail: string, status: 403 | 404 
 
 type TenantDb = Parameters<Parameters<typeof withTenantContext>[1]>[0];
 
+const ROLE_WORDS: Partial<Record<RoleKind, string>> = {
+  ORGANIZER: 'an organiser',
+  CHAIR: 'a chair',
+  REVIEWER: 'a reviewer',
+};
+
+/** "a chair and a reviewer", for the invitation email. */
+export function rolesInWords(roles: RoleKind[]): string {
+  const words = roles.map((role) => ROLE_WORDS[role]).filter(Boolean) as string[];
+  if (words.length <= 1) return words[0] ?? 'a member';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
 @Injectable()
 export class InvitationsService {
   constructor(
@@ -146,6 +159,11 @@ export class InvitationsService {
     conferenceId: string,
     input: IssueReviewerInvitationInput,
     roles: RoleKind[],
+    /**
+     * The roles accepting gives. Only the members service passes this, after
+     * checking the inviter may give them; an invitation is otherwise for a reviewer.
+     */
+    grants: RoleKind[] = ['REVIEWER'],
   ) {
     if (!canCoordinateReview(roles)) {
       throw new ForbiddenException('Insufficient permissions to issue invitations');
@@ -215,6 +233,7 @@ export class InvitationsService {
             displayName: input.name ?? null,
             affiliation: input.affiliation || null,
             researchFields: input.researchFields ?? [],
+            roles: grants,
           },
         });
         await recordInvitationChange(tx, created, 'SENT_LINK_GENERATED', userId);
@@ -614,9 +633,10 @@ export class InvitationsService {
 
   private async materializeReviewerMembership(
     userId: string,
-    invitation: { conferenceId: string; organizationId: string },
+    invitation: { conferenceId: string; organizationId: string; roles?: RoleKind[] },
     tx?: TenantDb,
   ) {
+    const wanted: RoleKind[] = invitation.roles?.length ? invitation.roles : ['REVIEWER'];
     const apply = async (client: TenantDb) => {
       const membership = await client.membership.findFirst({
         where: {
@@ -628,14 +648,10 @@ export class InvitationsService {
       });
 
       if (membership) {
-        const hasReviewer = membership.roles.some((r) => r.role === 'REVIEWER');
-        if (!hasReviewer) {
+        for (const role of wanted) {
+          if (membership.roles.some((grant) => grant.role === role)) continue;
           await client.roleGrant.create({
-            data: {
-              id: generateId(),
-              membershipId: membership.id,
-              role: 'REVIEWER',
-            },
+            data: { id: generateId(), membershipId: membership.id, role },
           });
         }
         return;
@@ -649,7 +665,7 @@ export class InvitationsService {
           conferenceId: invitation.conferenceId,
           scope: 'CONFERENCE',
           roles: {
-            create: { id: generateId(), role: 'REVIEWER' },
+            create: wanted.map((role) => ({ id: generateId(), role })),
           },
         },
       });
@@ -678,6 +694,7 @@ export class InvitationsService {
       tokenCiphertext?: string | null;
       expiresAt: Date;
       displayName?: string | null;
+      roles?: RoleKind[];
     },
     conference: { id: string; organizationId: string; name: string },
   ): Promise<void> {
@@ -701,6 +718,10 @@ export class InvitationsService {
         ? known.name
         : (invitation.displayName ?? undefined);
 
+    const given = invitation.roles ?? ['REVIEWER'];
+    const roleWords =
+      given.length === 1 && given[0] === 'REVIEWER' ? undefined : rolesInWords(given);
+
     await this.authService.signInMagicLink({
       email: invitation.email,
       name: invitation.email.split('@')[0] ?? 'Reviewer',
@@ -715,6 +736,8 @@ export class InvitationsService {
         conferenceName: conference.name,
         expiresAt: invitation.expiresAt.toISOString(),
         ...(reviewerName ? { reviewerName } : {}),
+        // An invitation that gives more than the reviewer role says which roles.
+        ...(roleWords ? { roleWords } : {}),
       },
     });
   }

@@ -213,7 +213,42 @@ export const memberListSchema = z.object({
 
 export const memberListQuerySchema = cursorPaginationQuerySchema.extend({
   role: roleKindSchema.optional(),
+  /** Part of a name or an email address. */
+  q: z.string().trim().max(200).optional(),
 });
+
+/** The roles an organiser gives by hand. Author comes from submitting a paper. */
+export const staffRoleSchema = z.enum(['ORGANIZER', 'CHAIR', 'REVIEWER']);
+export type StaffRole = z.infer<typeof staffRoleSchema>;
+
+export const addMemberSchema = z.object({
+  email: z.string().trim().email().max(254),
+  /** Used to greet someone who has no account yet. */
+  name: z.string().trim().min(1).max(200).optional(),
+  roles: z.array(staffRoleSchema).min(1).max(3),
+});
+export type AddMemberInput = z.infer<typeof addMemberSchema>;
+
+export const addMemberResponseSchema = z.object({
+  /** ADDED: they had an account and have the roles now. INVITED: they were emailed an invitation. */
+  outcome: z.enum(['ADDED', 'INVITED']),
+  email: z.string().email(),
+  /** For ADDED, the roles they did not have before. */
+  addedRoles: z.array(staffRoleSchema),
+  message: z.string(),
+});
+export type AddMemberResponse = z.infer<typeof addMemberResponseSchema>;
+
+export const removeMemberSchema = z.object({ userId: z.string().uuid() });
+export type RemoveMemberInput = z.infer<typeof removeMemberSchema>;
+
+export const removeMemberResponseSchema = z.object({
+  removedRoles: z.array(roleKindSchema),
+  /** True when they stay in the conference as an author of a paper. */
+  staysAsAuthor: z.boolean(),
+  message: z.string(),
+});
+export type RemoveMemberResponse = z.infer<typeof removeMemberResponseSchema>;
 
 export const transitionStatusSchema = z.object({
   status: conferenceStatusSchema,

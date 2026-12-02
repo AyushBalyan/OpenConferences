@@ -466,6 +466,26 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     variables: ['greeting', 'conferenceName', 'signupUrl', 'declineUrl', 'expiresAt'],
   }),
   letter({
+    key: 'member.invitation',
+    subject: 'Invitation to help run {{conferenceName}}',
+    headline: 'Invitation',
+    paragraphs: [
+      '{{greeting}}',
+      'You have been invited to join {{conferenceName}} as {{roleWords}}.',
+    ],
+    stepsTitle: 'How to accept',
+    steps: [
+      'Press “Accept invitation” below. It signs you in with this email address and accepts the invitation in one step.',
+      'If you are new, you will be asked for your name. A password is optional.',
+      'Running a conference needs a sign-in code by email each time you sign in. You will be asked to switch that on.',
+    ],
+    details: [{ label: 'Expires', value: '{{expiresAt}}' }],
+    cta: { label: 'Accept invitation', url: '{{signupUrl}}' },
+    secondaryNote:
+      'To decline this invitation, open {{declineUrl}}. You will be asked to confirm; no login is needed.',
+    variables: ['greeting', 'conferenceName', 'roleWords', 'signupUrl', 'declineUrl', 'expiresAt'],
+  }),
+  letter({
     key: 'assignment.notified',
     subject: 'Review request: {{paperTitle}}',
     headline: 'Review request',

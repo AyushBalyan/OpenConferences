@@ -17,14 +17,23 @@ import { ReviewController, ReviewInvitationController } from './review.controlle
 import { ReviewsService } from './reviews.service';
 import { RoundsService } from './rounds.service';
 
+import { MembersController } from './members.controller';
+import { MembersService } from './members.service';
+
 @Module({
   imports: [AuthModule, TenancyModule, AuditModule, BillingModule],
-  controllers: [ReviewController, ReviewInvitationController, InvitationPublicController],
+  controllers: [
+    ReviewController,
+    ReviewInvitationController,
+    InvitationPublicController,
+    MembersController,
+  ],
   providers: [
     ReviewCoordinationService,
     ReviewerOverviewService,
     RoundsService,
     InvitationsService,
+    MembersService,
     BidsService,
     CoiService,
     CoiCheckService,
