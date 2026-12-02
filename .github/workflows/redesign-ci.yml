@@ -183,6 +183,9 @@ jobs:
       AUTH_RELAX_RATE_LIMITS: 'true'
       # No payment provider here: a test checkout that moves no money.
       PAYMENTS_TEST_CHECKOUT: 'true'
+      # The bot API, for the Integrations screen. A placeholder, not a secret.
+      BOT_API_ENABLED: 'true'
+      BOT_API_CURSOR_SECRET: '0000000000000000000000000000000000000000000000000000000000000000'
       # The invented demo people sign in with this. A placeholder, not a secret.
       DEMO_PASSWORD: redesign-demo-only
       E2E_PSQL: psql postgresql://openconferences:openconferences@localhost:5432/openconferences_e2e
