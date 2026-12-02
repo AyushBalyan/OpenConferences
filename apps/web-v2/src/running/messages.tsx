@@ -147,7 +147,7 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
             <Choice
               type="radio"
               name="who"
-              label={`All ${all.length} ${who}`}
+              label={all.length === 1 ? `The one ${who.slice(0, -1)}` : `All ${all.length} ${who}`}
               checked={everyone}
               onChange={() => setEveryone(true)}
             />
