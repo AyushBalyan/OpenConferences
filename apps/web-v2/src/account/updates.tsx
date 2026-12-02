@@ -331,15 +331,12 @@ export function Updates() {
             rows={items}
             rowKey={(item) => `${item.id}:${item.version}`}
             loading={loading}
+            hasMore={Boolean(nextCursor)}
+            onReachEnd={() => {
+              if (nextCursor) void load(nextCursor);
+            }}
             empty={problem ? undefined : empty}
           />
-          {nextCursor && !loading ? (
-            <div className={shell.center}>
-              <Button kind="second" onClick={() => void load(nextCursor)}>
-                Show more
-              </Button>
-            </div>
-          ) : null}
         </div>
       </SectionCard>
     </div>

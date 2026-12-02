@@ -48,6 +48,15 @@
   flex: 1 1 340px;
   max-width: 100%;
 }
+/* Beside a tall list the details stay in view, and scroll by themselves when they are long. */
+@media (min-width: 900px) {
+  .split > aside {
+    position: sticky;
+    top: var(--space-4);
+    max-height: calc(100vh - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+}
 .cell {
   display: flex;
   flex-direction: column;

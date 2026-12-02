@@ -367,8 +367,24 @@
   border-radius: var(--radius-card);
   background: var(--surface);
 }
+/*
+ * The list is always as tall as its headings and twenty rows, so the page
+ * around it keeps one size. More rows scroll inside, under the headings.
+ */
 .listScroll {
-  overflow-x: auto;
+  height: calc(44px + 20 * 60px);
+  overflow: auto;
+}
+.listEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 44px;
 }
 .list {
   width: 100%;
@@ -384,7 +400,7 @@
   white-space: nowrap;
 }
 .list td {
-  height: 52px;
+  height: 60px;
   padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--line);
 }

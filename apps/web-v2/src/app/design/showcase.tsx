@@ -299,7 +299,8 @@ export function Showcase() {
             onSelect={(row) => setSelected(row.number)}
             loading={busy}
             total={47}
-            onShowMore={() => undefined}
+            hasMore
+            onReachEnd={() => undefined}
           />
           {open ? (
             <SidePanel

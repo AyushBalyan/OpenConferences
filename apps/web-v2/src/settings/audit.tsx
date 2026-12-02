@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { z } from 'zod';
 import type { auditLogEntrySchema } from '@openconferences/schemas';
-import { Button, DataList, EmptyState, Message, SidePanel, type Column } from '@/components';
+import { DataList, EmptyState, Message, SidePanel, type Column } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { actionInWords, diffLines } from '@/lib/integrations';
 import { useLoad } from '@/lib/use-load';
@@ -118,6 +118,8 @@ export function AuditLog() {
             selectedKey={openId}
             onSelect={(row) => setOpenId(row.id === openId ? null : row.id)}
             loading={loaded.state === 'loading'}
+            hasMore={Boolean(cursor)}
+            onReachEnd={() => void showMore()}
             empty={
               <EmptyState
                 illustration="allDone"
@@ -126,13 +128,6 @@ export function AuditLog() {
               />
             }
           />
-          {cursor ? (
-            <div>
-              <Button kind="second" busy={busy} onClick={() => void showMore()}>
-                Show more
-              </Button>
-            </div>
-          ) : null}
         </div>
         {chosen ? (
           <SidePanel
