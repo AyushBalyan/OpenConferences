@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { signInWithCode } from './support/people';
+import { signInWithCode, stamp } from './support/people';
 
 /**
  * The chair role (Phase 4, step 4): Overview, Submissions, and the paper page
@@ -226,4 +226,43 @@ test('a chair reads a reminder before sending it, from the reviewer view', async
   await expect(
     page.getByText(/is on its way to Rana Lindqvist|was already sent a reminder today/),
   ).toBeVisible();
+});
+
+test('a chair writes to chosen reviewers, reads the message, sends it, and finds it in the email log', async ({
+  browser,
+}) => {
+  const page = await asChair(browser);
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Messages' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Messages', level: 1 })).toBeVisible();
+
+  const subject = `Programme note ${stamp()}`;
+  await page.getByLabel('To', { exact: true }).selectOption({ label: 'Reviewers' });
+  await page.getByLabel('Only the ones I choose').check();
+  await page.getByLabel(/Rana Lindqvist \(reviewer1@example\.org\)/).check();
+  await page.getByLabel('Subject').fill(subject);
+  await page.getByLabel('Message', { exact: true }).fill('The programme is out.\nThank you.');
+  await page.getByRole('button', { name: 'Read it, then send' }).click();
+
+  const confirm = page.getByRole('dialog', { name: 'Send this to 1 person?' });
+  await expect(confirm.getByText(subject)).toBeVisible();
+  await expect(confirm.getByText(/To Rana Lindqvist/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Send to 1 person' }).click();
+  await expect(page.getByText('Your message is on its way to 1 person.')).toBeVisible();
+  await expect(page.getByLabel('Subject')).toHaveValue('');
+
+  // The email log shows it, with where it stands.
+  await page.getByRole('button', { name: 'Email log' }).click();
+  await expect(page).toHaveURL(/view=log/);
+  await page.getByLabel('Search by address or subject').fill(subject);
+  const row = page.getByRole('row', { name: new RegExp(subject) });
+  await expect(row).toContainText('To reviewer1@example.org');
+  await expect(row).toContainText(/Queued|Sent/);
+  await row.getByRole('button', { name: new RegExp(subject) }).click();
+  await expect(page.getByRole('complementary', { name: subject })).toContainText(
+    'Kind of email: conference.message',
+  );
 });

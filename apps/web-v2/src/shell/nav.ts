@@ -113,7 +113,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     path: '/messages',
     roles: RUNS_REVIEWS,
     group: 'conference',
-    built: false,
+    built: true,
   },
   {
     key: 'people',
