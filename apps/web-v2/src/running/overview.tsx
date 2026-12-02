@@ -1,12 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { Badge, Illustration, Message, OverviewHeader, SectionCard } from '@/components';
+import { useState } from 'react';
+import {
+  Badge,
+  Illustration,
+  Message,
+  OverviewHeader,
+  SectionCard,
+  SelectField,
+} from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
 import { phaseName, phaseStates } from '@/lib/phases';
+import { money } from '@/lib/registration';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
+import { RUNS_CONFERENCE } from '@/shell/nav';
 import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
@@ -211,6 +221,119 @@ export function Overview() {
           Counts the newest review cycle of each paper. Drafts and withdrawn papers are left out.
         </p>
       </SectionCard>
+      {conference.modules.registration === true &&
+      conference.myRoles.some((role) =>
+        (RUNS_CONFERENCE as ReadonlyArray<string>).includes(role),
+      ) ? (
+        <Money conferenceId={conference.id} base={base} />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Registrations and money, for the people who run the conference. A chair
+ * never sees this (decision D22), and it exists only while registration is on.
+ */
+function Money({ conferenceId, base }: { conferenceId: string; base: string }) {
+  const [reportIn, setReportIn] = useState('');
+  const loaded = useLoad(
+    async () =>
+      expectStatus(
+        await api.analytics.getOverview({ params: { conferenceId } }),
+        200,
+        "We couldn't load the registration figures.",
+      ),
+    [conferenceId],
+  );
+  if (loaded.state === 'loading') return null;
+  if (loaded.state === 'failed') {
+    return (
+      <SectionCard title="Registration and money">
+        <Message tone="danger">{loaded.problem}</Message>
+      </SectionCard>
+    );
+  }
+  const overview = loaded.data;
+  const reports = overview.currencyReports ?? [];
+  const report = reports.find((item) => item.currency === reportIn) ?? overview;
+  const conversion = report.revenueConversion;
+  const { registrations } = overview;
+  const follow = [
+    { count: registrations.unpaid, label: 'unpaid', href: `${base}/registration?show=unpaid` },
+    {
+      count: registrations.overdue,
+      label: 'past the payment date',
+      href: `${base}/registration?show=overdue`,
+    },
+    {
+      count: registrations.atRisk,
+      label: 'due in the next 7 days',
+      href: `${base}/registration?show=at-risk`,
+    },
+  ].filter((item) => item.count > 0);
+
+  return (
+    <SectionCard title="Registration and money">
+      <dl className={flow.facts}>
+        <Figure value={registrations.total} label="Registrations" />
+        <Figure value={registrations.paid} label="Paid" />
+        <Figure value={overview.unpaidAccepted} label="Accepted papers not paid" />
+        <Figure value={money(report.revenueMinor, report.currency)} label="Net receipts" />
+        {conversion ? (
+          <>
+            <Figure value={money(conversion.capturedMinor, report.currency)} label="Received" />
+            <Figure value={money(conversion.refundedMinor, report.currency)} label="Refunded" />
+          </>
+        ) : null}
+      </dl>
+      {reports.length > 1 ? (
+        <SelectField
+          label="Show money in"
+          value={report.currency}
+          onChange={(event) => setReportIn(event.target.value)}
+        >
+          {reports.map((item) => (
+            <option key={item.currency} value={item.currency}>
+              {item.currency}
+            </option>
+          ))}
+        </SelectField>
+      ) : null}
+      {follow.length > 0 ? (
+        <div className={styles.attentionList}>
+          {follow.map((item) => (
+            <Attention key={item.href} {...item} />
+          ))}
+        </div>
+      ) : null}
+      {conversion && conversion.byCurrency.length > 1 ? (
+        <ul className={flow.list}>
+          {conversion.byCurrency.map((line) => (
+            <li key={line.currency}>
+              Paid in {line.currency}: {money(line.netMinor, line.currency)} net from{' '}
+              {line.paymentCount} {line.paymentCount === 1 ? 'payment' : 'payments'}
+              {line.currency === report.currency
+                ? ''
+                : line.convertedMinor === null
+                  ? ', no exchange rate set'
+                  : `, counted as ${money(line.convertedMinor, report.currency)}`}
+              .
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {report.excludedCurrencyPayments > 0 ? (
+        <Message tone="attention">
+          {report.excludedCurrencyPayments}{' '}
+          {report.excludedCurrencyPayments === 1 ? 'payment is' : 'payments are'} left out of the
+          totals because no exchange rate is set for that currency.
+        </Message>
+      ) : null}
+      <p className={flow.small}>
+        Net receipts are what was received less what was refunded, and include money from papers
+        withdrawn later. <Link href={`${base}/registration`}>Open Registration</Link>
+      </p>
+    </SectionCard>
   );
 }

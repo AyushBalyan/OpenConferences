@@ -8,6 +8,8 @@ import { signInWithCode, stamp } from './support/people';
 
 const demoPassword = process.env.DEMO_PASSWORD;
 const SYMPOSIUM = 'Example Symposium on Coastal Data';
+const WORKSHOP = 'Example Workshop on River Data';
+const OPEN_CONFERENCE = 'Example Conference on Open Research';
 let signedIn: Awaited<ReturnType<BrowserContext['storageState']>>;
 
 async function asOrganiser(browser: Browser): Promise<Page> {
@@ -15,9 +17,9 @@ async function asOrganiser(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-async function openMenu(page: Page, item: string) {
+async function openMenu(page: Page, item: string, conference = SYMPOSIUM) {
   await page.goto('/');
-  const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
+  const card = page.locator('section', { has: page.getByRole('heading', { name: conference }) });
   await card.getByRole('link', { name: 'Open' }).click();
   await page
     .getByRole('navigation', { name: 'Conference' })
@@ -119,4 +121,86 @@ test('an organiser adds someone who has no account, and they are invited', async
     .getByRole('button', { name: 'Withdraw the invitation' })
     .click();
   await expect(page.getByText(`The invitation to ${email} is withdrawn.`)).toBeVisible();
+});
+
+test('an organiser follows registrations: the list, one registration, more time and the early price', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+
+  // Overview carries the money figures for an organiser.
+  await page.goto('/');
+  await page
+    .locator('section', { has: page.getByRole('heading', { name: WORKSHOP }) })
+    .getByRole('link', { name: 'Open' })
+    .click();
+  const figures = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Registration and money' }),
+  });
+  await expect(figures.getByText('Net receipts', { exact: true })).toBeVisible();
+  await figures.getByRole('link', { name: /unpaid/ }).click();
+  await expect(page).toHaveURL(/registration\?show=unpaid/);
+  await expect(page.getByRole('heading', { name: 'Registration', level: 1 })).toBeVisible();
+
+  // The workshop has one accepted paper waiting for payment. No student rate, so no proof view.
+  await expect(page.getByRole('button', { name: 'Student proof' })).toHaveCount(0);
+  const title = 'Gap-filling river gauge records with neighbouring stations';
+  const row = page.getByRole('row', { name: new RegExp(title) });
+  await expect(row).toContainText('Waiting for payment');
+  await page.getByRole('button', { name: /^Paid\s*0$/ }).click();
+  await expect(page.getByText('No registrations match')).toBeVisible();
+  await page.getByRole('button', { name: /^All\s*1$/ }).click();
+
+  // The export is the list as filtered.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export as CSV' }).click();
+  expect((await download).suggestedFilename()).toBe('registrations.csv');
+  await expect(page.getByText('Exported 1 registration.')).toBeVisible();
+
+  await row.getByRole('button', { name: new RegExp(title) }).click();
+  const panel = page.getByRole('complementary', { name: title });
+  await expect(panel.getByText('Nora Varga')).toBeVisible();
+  await expect(panel.getByText('Payments', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Refund a payment' })).toHaveCount(0);
+
+  // More time to pay, for this paper only.
+  const later = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+  await panel.getByLabel('New payment date').fill(later);
+  await panel.getByRole('button', { name: 'Change the payment date' }).click();
+  await expect(page.getByText('The payment date for this paper is changed.')).toBeVisible();
+
+  // The early price for this paper, given and taken away again.
+  await panel.getByLabel('Early price until').fill(later);
+  await panel.getByRole('button', { name: 'Keep the early price' }).click();
+  await expect(
+    page.getByText('This paper keeps the early price until the date you chose.'),
+  ).toBeVisible();
+  await panel.getByRole('button', { name: 'Remove it' }).click();
+  await expect(page.getByText('This paper no longer has its own early price date.')).toBeVisible();
+});
+
+test('a refund asks for an amount within what was paid, and a reason', async ({ browser }) => {
+  const page = await asOrganiser(browser);
+  // The author tests pay for a registration in the open test conference.
+  await openMenu(page, 'Registration', OPEN_CONFERENCE);
+  await page.getByRole('button', { name: /^Paid\s*\d+$/ }).click();
+  await expect(page).toHaveURL(/show=paid/);
+  await expect(page.getByRole('row').filter({ hasText: 'Waiting for payment' })).toHaveCount(0);
+  await page.getByRole('row').nth(1).getByRole('button').first().click();
+  // The details panel, not the menu beside the page.
+  const panel = page.locator('aside[aria-labelledby]');
+  await expect(panel.getByText(/has been paid and not refunded/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Refund a payment' }).click();
+
+  const refund = page.getByRole('dialog', { name: 'Refund this registration?' });
+  const go = refund.getByRole('button', { name: /^Refund/ });
+  await expect(go).toBeDisabled();
+  await refund.getByLabel(/^Amount in/).fill('999999');
+  await expect(refund.getByText(/Enter an amount up to/)).toBeVisible();
+  await refund.getByLabel(/^Amount in/).fill('1');
+  await refund.getByLabel('Why are you refunding it?').fill('Checked by a browser test.');
+  await expect(go).toBeEnabled();
+  // Nothing is refunded: the test stops here.
+  await refund.getByRole('button', { name: 'Cancel' }).first().click();
+  await expect(refund).toHaveCount(0);
 });
