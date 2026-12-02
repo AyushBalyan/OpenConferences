@@ -434,3 +434,70 @@ test('an organiser changes the look, which everyone in the conference then sees'
   await page.getByRole('button', { name: 'Save the look' }).click();
   await expect(frame).toHaveAttribute('data-theme', 'classic');
 });
+
+test('an organiser connects a bot, sees its key once, and finds it all in the audit log', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', WORKSHOP);
+
+  // Integrations has a section only while the feature is on.
+  await page.getByRole('tab', { name: 'Features' }).click();
+  // A run that stopped half way may have left the feature on.
+  if (await page.getByLabel('Integrations', { exact: true }).isChecked()) {
+    await page.getByLabel('Integrations', { exact: true }).click();
+    await expect(page.getByText('Integrations is off.')).toBeVisible();
+  }
+  await expect(page.getByRole('tab', { name: 'Integrations' })).toHaveCount(0);
+  await page.getByLabel('Integrations', { exact: true }).click();
+  await expect(page.getByText('Integrations is on.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Integrations' }).click();
+
+  // A permission brings what it depends on.
+  const name = `Programme bot ${stamp()}`;
+  await page.getByRole('button', { name: 'Connect a bot' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Assign papers to reviewers, with a date').check();
+  await expect(page.getByLabel('Read who reviews which paper, and the dates')).toBeChecked();
+  await expect(page.getByLabel('Read reviewers’ workload, without names')).toBeChecked();
+  await page.getByRole('button', { name: 'Add the integration' }).click();
+  await expect(page.getByText(`“${name}” is added. Make a key to connect it.`)).toBeVisible();
+
+  // The key is shown once.
+  const panel = page.getByRole('complementary', { name });
+  await panel.getByRole('button', { name: 'Make a key' }).click();
+  await panel.getByRole('button', { name: 'Make the key' }).click();
+  await expect(panel.getByText('Copy the key now. It is shown only this once.')).toBeVisible();
+  await expect(panel.getByText(/ocbot_v1\./)).toBeVisible();
+  await panel.getByRole('button', { name: 'I have saved it' }).click();
+  await expect(panel.getByText(/ocbot_v1\./)).toHaveCount(0);
+  await expect(panel.getByText('Bot key')).toBeVisible();
+
+  // Pausing stops new keys; removing asks first.
+  await panel.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByText(/It is paused\./)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Make a key' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Remove' }).click();
+  const confirm = page.getByRole('dialog', { name: `Remove “${name}”?` });
+  await confirm.getByRole('button', { name: 'Remove the integration' }).click();
+  await expect(page.getByText(`“${name}” is removed`, { exact: false })).toBeVisible();
+
+  // The audit log has each step, with who did it.
+  await page.getByRole('tab', { name: 'Audit log' }).click();
+  await expect(page.getByRole('row', { name: /Integration revoked/ }).first()).toContainText(
+    'By Omar Haddad',
+  );
+  await page
+    .getByRole('row', { name: /Integration key issued/ })
+    .first()
+    .getByRole('button')
+    .click();
+  await expect(page.getByRole('complementary', { name: 'Integration key issued' })).toContainText(
+    'By Omar Haddad',
+  );
+
+  // Leave the feature off, as it was.
+  await page.getByRole('tab', { name: 'Features' }).click();
+  await page.getByLabel('Integrations', { exact: true }).click();
+  await expect(page.getByText('Integrations is off.')).toBeVisible();
+});

@@ -4,9 +4,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader, Tabs } from '@/components';
 import { useConference } from '@/shell/conference-shell';
 import shell from '@/shell/shell.module.css';
+import { AuditLog } from './audit';
 import { Dates } from './dates';
 import { Features } from './features';
 import { Fees } from './fees';
+import { Integrations } from './integrations';
 import { LookSettings } from './look';
 import { ReviewForm } from './review-form';
 import { Tracks } from './tracks';
@@ -18,6 +20,8 @@ const SECTIONS = [
   { key: 'fees', label: 'Fees' },
   { key: 'tracks', label: 'Tracks' },
   { key: 'look', label: 'Look' },
+  { key: 'integrations', label: 'Integrations' },
+  { key: 'audit', label: 'Audit log' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
@@ -27,7 +31,11 @@ export function Settings() {
   const router = useRouter();
   const params = useSearchParams();
   const wanted = params.get('section');
-  const section: Section = SECTIONS.some((item) => item.key === wanted)
+  // Integrations has a section only while the feature is on.
+  const sections = SECTIONS.filter(
+    (item) => item.key !== 'integrations' || conference.modules.integrations === true,
+  );
+  const section: Section = sections.some((item) => item.key === wanted)
     ? (wanted as Section)
     : 'dates';
 
@@ -36,7 +44,7 @@ export function Settings() {
       <PageHeader title="Settings" lead={`How ${conference.name} is set up.`} />
       <Tabs
         label="Settings sections"
-        options={SECTIONS.map((item) => ({ key: item.key, label: item.label }))}
+        options={sections.map((item) => ({ key: item.key, label: item.label }))}
         current={section}
         onChange={(next) =>
           router.replace(
@@ -53,6 +61,8 @@ export function Settings() {
       {section === 'fees' ? <Fees /> : null}
       {section === 'tracks' ? <Tracks /> : null}
       {section === 'look' ? <LookSettings /> : null}
+      {section === 'integrations' ? <Integrations /> : null}
+      {section === 'audit' ? <AuditLog /> : null}
     </div>
   );
 }
