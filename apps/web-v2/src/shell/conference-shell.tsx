@@ -18,6 +18,12 @@ import shell from './shell.module.css';
 export type Conference = z.infer<typeof conferenceSchema>;
 
 const ConferenceContext = createContext<Conference | null>(null);
+const RefreshContext = createContext<() => void>(() => {});
+
+/** Asks for the conference again, after a change that alters the menu, the dates or the look. */
+export function useRefreshConference(): () => void {
+  return useContext(RefreshContext);
+}
 
 /** The conference whose screens are being shown. */
 export function useConference(): Conference {
@@ -162,35 +168,37 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     ) : null;
 
   return (
-    <ConferenceContext.Provider value={conference}>
-      <div
-        className={shell.frame}
-        data-style={look.style}
-        data-theme={look.theme}
-        style={look.brand ? brandStyle(look.brand) : undefined}
-      >
-        {bar(switcher)}
-        <div className={shell.body}>
-          <aside className={shell.side}>
-            <div className={shell.conference}>
-              <p className={shell.conferenceName}>{conference.name}</p>
-              <p className={shell.roles}>{rolesInWords(conference.myRoles)}</p>
-            </div>
-            {groups.map((group) => (
-              <div key={group.title ?? 'menu'}>
-                {group.title ? <p className={shell.groupTitle}>{group.title}</p> : null}
-                <NavMenu
-                  label={group.title ?? 'Conference'}
-                  entries={group.entries}
-                  currentHref={current ?? ''}
-                />
+    <RefreshContext.Provider value={loaded.reload}>
+      <ConferenceContext.Provider value={conference}>
+        <div
+          className={shell.frame}
+          data-style={look.style}
+          data-theme={look.theme}
+          style={look.brand ? brandStyle(look.brand) : undefined}
+        >
+          {bar(switcher)}
+          <div className={shell.body}>
+            <aside className={shell.side}>
+              <div className={shell.conference}>
+                <p className={shell.conferenceName}>{conference.name}</p>
+                <p className={shell.roles}>{rolesInWords(conference.myRoles)}</p>
               </div>
-            ))}
-          </aside>
-          <main className={shell.main}>{children}</main>
+              {groups.map((group) => (
+                <div key={group.title ?? 'menu'}>
+                  {group.title ? <p className={shell.groupTitle}>{group.title}</p> : null}
+                  <NavMenu
+                    label={group.title ?? 'Conference'}
+                    entries={group.entries}
+                    currentHref={current ?? ''}
+                  />
+                </div>
+              ))}
+            </aside>
+            <main className={shell.main}>{children}</main>
+          </div>
         </div>
-      </div>
-    </ConferenceContext.Provider>
+      </ConferenceContext.Provider>
+    </RefreshContext.Provider>
   );
 }
 

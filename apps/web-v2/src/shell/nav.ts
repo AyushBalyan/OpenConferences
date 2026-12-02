@@ -129,7 +129,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     path: '/settings',
     roles: RUNS_CONFERENCE,
     group: 'conference',
-    built: false,
+    built: true,
   },
 ];
 

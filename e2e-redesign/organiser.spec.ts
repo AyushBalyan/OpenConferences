@@ -1,4 +1,11 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { signInWithCode, stamp } from './support/people';
 
 /**
@@ -26,6 +33,18 @@ async function openMenu(page: Page, item: string, conference = SYMPOSIUM) {
     .getByRole('link', { name: item })
     .click();
   await expect(page.getByRole('heading', { name: item, level: 1 })).toBeVisible();
+}
+
+/**
+ * Types into a field of a form that refreshes itself after a save. Typing at
+ * the instant of a refresh can merge with the old value, so it is repeated
+ * until the field holds what was typed.
+ */
+async function type(field: Locator, value: string) {
+  await expect(async () => {
+    await field.fill(value);
+    await expect(field).toHaveValue(value, { timeout: 1000 });
+  }).toPass();
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -203,4 +222,60 @@ test('a refund asks for an amount within what was paid, and a reason', async ({ 
   // Nothing is refunded: the test stops here.
   await refund.getByRole('button', { name: 'Cancel' }).first().click();
   await expect(refund).toHaveCount(0);
+});
+
+test('an organiser sets dates, sees the submit link, and switches a feature on and off', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+
+  // Submissions are open in the test conference, with the link authors start from.
+  const submissions = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Submissions' }),
+  });
+  await expect(submissions.getByText('Open for submissions')).toBeVisible();
+  await expect(submissions.getByText(/\/submit\//)).toBeVisible();
+  await submissions.getByRole('button', { name: 'Close submissions now' }).click();
+  const closing = page.getByRole('dialog', { name: 'Close submissions now?' });
+  await closing.getByRole('button', { name: 'Keep them open' }).click();
+  await expect(closing).toHaveCount(0);
+
+  // A date is typed in the conference's time zone and is still there after a reload.
+  const dates = page.locator('section', { has: page.getByRole('heading', { name: 'Dates' }) });
+  const save = dates.getByRole('button', { name: 'Save dates' });
+  await expect(save).toBeDisabled();
+  const decision = dates.getByLabel('Decisions are due', { exact: false }).first();
+  const year = new Date().getFullYear() + 2;
+  // A different minute each run, so the date always changes.
+  const typed = `${year}-03-01T12:${String(10 + Math.floor(Math.random() * 50))}`;
+  await decision.fill(typed);
+  await save.click();
+  await expect(page.getByText('The dates are saved.')).toBeVisible();
+  await page.reload();
+  await expect(dates.getByLabel('Decisions are due', { exact: false }).first()).toHaveValue(typed);
+
+  // Features: switching one on adds its dates, and switching it off takes them away.
+  await page.getByRole('tab', { name: 'Features' }).click();
+  await expect(page).toHaveURL(/section=features/);
+  await expect(page.getByLabel('Reviewer bidding')).toHaveCount(0);
+  const student = page.getByLabel('Student rate', { exact: true });
+  const wasOn = await student.isChecked();
+  await student.click();
+  await expect(page.getByText(`Student rate is ${wasOn ? 'off' : 'on'}.`)).toBeVisible();
+  await page.getByLabel('Student rate', { exact: true }).click();
+  await expect(page.getByText(`Student rate is ${wasOn ? 'on' : 'off'}.`)).toBeVisible();
+
+  // Rules are checked before they are saved.
+  const lead = page.getByLabel('Days before a date that a reminder goes out');
+  const before = await lead.inputValue();
+  await type(lead, '99');
+  await expect(page.getByText('Enter a whole number from 1 to 30.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save rules' })).toBeDisabled();
+  await type(lead, before === '5' ? '4' : '5');
+  await page.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await type(lead, before);
+  await page.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
 });
