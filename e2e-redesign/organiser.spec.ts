@@ -47,6 +47,11 @@ async function type(field: Locator, value: string) {
   }).toPass();
 }
 
+/** Settings are locked until the pencil of a section is pressed. */
+async function unlock(page: Page, section: string) {
+  await page.getByRole('button', { name: `Edit ${section}`, exact: true }).click();
+}
+
 test.beforeAll(async ({ browser }) => {
   expect(demoPassword, 'Run these tests with infra/redesign/e2e.sh').toBeTruthy();
   const context = await browser.newContext();
@@ -244,14 +249,21 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
   // A date is typed in the conference's time zone and is still there after a reload.
   const dates = page.locator('section', { has: page.getByRole('heading', { name: 'Dates' }) });
   const save = dates.getByRole('button', { name: 'Save dates' });
-  await expect(save).toBeDisabled();
   const decision = dates.getByLabel('Decisions are due', { exact: false }).first();
+  // Locked until the pencil is pressed: nothing can be typed, and there is nothing to save.
+  await expect(decision).toBeDisabled();
+  await expect(save).toHaveCount(0);
+  await unlock(page, 'dates');
+  await expect(decision).toBeEnabled();
+  await expect(save).toBeDisabled();
   const year = new Date().getFullYear() + 2;
   // A different minute each run, so the date always changes.
   const typed = `${year}-03-01T12:${String(10 + Math.floor(Math.random() * 50))}`;
   await decision.fill(typed);
   await save.click();
   await expect(page.getByText('The dates are saved.')).toBeVisible();
+  // Saving locks the card again.
+  await expect(decision).toBeDisabled();
   await page.reload();
   await expect(dates.getByLabel('Decisions are due', { exact: false }).first()).toHaveValue(typed);
 
@@ -259,6 +271,8 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
   await page.getByRole('tab', { name: 'Features' }).click();
   await expect(page).toHaveURL(/section=features/);
   await expect(page.getByLabel('Reviewer bidding')).toHaveCount(0);
+  await expect(page.getByLabel('Student rate', { exact: true })).toBeDisabled();
+  await unlock(page, 'features');
   const student = page.getByLabel('Student rate', { exact: true });
   const wasOn = await student.isChecked();
   await student.click();
@@ -269,12 +283,15 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
   // Rules are checked before they are saved.
   const lead = page.getByLabel('Days before a date that a reminder goes out');
   const before = await lead.inputValue();
+  await unlock(page, 'rules');
   await type(lead, '99');
   await expect(page.getByText('Enter a whole number from 1 to 30.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save rules' })).toBeDisabled();
   await type(lead, before === '5' ? '4' : '5');
   await page.getByRole('button', { name: 'Save rules' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(lead).toBeDisabled();
+  await unlock(page, 'rules');
   await type(lead, before);
   await page.getByRole('button', { name: 'Save rules' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
@@ -286,6 +303,8 @@ test('an organiser changes the review form, which becomes a new version', async 
   await page.getByRole('tab', { name: 'Review form' }).click();
   await expect(page).toHaveURL(/section=review-form/);
   const save = page.getByRole('button', { name: 'Save the review form' });
+  await expect(page.getByRole('button', { name: 'Add a criterion' })).toBeDisabled();
+  await unlock(page, 'scored criteria');
   await expect(save).toBeDisabled();
   const count = await page.getByRole('group', { name: /^Criterion \d+$/ }).count();
 
@@ -308,6 +327,7 @@ test('an organiser changes the review form, which becomes a new version', async 
   await expect(
     page.getByRole('group', { name: `Criterion ${count + 1}` }).getByLabel('Name'),
   ).toHaveValue('Reproducibility');
+  await unlock(page, 'scored criteria');
   await page.getByRole('button', { name: 'Remove Reproducibility' }).click();
   await page.getByRole('button', { name: 'Save the review form' }).click();
   await expect(page.getByText(/The review form is saved as version \d+\./)).toBeVisible();
@@ -320,10 +340,11 @@ test('an organiser sets the fees, which are kept as typed', async ({ browser }) 
   await page.getByRole('tab', { name: 'Fees' }).click();
   await expect(page).toHaveURL(/section=fees/);
   const save = page.getByRole('button', { name: 'Save fees' });
-  await expect(save).toBeDisabled();
-
   const early = page.getByLabel('Regular, early price');
   const before = await early.inputValue();
+  await expect(early).toBeDisabled();
+  await unlock(page, 'registration fees');
+  await expect(save).toBeDisabled();
   await early.fill('abc');
   await expect(page.getByText(/Regular, early price: enter an amount/)).toBeVisible();
   await expect(save).toBeDisabled();
@@ -340,6 +361,7 @@ test('an organiser sets the fees, which are kept as typed', async ({ browser }) 
 
   // Put the fee back.
   await page.getByRole('tab', { name: 'Fees' }).click();
+  await unlock(page, 'registration fees');
   await page.getByLabel('Regular, early price').fill(before);
   await page.getByRole('button', { name: 'Save fees' }).click();
   await expect(page.getByText(/The fees are saved\./)).toBeVisible();
@@ -357,9 +379,13 @@ test('an organiser renames the track, and adds and removes one while several are
   await expect(page.getByRole('heading', { name: 'Add a track' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Features' }).click();
+  await unlock(page, 'features');
   await page.getByLabel('Multiple tracks', { exact: true }).click();
   await expect(page.getByText('Multiple tracks is on.')).toBeVisible();
   await page.getByRole('tab', { name: 'Tracks' }).click();
+  // Adding, changing and removing a track all wait for the pencil.
+  await expect(page.getByRole('heading', { name: 'Add a track' })).toHaveCount(0);
+  await unlock(page, 'tracks');
 
   const name = `Short papers ${stamp()}`;
   const add = page.locator('section', { has: page.getByRole('heading', { name: 'Add a track' }) });
@@ -385,6 +411,7 @@ test('an organiser renames the track, and adds and removes one while several are
 
   // Leave the conference with one track, as it was.
   await page.getByRole('tab', { name: 'Features' }).click();
+  await unlock(page, 'features');
   await page.getByLabel('Multiple tracks', { exact: true }).click();
   await expect(page.getByText('Multiple tracks is off.')).toBeVisible();
 });
@@ -399,11 +426,14 @@ test('an organiser changes the look, which everyone in the conference then sees'
   // The conference's frame, which carries the look for every screen inside it.
   const frame = page.locator('div[data-style][data-theme]').first();
   const save = page.getByRole('button', { name: 'Save the look' });
+  await expect(page.getByRole('radio', { name: 'Slate' })).toBeDisabled();
+  await unlock(page, 'style and theme');
   // A run that stopped half way may have left another look saved.
   if (!(await page.getByRole('radio', { name: 'Classic' }).isChecked())) {
     await page.getByRole('radio', { name: 'Classic' }).check();
     await save.click();
     await expect(frame).toHaveAttribute('data-theme', 'classic');
+    await unlock(page, 'style and theme');
   }
   await expect(save).toBeDisabled();
 
@@ -429,6 +459,7 @@ test('an organiser changes the look, which everyone in the conference then sees'
   await expect(frame).toHaveAttribute('data-style', 'ink');
 
   // Back to how it was.
+  await unlock(page, 'style and theme');
   await page.getByRole('radio', { name: 'Classic' }).check();
   await page.getByRole('button', { name: "Use the theme's colour" }).click();
   await page.getByRole('button', { name: 'Save the look' }).click();
@@ -443,6 +474,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
 
   // Integrations has a section only while the feature is on.
   await page.getByRole('tab', { name: 'Features' }).click();
+  await unlock(page, 'features');
   // A run that stopped half way may have left the feature on.
   if (await page.getByLabel('Integrations', { exact: true }).isChecked()) {
     await page.getByLabel('Integrations', { exact: true }).click();
@@ -498,6 +530,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
 
   // Leave the feature off, as it was.
   await page.getByRole('tab', { name: 'Features' }).click();
+  await unlock(page, 'features');
   await page.getByLabel('Integrations', { exact: true }).click();
   await expect(page.getByText('Integrations is off.')).toBeVisible();
 });
@@ -557,6 +590,7 @@ test('an organiser sends an outreach campaign from a list, after reading it', as
   const feature = page.getByLabel('Outreach campaigns', { exact: true });
   await expect(feature).toBeVisible();
   if (!(await feature.isChecked())) {
+    await unlock(page, 'features');
     await feature.click();
     await expect(page.getByText('Outreach campaigns is on.')).toBeVisible();
   }

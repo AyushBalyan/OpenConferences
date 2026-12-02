@@ -93,3 +93,16 @@ export function CloseIcon() {
     </svg>
   );
 }
+
+export function PencilIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path
+        d="M3 12.5V15h2.5l7.6-7.6-2.5-2.5L3 12.5ZM11.7 3.8l2.5 2.5 1-1a1.2 1.2 0 0 0 0-1.7l-.8-.8a1.2 1.2 0 0 0-1.7 0l-1 1Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

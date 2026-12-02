@@ -3,7 +3,15 @@
 import { useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import type { trackSchema } from '@openconferences/schemas';
-import { Button, Message, Modal, SectionCard, TextArea, TextField } from '@/components';
+import {
+  Button,
+  LockedSection,
+  Message,
+  Modal,
+  SectionCard,
+  TextArea,
+  TextField,
+} from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
@@ -25,6 +33,8 @@ export function Tracks() {
   const [removing, setRemoving] = useState<Track | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // Locked until the pencil is pressed. Changing, removing and adding all need it.
+  const [unlocked, setUnlocked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const loaded = useLoad(async () => {
@@ -116,7 +126,7 @@ export function Tracks() {
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      <SectionCard title="Tracks">
+      <LockedSection title="Tracks" editing={unlocked} onEdit={() => setUnlocked(true)}>
         <div className={flow.stack}>
           <p className={flow.small}>
             {several
@@ -201,10 +211,23 @@ export function Tracks() {
           {tracks.length === 1 ? (
             <p className={flow.small}>A conference keeps at least one track.</p>
           ) : null}
+          {unlocked ? (
+            <div>
+              <Button
+                kind="second"
+                onClick={() => {
+                  setEditing(null);
+                  setUnlocked(false);
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
 
-      {several ? (
+      {several && unlocked ? (
         <SectionCard title="Add a track">
           <form className={flow.stack} onSubmit={add}>
             <TextField

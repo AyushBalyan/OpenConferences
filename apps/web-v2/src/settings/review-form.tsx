@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Choice, Message, SectionCard, TextField } from '@/components';
+import { Button, Choice, LockedSection, Message, TextField } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import {
   CRITERIA_LIMIT,
@@ -51,6 +51,8 @@ export function ReviewForm() {
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // The form is locked until a pencil is pressed, and locks again on Save or Cancel.
+  const [editing, setEditing] = useState(false);
 
   const loaded = useLoad(async () => {
     const form = expectStatus(
@@ -128,6 +130,7 @@ export function ReviewForm() {
         tone: 'good',
         text: `The review form is saved as version ${saved.version}. Reviews already sent in keep the form they were written with.`,
       });
+      setEditing(false);
       loaded.reload();
     } catch (error) {
       setNote({
@@ -147,7 +150,7 @@ export function ReviewForm() {
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <SectionCard title="Scored criteria">
+      <LockedSection title="Scored criteria" editing={editing} onEdit={() => setEditing(true)}>
         <div className={flow.stack}>
           <p className={flow.small}>
             Each criterion is a score between a lowest and a highest number. This is version{' '}
@@ -250,9 +253,13 @@ export function ReviewForm() {
             <p className={flow.small}>A form can have at most {CRITERIA_LIMIT} criteria.</p>
           ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
 
-      <SectionCard title="The other parts of a review">
+      <LockedSection
+        title="The other parts of a review"
+        editing={editing}
+        onEdit={() => setEditing(true)}
+      >
         <div className={flow.stack}>
           <p className={flow.small}>
             Every review has these. You choose which ones a reviewer must fill in before sending.
@@ -302,18 +309,30 @@ export function ReviewForm() {
               </ul>
             </Message>
           ) : null}
-          <div>
-            <Button
-              kind="main"
-              busy={busy}
-              disabled={!changed || problems.length > 0}
-              onClick={() => void save()}
-            >
-              Save the review form
-            </Button>
-          </div>
+          {editing ? (
+            <div className={flow.row}>
+              <Button
+                kind="main"
+                busy={busy}
+                disabled={!changed || problems.length > 0}
+                onClick={() => void save()}
+              >
+                Save the review form
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  // Back to the saved form.
+                  loaded.reload();
+                  setEditing(false);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
     </>
   );
 }

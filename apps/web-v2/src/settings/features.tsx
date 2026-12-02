@@ -6,7 +6,7 @@ import {
   CONFERENCE_SETTINGS,
   type ConferenceModuleKey,
 } from '@openconferences/schemas';
-import { Button, Choice, Message, SectionCard, TextField } from '@/components';
+import { Button, Choice, LockedSection, Message, TextField } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { useConference, useRefreshConference } from '@/shell/conference-shell';
@@ -59,6 +59,8 @@ export function Features() {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [typed, setTyped] = useState<Partial<Record<NumberKey, string>>>({});
+  // Each card is locked until its pencil is pressed.
+  const [editing, setEditing] = useState<'features' | 'rules' | null>(null);
 
   const loaded = useLoad(
     async () =>
@@ -96,6 +98,7 @@ export function Features() {
       );
       setSaved(answer);
       setNote({ tone: 'good', text: done });
+      if (name === 'numbers') setEditing(null);
       // What was just saved is cleared; anything typed since then is kept.
       const sent = typed;
       setTyped((now) =>
@@ -150,7 +153,11 @@ export function Features() {
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <SectionCard title="Features">
+      <LockedSection
+        title="Features"
+        editing={editing === 'features'}
+        onEdit={() => setEditing('features')}
+      >
         <div className={flow.stack}>
           <p className={flow.small}>
             A feature that is off has no menu item, no dates and no emails. Switching one off
@@ -184,10 +191,17 @@ export function Features() {
               </div>
             );
           })}
+          {editing === 'features' ? (
+            <div>
+              <Button kind="second" onClick={() => setEditing(null)}>
+                Done
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
 
-      <SectionCard title="Rules">
+      <LockedSection title="Rules" editing={editing === 'rules'} onEdit={() => setEditing('rules')}>
         <div className={flow.stack}>
           {numbers.map((item) => (
             <TextField
@@ -226,18 +240,29 @@ export function Features() {
               </span>
             </div>
           ) : null}
-          <div>
-            <Button
-              kind="main"
-              busy={busy === 'numbers'}
-              disabled={changedNumbers.length === 0 || !numbersOk}
-              onClick={saveNumbers}
-            >
-              Save rules
-            </Button>
-          </div>
+          {editing === 'rules' ? (
+            <div className={flow.row}>
+              <Button
+                kind="main"
+                busy={busy === 'numbers'}
+                disabled={changedNumbers.length === 0 || !numbersOk}
+                onClick={saveNumbers}
+              >
+                Save rules
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setTyped({});
+                  setEditing(null);
+                }}
+              >
+                {changedNumbers.length === 0 ? 'Done' : 'Cancel'}
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </SectionCard>
+      </LockedSection>
     </>
   );
 }
