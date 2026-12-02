@@ -1047,6 +1047,8 @@ model NotificationTemplate {
   bodyHtml       String
   bodyText       String?
   variables      Json     @default("[]")
+  /// The reworded parts an organisation typed without HTML, kept so they can be edited again.
+  parts          Json?
   isActive       Boolean  @default(true)
   /// False on a conference or organisation row switches that email off there.
   enabled        Boolean  @default(true)

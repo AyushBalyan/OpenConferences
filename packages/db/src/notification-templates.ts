@@ -235,7 +235,11 @@ function plainText(parts: LayoutOptions): string {
   return lines.join('\n').trim();
 }
 
+/** Every platform email's layout, by key, so an organisation's wording can be laid out the same way. */
+const LAYOUTS = new Map<string, LetterInput>();
+
 function letter(input: LetterInput): PlatformNotificationTemplate {
+  LAYOUTS.set(input.key, input);
   const layout: LayoutOptions = {
     headline: input.headline,
     paragraphs: input.paragraphs,
@@ -798,3 +802,95 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     variables: ['paperTitle', 'conferenceName', 'paperUrl'],
   }),
 ];
+
+/**
+ * The parts of an email an organisation may reword, as plain text. The
+ * details table, the numbered steps, the button's address and the footer stay
+ * the product's own.
+ */
+export type EmailWordingParts = {
+  headline: string;
+  /** Paragraphs before the details. */
+  opening: string[];
+  /** Paragraphs after the details. */
+  closing: string[];
+  /** The text on the button, for an email that has one. */
+  buttonLabel: string | null;
+};
+
+export type PlatformEmailWording = {
+  key: string;
+  subject: string;
+  parts: EmailWordingParts;
+  /** The names in double braces this email can fill in. */
+  variables: string[];
+  /** What the product adds around the parts, for showing beside the editor. */
+  fixed: { details: string[]; hasSteps: boolean; hasButton: boolean };
+};
+
+/** Plain text typed by a person, safe inside the HTML of an email. Names in double braces are kept. */
+function escapeTyped(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\r?\n/g, '<br>');
+}
+
+/** A paragraph of a platform layout as the plain text an organiser edits. */
+function asTyped(html: string): string {
+  return toPlainText(html)
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+/** The standard wording of a platform email, split into the parts that can be reworded. */
+export function platformEmailWording(key: string): PlatformEmailWording | null {
+  const layout = LAYOUTS.get(key);
+  if (!layout) return null;
+  return {
+    key,
+    subject: layout.subject,
+    parts: {
+      headline: asTyped(layout.headline),
+      opening: layout.paragraphs.map(asTyped).filter(Boolean),
+      closing: (layout.extraParagraphs ?? []).map(asTyped).filter(Boolean),
+      buttonLabel: layout.cta ? asTyped(layout.cta.label) : null,
+    },
+    variables: [...layout.variables, 'contactEmail'],
+    fixed: {
+      details: (layout.details ?? []).map((row) => row.label),
+      hasSteps: Boolean(layout.steps?.length),
+      hasButton: Boolean(layout.cta),
+    },
+  };
+}
+
+/**
+ * An email laid out like the platform's own, with an organisation's wording
+ * in place of the parts it may change. Null for a key the platform does not send.
+ */
+export function buildEmailFromParts(
+  key: string,
+  parts: EmailWordingParts,
+): { bodyHtml: string; bodyText: string; variables: string[] } | null {
+  const layout = LAYOUTS.get(key);
+  if (!layout) return null;
+  const reworded: LayoutOptions = {
+    ...layout,
+    headline: escapeTyped(parts.headline),
+    paragraphs: parts.opening.map(escapeTyped),
+    extraParagraphs: parts.closing.map(escapeTyped),
+    cta: layout.cta
+      ? { label: escapeTyped(parts.buttonLabel ?? layout.cta.label), url: layout.cta.url }
+      : undefined,
+  };
+  return {
+    bodyHtml: buildEmailHtml(reworded),
+    bodyText: plainText(reworded),
+    variables: [...layout.variables, 'contactEmail'],
+  };
+}

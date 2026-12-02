@@ -1,6 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { NotificationTemplate } from '@openconferences/db';
-import { generateId, resolveNotificationTemplate, withTenantContext } from '@openconferences/db';
+import {
+  buildEmailFromParts,
+  generateId,
+  platformEmailWording,
+  resolveNotificationTemplate,
+  withTenantContext,
+} from '@openconferences/db';
+import {
+  emailWordingPartsSchema,
+  type EmailPreviewDto,
+  type EmailWordingDto,
+  type EmailWordingInput,
+} from '@openconferences/schemas';
 import type {
   CreateNotificationTemplateInput,
   NotificationTemplateDto,
@@ -11,7 +23,11 @@ import {
   resolveLimit,
   type CursorPaginationOptions,
 } from '../common/pagination/cursor';
-import { validateTemplateVariables } from './template-renderer';
+import {
+  extractTemplateVariables,
+  renderTemplate,
+  validateTemplateVariables,
+} from './template-renderer';
 
 function mapTemplate(row: NotificationTemplate): NotificationTemplateDto {
   return {
@@ -137,6 +153,8 @@ export class TemplateService {
   async createTemplate(
     organizationId: string,
     input: CreateNotificationTemplateInput,
+    /** The plain-text parts the email was built from, when it was typed without HTML. */
+    parts?: EmailWordingInput['parts'],
   ): Promise<NotificationTemplateDto> {
     try {
       validateTemplateVariables(input.variables, input.subject, input.bodyHtml);
@@ -176,12 +194,99 @@ export class TemplateService {
           bodyHtml: input.bodyHtml,
           bodyText: input.bodyText ?? null,
           variables: input.variables,
+          ...(parts ? { parts } : {}),
           isActive: input.isActive,
         },
       }),
     );
 
     return mapTemplate(created);
+  }
+
+  /**
+   * One email as the plain-text parts an organisation may reword: the
+   * product's standard wording, and the organisation's own when it has one.
+   */
+  async getWording(organizationId: string, key: string): Promise<EmailWordingDto> {
+    const standard = platformEmailWording(key);
+    if (!standard) throw new NotFoundException('The product does not send an email with this key');
+    const own = await withTenantContext({}, async (tx) =>
+      tx.notificationTemplate.findFirst({
+        where: { organizationId, conferenceId: null, key, isActive: true },
+        orderBy: { version: 'desc' },
+      }),
+    );
+    const ownParts = own?.parts ? emailWordingPartsSchema.safeParse(own.parts) : null;
+    return {
+      key,
+      variables: standard.variables,
+      standard: { subject: standard.subject, parts: standard.parts },
+      own: own && ownParts?.success ? { subject: own.subject, parts: ownParts.data } : null,
+      // Wording saved before parts existed, or through the HTML route, cannot be shown as parts.
+      ownIsHtml: Boolean(own) && !ownParts?.success,
+      fixed: standard.fixed,
+    };
+  }
+
+  /** Lays the wording out like the product's own email, after checking every name it uses. */
+  private layOut(key: string, input: EmailWordingInput) {
+    const standard = platformEmailWording(key);
+    const built = standard ? buildEmailFromParts(key, input.parts) : null;
+    if (!standard || !built) {
+      throw new NotFoundException('The product does not send an email with this key');
+    }
+    const typed = [
+      input.subject,
+      input.parts.headline,
+      ...input.parts.opening,
+      ...input.parts.closing,
+      input.parts.buttonLabel ?? '',
+    ].join(' ');
+    const unknown = extractTemplateVariables(typed).filter(
+      (name) => !standard.variables.includes(name),
+    );
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        `This email cannot fill in ${unknown.map((name) => `{{${name}}}`).join(', ')}`,
+      );
+    }
+    return built;
+  }
+
+  /** The email as it would read, with each name replaced by a sample in square brackets. */
+  previewWording(key: string, input: EmailWordingInput): EmailPreviewDto {
+    const built = this.layOut(key, input);
+    const sample: Record<string, string> = {};
+    for (const name of built.variables) {
+      sample[name] = `[${name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}]`;
+    }
+    return {
+      subject: renderTemplate(input.subject, sample),
+      html: renderTemplate(built.bodyHtml, sample),
+      text: renderTemplate(built.bodyText, sample),
+    };
+  }
+
+  /** Saves an organisation's own wording, and uses it from now on. */
+  async saveWording(
+    organizationId: string,
+    key: string,
+    input: EmailWordingInput,
+  ): Promise<NotificationTemplateDto> {
+    const built = this.layOut(key, input);
+    return this.createTemplate(
+      organizationId,
+      {
+        key,
+        locale: 'en',
+        subject: input.subject,
+        bodyHtml: built.bodyHtml,
+        bodyText: built.bodyText,
+        variables: built.variables,
+        isActive: true,
+      },
+      input.parts,
+    );
   }
 
   async updateTemplate(

@@ -287,3 +287,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The template maker: the text on one side, the finished email on the other. */
+.maker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .maker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.previewFrame {
+  display: block;
+  width: 100%;
+  height: 720px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+}
