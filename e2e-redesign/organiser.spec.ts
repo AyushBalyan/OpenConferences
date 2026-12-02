@@ -604,3 +604,50 @@ test('an organiser sends an outreach campaign from a list, after reading it', as
     /Sending|Sent|Failed/,
   );
 });
+
+test('an admin of the organisation creates a conference and keeps the organisation profile', async ({
+  browser,
+}) => {
+  // The demo admin, not the organiser: only an organisation's admin may do this.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signInWithCode(page, 'admin@example.org', demoPassword!);
+
+  // The organisation's profile.
+  await page.getByRole('link', { name: 'Organisation', exact: true }).click();
+  // The first visit to a page can take a while on a development server.
+  await page.waitForURL(/\/organisation$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Organisation', level: 1 })).toBeVisible();
+  const sender = page.getByLabel('Name emails are sent from (optional)');
+  const senderName = `Conference office ${stamp()}`;
+  await type(sender, senderName);
+  await page.getByRole('button', { name: 'Save the organisation' }).click();
+  await expect(page.getByText('The organisation is saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Name emails are sent from (optional)')).toHaveValue(senderName);
+  await expect(page.getByText(/Connecting your own account from here comes later/)).toBeVisible();
+
+  // A new conference, which lands on its settings with submissions not open yet.
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Create a conference' }).click();
+  await page.waitForURL(/\/conferences\/new$/, { timeout: 60_000 });
+  const name = `Meeting on Lake Data ${stamp()}`;
+  await page.getByLabel('Name of the conference').fill(name);
+  await expect(page.getByLabel('Short name')).toHaveValue(/^meeting-on-lake-data-/);
+  await page.getByRole('button', { name: 'Create the conference' }).click();
+  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}\/settings/);
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(page.getByText('Not open yet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open submissions' })).toBeVisible();
+  await context.close();
+});
+
+test('someone who is not an admin of an organisation is not offered either', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a conference' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Organisation', exact: true })).toHaveCount(0);
+});

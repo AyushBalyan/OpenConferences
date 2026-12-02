@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Badge, ButtonLink, EmptyState, Message, PageHeader, SectionCard } from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
@@ -19,12 +20,15 @@ interface Card {
 
 function Conferences() {
   const me = useMe();
+  const [admin, setAdmin] = useState(false);
   const loaded = useLoad(async (): Promise<Card[]> => {
     const dashboard = expectStatus(
       await api.auth.dashboard(),
       200,
       "We couldn't load your conferences.",
     );
+    // An admin of an organisation creates its conferences and keeps its profile.
+    setAdmin(dashboard.canCreateConference);
     const cards = new Map<string, Card>();
     for (const item of [
       ...dashboard.organizerConferences,
@@ -57,7 +61,18 @@ function Conferences() {
       <TopBar onHome />
       <main className={shell.main}>
         <div className={shell.column}>
-          <PageHeader title="Your conferences" lead={`Signed in as ${me.email}`} />
+          <PageHeader title="Your conferences" lead={`Signed in as ${me.email}`}>
+            {admin ? (
+              <>
+                <ButtonLink kind="second" href="/organisation">
+                  Organisation
+                </ButtonLink>
+                <ButtonLink kind="main" href="/conferences/new">
+                  Create a conference
+                </ButtonLink>
+              </>
+            ) : null}
+          </PageHeader>
           <PendingInvitations onAnswered={loaded.reload} />
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
           {loaded.state === 'loading' ? (
