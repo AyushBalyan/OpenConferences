@@ -210,13 +210,19 @@ const ROLE_ORDER: Role[] = [
 ];
 
 /** "You are an organiser and an author", most senior role first. */
-export function rolesInWords(roles: ReadonlyArray<string>): string {
+/** "a chair and a reviewer"; empty when there is no role to name. */
+export function rolesAsNouns(roles: ReadonlyArray<string>): string {
   const words = ROLE_ORDER.filter((role) => roles.includes(role)).map((role) => ROLE_WORDS[role]);
-  if (words.length === 0) return 'You have no role here';
+  if (words.length === 0) return '';
   const article = (word: string) => (/^[aeio]/.test(word) ? `an ${word}` : `a ${word}`);
   const listed = words.map(article);
   const last = listed.pop()!;
-  return `You are ${listed.length > 0 ? `${listed.join(', ')} and ${last}` : last}`;
+  return listed.length > 0 ? `${listed.join(', ')} and ${last}` : last;
+}
+
+export function rolesInWords(roles: ReadonlyArray<string>): string {
+  const nouns = rolesAsNouns(roles);
+  return nouns ? `You are ${nouns}` : 'You have no role here';
 }
 
 /** Only an address inside this app may follow a sign-in; anything else is ignored. */

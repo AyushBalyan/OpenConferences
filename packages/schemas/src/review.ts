@@ -210,6 +210,8 @@ export const myPendingInvitationSchema = z.object({
   conferenceName: z.string(),
   organizationName: z.string(),
   expiresAt: z.string().datetime(),
+  /** The roles accepting gives: REVIEWER for a reviewer invitation. */
+  roles: z.array(z.string()).optional(),
 });
 
 export const myPendingInvitationListSchema = z.object({

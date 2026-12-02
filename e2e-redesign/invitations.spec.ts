@@ -198,7 +198,7 @@ test('someone who signs in without a link answers their invitation on Home', asy
   // Nothing was accepted for them.
   await expect(page.getByRole('heading', { name: 'No conferences yet' })).toBeVisible();
   const waiting = page.locator('section', {
-    has: page.getByRole('heading', { name: 'Invitations to review' }),
+    has: page.getByRole('heading', { name: 'Invitations', exact: true }),
   });
   await expect(waiting.getByText(SYMPOSIUM)).toBeVisible();
   await waiting.getByRole('button', { name: 'Accept' }).click();
