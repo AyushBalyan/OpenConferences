@@ -105,7 +105,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     module: 'registration',
     section: 'registration',
     group: 'conference',
-    built: false,
+    built: true,
   },
   {
     key: 'messages',
