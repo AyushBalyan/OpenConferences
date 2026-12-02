@@ -7,6 +7,7 @@ import shell from '@/shell/shell.module.css';
 import { Dates } from './dates';
 import { Features } from './features';
 import { Fees } from './fees';
+import { LookSettings } from './look';
 import { ReviewForm } from './review-form';
 import { Tracks } from './tracks';
 
@@ -16,6 +17,7 @@ const SECTIONS = [
   { key: 'review-form', label: 'Review form' },
   { key: 'fees', label: 'Fees' },
   { key: 'tracks', label: 'Tracks' },
+  { key: 'look', label: 'Look' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
@@ -50,6 +52,7 @@ export function Settings() {
       {section === 'review-form' ? <ReviewForm /> : null}
       {section === 'fees' ? <Fees /> : null}
       {section === 'tracks' ? <Tracks /> : null}
+      {section === 'look' ? <LookSettings /> : null}
     </div>
   );
 }

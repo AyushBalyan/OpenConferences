@@ -1,0 +1,177 @@
+'use client';
+
+import { useState } from 'react';
+import { APPEARANCE_THEMES, type AppearanceTheme } from '@openconferences/schemas';
+import { Badge, Button, Choice, Message, SectionCard, TextField } from '@/components';
+import { BRAND_SAMPLES, brandStyle } from '@/design/brand';
+import { conferenceLook } from '@/design/look';
+import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { useLoad } from '@/lib/use-load';
+import { useConference, useRefreshConference } from '@/shell/conference-shell';
+import flow from '@/flow/flow.module.css';
+import styles from '@/running/running.module.css';
+
+type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
+
+const STYLES = [
+  { key: 'blocks', name: 'Colour blocks', what: 'Filled panels and strong colour.' },
+  { key: 'ink', name: 'Ink and line', what: 'Fine lines on a quiet page.' },
+] as const;
+const COLOUR = /^#[0-9a-fA-F]{6}$/;
+
+/** How the conference looks to everyone inside it: a style, one of its themes, and a brand colour. */
+export function LookSettings() {
+  const conference = useConference();
+  const refresh = useRefreshConference();
+  const id = conference.id;
+  const current = conference.appearance;
+  const [theme, setTheme] = useState<AppearanceTheme>(current?.theme ?? 'classic');
+  const [colour, setColour] = useState(current?.brandColour ?? '');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+
+  // Only the version is needed from here: it stops two people overwriting each other.
+  const loaded = useLoad(
+    async () =>
+      expectStatus(
+        await api.conferences.getConfiguration({ params: { id } }),
+        200,
+        "We couldn't load the look.",
+      ).version,
+    [id],
+  );
+
+  const typed = colour.trim();
+  const colourOk = typed === '' || COLOUR.test(typed);
+  const changed =
+    theme !== (current?.theme ?? 'classic') ||
+    typed.toUpperCase() !== (current?.brandColour ?? '').toUpperCase();
+  const preview = conferenceLook({ theme, brandColour: colourOk && typed ? typed : null });
+
+  const save = async () => {
+    if (busy || !colourOk || loaded.data === null) return;
+    setNote(null);
+    setBusy(true);
+    try {
+      expectStatus(
+        await api.conferences.updateConfiguration({
+          params: { id },
+          body: {
+            version: loaded.data,
+            settings: { 'appearance.theme': theme, 'appearance.brandColour': typed || null },
+          },
+        }),
+        200,
+        "We couldn't save the look. Reload the page and try again.",
+      );
+      setNote({ tone: 'good', text: 'The look is saved. Everyone in the conference sees it.' });
+      loaded.reload();
+      refresh();
+    } catch (error) {
+      setNote({
+        tone: 'danger',
+        text: problemText(error, "We couldn't save the look. Reload the page and try again."),
+      });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
+      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      <SectionCard title="Style and theme">
+        <div className={flow.stack}>
+          <p className={flow.small}>
+            Everyone sees the conference&apos;s screens this way. Their own account pages keep the
+            product&apos;s look.
+          </p>
+          {STYLES.map((style) => (
+            <fieldset key={style.key} className={styles.pick}>
+              <legend className={flow.strong}>{style.name}</legend>
+              <span className={flow.small}>{style.what}</span>
+              <div className={flow.row}>
+                {(Object.keys(APPEARANCE_THEMES) as AppearanceTheme[])
+                  .filter((key) => APPEARANCE_THEMES[key].style === style.key)
+                  .map((key) => (
+                    <Choice
+                      key={key}
+                      type="radio"
+                      name="theme"
+                      label={APPEARANCE_THEMES[key].name}
+                      checked={theme === key}
+                      onChange={() => setTheme(key)}
+                    />
+                  ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Brand colour">
+        <div className={flow.stack}>
+          <p className={flow.small}>
+            Your own colour takes the place of the theme&apos;s accent, on buttons and links. If it
+            would be hard to read, it is darkened or lightened just enough.
+          </p>
+          <TextField
+            label="Colour (optional)"
+            hint={`Six hex digits, such as ${BRAND_SAMPLES[0]}. Empty means the theme's own colour.`}
+            maxLength={7}
+            value={colour}
+            error={colourOk ? undefined : `Use a colour like ${BRAND_SAMPLES[0]}.`}
+            onChange={(event) => setColour(event.target.value)}
+          />
+          <div className={flow.row}>
+            {BRAND_SAMPLES.map((sample) => (
+              <Button key={sample} kind="quiet" onClick={() => setColour(sample)}>
+                Try {sample}
+              </Button>
+            ))}
+            {typed ? (
+              <Button kind="quiet" onClick={() => setColour('')}>
+                Use the theme&apos;s colour
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Preview">
+        <div
+          className={styles.preview}
+          data-style={preview.style}
+          data-theme={preview.theme}
+          style={preview.brand ? brandStyle(preview.brand) : undefined}
+          aria-label={`Preview of ${APPEARANCE_THEMES[theme].name}`}
+        >
+          <span className={flow.strong}>{conference.name}</span>
+          <p className={flow.small}>A paper is waiting for its second review.</p>
+          <div className={flow.row}>
+            {/* Shown, not used: the preview is a picture of the controls. */}
+            <Button kind="main" tabIndex={-1} aria-hidden="true">
+              Main action
+            </Button>
+            <Button kind="second" tabIndex={-1} aria-hidden="true">
+              Second action
+            </Button>
+            <Badge tone="good">Paid</Badge>
+            <Badge tone="attention">Due soon</Badge>
+            <Badge tone="late">Overdue</Badge>
+          </div>
+        </div>
+        <div>
+          <Button
+            kind="main"
+            busy={busy}
+            disabled={!changed || !colourOk || loaded.state !== 'ready'}
+            onClick={() => void save()}
+          >
+            Save the look
+          </Button>
+        </div>
+      </SectionCard>
+    </>
+  );
+}

@@ -388,3 +388,49 @@ test('an organiser renames the track, and adds and removes one while several are
   await page.getByLabel('Multiple tracks', { exact: true }).click();
   await expect(page.getByText('Multiple tracks is off.')).toBeVisible();
 });
+
+test('an organiser changes the look, which everyone in the conference then sees', async ({
+  browser,
+}) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', WORKSHOP);
+  await page.getByRole('tab', { name: 'Look' }).click();
+  await expect(page).toHaveURL(/section=look/);
+  // The conference's frame, which carries the look for every screen inside it.
+  const frame = page.locator('div[data-style][data-theme]').first();
+  const save = page.getByRole('button', { name: 'Save the look' });
+  // A run that stopped half way may have left another look saved.
+  if (!(await page.getByRole('radio', { name: 'Classic' }).isChecked())) {
+    await page.getByRole('radio', { name: 'Classic' }).check();
+    await save.click();
+    await expect(frame).toHaveAttribute('data-theme', 'classic');
+  }
+  await expect(save).toBeDisabled();
+
+  // The preview follows the choice before anything is saved.
+  await page.getByRole('radio', { name: 'Slate' }).check();
+  const preview = page.getByLabel('Preview of Slate');
+  await expect(preview).toHaveAttribute('data-style', 'ink');
+  await expect(frame).not.toHaveAttribute('data-theme', 'slate');
+
+  // A colour that is not one is refused.
+  await page.getByLabel('Colour (optional)').fill('teal');
+  await expect(page.getByText(/Use a colour like #/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page
+    .getByRole('button', { name: /^Try #/ })
+    .first()
+    .click();
+  await save.click();
+  await expect(
+    page.getByText('The look is saved. Everyone in the conference sees it.'),
+  ).toBeVisible();
+  await expect(frame).toHaveAttribute('data-theme', 'slate');
+  await expect(frame).toHaveAttribute('data-style', 'ink');
+
+  // Back to how it was.
+  await page.getByRole('radio', { name: 'Classic' }).check();
+  await page.getByRole('button', { name: "Use the theme's colour" }).click();
+  await page.getByRole('button', { name: 'Save the look' }).click();
+  await expect(frame).toHaveAttribute('data-theme', 'classic');
+});
