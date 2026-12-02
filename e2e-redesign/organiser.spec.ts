@@ -159,7 +159,7 @@ test('an organiser follows registrations: the list, one registration, more time 
 
   await row.getByRole('button', { name: new RegExp(title) }).click();
   const panel = page.getByRole('complementary', { name: title });
-  await expect(panel.getByText('Nora Varga')).toBeVisible();
+  await expect(panel.getByText('Billing details', { exact: true })).toBeVisible();
   await expect(panel.getByText('Payments', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Refund a payment' })).toHaveCount(0);
 
