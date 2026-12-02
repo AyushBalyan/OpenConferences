@@ -224,3 +224,16 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* A small picture of the chosen look, in its own style and theme. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+}
