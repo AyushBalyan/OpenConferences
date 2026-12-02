@@ -213,3 +213,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-field);
 }
+
+/* One scored criterion of the review form. */
+.criterion {
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
