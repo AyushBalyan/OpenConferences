@@ -71,3 +71,125 @@
   flex: 1 1 260px;
   max-width: 420px;
 }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-3));
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.load {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.history {
+  border-top: 1px solid var(--line);
+}
+.history summary {
+  padding: var(--space-3) 0;
+  font-weight: var(--weight-medium);
+  color: var(--action-text);
+  cursor: pointer;
+}
+.history summary:focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 2px;
+}
+.squares {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.square {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-chip);
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+.squareIn {
+  border-color: var(--good-text);
+  background: var(--good-text);
+}
+.squareWaiting {
+  border-color: var(--action);
+  background: var(--action-tint);
+}
+.squareOverdue {
+  border-color: var(--late-text);
+  background: var(--late-text);
+}
+.squareDraft {
+  border-color: var(--attention);
+  background: var(--attention);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.draftBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--attention);
+  color: var(--on-attention);
+}
+.draftGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+/* One review, folded until it is opened. */
+.review {
+  border-top: 1px solid var(--line);
+  padding: var(--space-3) 0;
+}
+.review > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.review[open] > summary {
+  margin-bottom: var(--space-3);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}

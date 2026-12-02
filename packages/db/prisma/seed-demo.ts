@@ -240,7 +240,7 @@ async function main(): Promise<void> {
         websiteUrl: 'https://symposium.example',
         // Two reviews are enough to decide; everything else is the product default.
         settings: { 'review.minimumReviews': 2 },
-        modules: ['revisions', 'finalVersions'],
+        modules: ['revisions', 'finalVersions', 'reminderDigests'],
       },
     });
     const trackId = generateId();

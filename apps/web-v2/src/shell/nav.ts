@@ -86,7 +86,7 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     roles: RUNS_REVIEWS,
     section: 'reviews',
     group: 'conference',
-    built: false,
+    built: true,
   },
   {
     key: 'decisions',
