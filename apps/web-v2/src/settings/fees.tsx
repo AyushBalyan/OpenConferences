@@ -12,7 +12,15 @@ import styles from '@/running/running.module.css';
 
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'INR', 'CHF', 'CAD', 'AUD', 'JPY', 'SGD'];
+/** Every currency the browser knows, so no list of currencies is kept here. */
+function currencies(): string[] {
+  try {
+    return Intl.supportedValuesOf('currency');
+  } catch {
+    return [];
+  }
+}
+const CURRENCIES = currencies();
 /** What the API sends for a conference that has no currency yet. */
 const NO_CURRENCY = 'XXX';
 const CELLS = [
