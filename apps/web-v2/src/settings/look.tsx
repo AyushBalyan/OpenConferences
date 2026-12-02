@@ -41,6 +41,8 @@ export function LookSettings() {
     [id],
   );
 
+  // The version the server answered with after a save, which is newer than what was loaded.
+  const [version, setVersion] = useState<number | null>(null);
   const typed = colour.trim();
   const colourOk = typed === '' || COLOUR.test(typed);
   const changed =
@@ -53,11 +55,11 @@ export function LookSettings() {
     setNote(null);
     setBusy(true);
     try {
-      expectStatus(
+      const answer = expectStatus(
         await api.conferences.updateConfiguration({
           params: { id },
           body: {
-            version: loaded.data,
+            version: version ?? loaded.data,
             settings: { 'appearance.theme': theme, 'appearance.brandColour': typed || null },
           },
         }),
@@ -65,7 +67,7 @@ export function LookSettings() {
         "We couldn't save the look. Reload the page and try again.",
       );
       setNote({ tone: 'good', text: 'The look is saved. Everyone in the conference sees it.' });
-      loaded.reload();
+      setVersion(answer.version);
       refresh();
     } catch (error) {
       setNote({

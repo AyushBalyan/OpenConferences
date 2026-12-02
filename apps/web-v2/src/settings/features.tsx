@@ -69,7 +69,10 @@ export function Features() {
       ),
     [id],
   );
-  const config = loaded.data;
+  // What the server answered to the last save is newer than what was loaded, so a
+  // second change made straight after the first carries the right version.
+  const [saved, setSaved] = useState<typeof loaded.data>(null);
+  const config = saved ?? loaded.data;
 
   const send = async (
     name: string,
@@ -83,7 +86,7 @@ export function Features() {
     setNote(null);
     setBusy(name);
     try {
-      expectStatus(
+      const answer = expectStatus(
         await api.conferences.updateConfiguration({
           params: { id },
           body: { version: config.version, ...body } as never,
@@ -91,6 +94,7 @@ export function Features() {
         200,
         "We couldn't save that. Reload the page and try again.",
       );
+      setSaved(answer);
       setNote({ tone: 'good', text: done });
       // What was just saved is cleared; anything typed since then is kept.
       const sent = typed;
@@ -99,7 +103,6 @@ export function Features() {
           Object.entries(now).filter(([key, text]) => sent[key as NumberKey] !== text),
         ),
       );
-      loaded.reload();
       // The menu and the dates follow the features.
       refresh();
     } catch (error) {
