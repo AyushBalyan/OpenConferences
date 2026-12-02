@@ -201,6 +201,30 @@ export class ConferenceService {
       throw new ForbiddenException('Insufficient permissions to create conferences');
     }
 
+    // The role check above looks at every organisation the person is in. A
+    // conference is created only by an admin of the organisation it goes into,
+    // or by a platform admin.
+    if (!userRoles.includes('PLATFORM_ADMIN')) {
+      const adminHere = await withTenantContext(
+        { userId: actorUserId, organizationId: input.organizationId },
+        async (tx) =>
+          tx.membership.findFirst({
+            where: {
+              userId: actorUserId,
+              organizationId: input.organizationId,
+              scope: 'ORGANIZATION',
+              roles: { some: { role: 'ORG_ADMIN' } },
+            },
+            select: { id: true },
+          }),
+      );
+      if (!adminHere) {
+        throw new ForbiddenException(
+          'Only an admin of this organisation can create its conferences',
+        );
+      }
+    }
+
     const orgExists = await withTenantContext(
       { userId: actorUserId, organizationId: input.organizationId },
       async (tx) =>
