@@ -3,8 +3,10 @@ import { signInWithCode } from './support/people';
 
 /**
  * The chair role (Phase 4, step 4): Overview, Submissions, and the paper page
- * as the people who run reviews see it. The demo symposium is in the middle
- * of reviewing, and these tests only read it.
+ * as the people who run reviews see it, then the Reviews workspace. The demo
+ * symposium is in the middle of reviewing. The first tests only read it; the
+ * workspace test assigns a reviewer and takes them off again, so it leaves
+ * the papers as it found them.
  */
 
 const demoPassword = process.env.DEMO_PASSWORD;
@@ -125,4 +127,103 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
   await expect(
     page.getByRole('navigation', { name: 'Conference' }).getByRole('link', { name: 'Submissions' }),
   ).toHaveAttribute('aria-current', 'page');
+});
+
+test('a chair assigns through a draft, confirms once, and releases a reviewer with a reason', async ({
+  browser,
+}) => {
+  const page = await asChair(browser);
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Reviews' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible();
+
+  // The queue of papers that still need reviewers, kept in the address.
+  await page.getByRole('button', { name: /^Needs reviewers\s*2$/ }).click();
+  await expect(page).toHaveURL(/queue=NEEDS_REVIEWERS/);
+  await expect(page.getByRole('row', { name: /Tide-gauge anomaly detection/ })).toHaveCount(0);
+
+  // A paper already in review with one reviewer, so releasing puts it back as it was.
+  const title = 'A shared vocabulary for coastal sensor metadata';
+  await page
+    .getByRole('row', { name: new RegExp(title) })
+    .getByRole('button', { name: new RegExp(title) })
+    .click();
+  const panel = page.getByRole('complementary', { name: title });
+  await expect(panel.getByText('1 of the 2 reviewers it needs')).toBeVisible();
+
+  // Adding to the draft saves nothing yet.
+  await panel
+    .getByRole('listitem')
+    .filter({ hasText: 'reviewer3@example.org' })
+    .getByRole('button', { name: 'Add to draft' })
+    .click();
+  const bar = page.getByRole('status').filter({ hasText: 'in your draft' });
+  await expect(bar).toContainText('1 assignment in your draft');
+  await expect(bar).toContainText('Nothing is saved or emailed yet');
+
+  // The draft is still there after leaving the page.
+  await page.reload();
+  await expect(bar).toContainText('1 assignment in your draft');
+
+  // One confirmation, grouped by reviewer, with the count on the button.
+  await bar.getByRole('button', { name: 'Review and confirm' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Confirm these assignments' });
+  await expect(confirm.getByText('Rosa Pereira')).toBeVisible();
+  await expect(confirm.getByText(/2 papers now, 3 after/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Assign 1 paper' }).click();
+  await expect(
+    page.getByText(/1 paper is assigned, and 1 reviewer has been emailed/),
+  ).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(panel.getByText('2 of the 2 reviewers it needs')).toBeVisible();
+
+  // Release needs a reason, and the paper needs a reviewer again.
+  await panel
+    .getByRole('listitem')
+    .filter({ hasText: 'Rosa Pereira' })
+    .getByRole('button', { name: 'Release' })
+    .click();
+  const release = page.getByRole('dialog', { name: 'Take Rosa Pereira off this paper?' });
+  await release.getByLabel('Why are you releasing them?').fill('Assigned by a browser test.');
+  await release.getByRole('button', { name: 'Release Rosa Pereira' }).click();
+  await expect(release).toHaveCount(0);
+  await expect(panel.getByText('1 of the 2 reviewers it needs')).toBeVisible();
+  await expect(
+    panel.getByRole('listitem').filter({ hasText: 'reviewer3@example.org' }),
+  ).toContainText('Was on this paper before');
+});
+
+test('a chair reads a reminder before sending it, from the reviewer view', async ({ browser }) => {
+  const page = await asChair(browser);
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Reviews' })
+    .click();
+  await page.getByRole('button', { name: 'By reviewer' }).click();
+  await expect(page).toHaveURL(/view=reviewers/);
+
+  // The queue of reviewers with something overdue.
+  await page.getByRole('button', { name: /^Overdue\s*1$/ }).click();
+  const name = 'Rana Lindqvist';
+  await page
+    .getByRole('row', { name: new RegExp(name) })
+    .getByRole('button', { name: new RegExp(name) })
+    .click();
+  const panel = page.getByRole('complementary', { name });
+  await panel.getByRole('button', { name: 'Send reminder' }).click();
+
+  const first = page.getByRole('dialog', { name: `Remind ${name}` });
+  await expect(first.getByLabel(/Mapping mangrove loss.*\(overdue\)/)).toBeChecked();
+  await first.getByRole('button', { name: 'Read the email' }).click();
+  const second = page.getByRole('dialog', { name: 'Read the email, then send it' });
+  await expect(second.getByText(/Mapping mangrove loss from radar time series/)).toBeVisible();
+  await second.getByRole('button', { name: 'Send the reminder' }).click();
+  // A reviewer gets at most one such email a day, so a second run says so.
+  await expect(
+    page.getByText(/is on its way to Rana Lindqvist|was already sent a reminder today/),
+  ).toBeVisible();
 });

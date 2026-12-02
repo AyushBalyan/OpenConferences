@@ -1,6 +1,6 @@
 # The reviewer assignment workspace
 
-The plan for one workspace that replaces the five screens where an organiser assigns reviewers and tracks and chases reviews today. Agreed with the owner on 2026-11-30 (decision D21, card P3-9). Nothing here is built yet; it is built in Phase 4.
+The plan for one workspace that replaces the five screens where an organiser assigns reviewers and tracks and chases reviews today. Agreed with the owner on 2026-11-30 (decision D21, card P3-9). The server changes and the screen at `/c/<conference>/reviews` were built in Phase 4. The reminder that lists several papers in one email is offered only where the "Reminder digests" feature is on; elsewhere Remind beside each paper sends one email for that paper.
 
 ## Why
 
