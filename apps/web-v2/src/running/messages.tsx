@@ -28,9 +28,11 @@ import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
+import { Outreach } from './outreach';
 import styles from './running.module.css';
+import { Templates } from './templates';
 
-type View = 'write' | 'log';
+type View = 'write' | 'log' | 'templates' | 'outreach';
 type Audience = 'AUTHORS' | 'REVIEWERS';
 type Recipient = z.infer<typeof messageRecipientSchema>;
 type Log = z.infer<typeof notificationLogSchema>;
@@ -456,7 +458,20 @@ export function Messages() {
   const router = useRouter();
   const params = useSearchParams();
   const base = `/c/${conference.id}/messages`;
-  const view: View = params.get('view') === 'log' ? 'log' : 'write';
+  // Templates and outreach are for the people who run the conference; a chair writes and reads the log.
+  const runs = conference.myRoles.some((role) =>
+    ['ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(role),
+  );
+  const views: { key: View; label: string }[] = [
+    { key: 'write', label: 'Send a message' },
+    { key: 'log', label: 'Email log' },
+    ...(runs ? [{ key: 'templates' as const, label: 'Email templates' }] : []),
+    ...(runs && conference.modules.outreach === true
+      ? [{ key: 'outreach' as const, label: 'Outreach' }]
+      : []),
+  ];
+  const wanted = params.get('view');
+  const view: View = views.some((item) => item.key === wanted) ? (wanted as View) : 'write';
   const [note, setNote] = useState<Note>(null);
 
   const go = (changes: Record<string, string | null>) => {
@@ -477,17 +492,16 @@ export function Messages() {
       />
       <ViewSwitch
         label="View"
-        options={[
-          { key: 'write', label: 'Send a message' },
-          { key: 'log', label: 'Email log' },
-        ]}
+        options={views}
         current={view}
-        onChange={(next) => go({ view: next === 'write' ? null : next, email: null })}
+        onChange={(next) => {
+          setNote(null);
+          go({ view: next === 'write' ? null : next, email: null, campaign: null });
+        }}
       />
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {view === 'write' ? (
-        <Write conferenceId={conference.id} onSent={setNote} />
-      ) : (
+      {view === 'write' ? <Write conferenceId={conference.id} onSent={setNote} /> : null}
+      {view === 'log' ? (
         <EmailLog
           conferenceId={conference.id}
           timeZone={conference.timeZone ?? null}
@@ -495,7 +509,16 @@ export function Messages() {
           onOpen={(id) => go({ email: id })}
           onDone={setNote}
         />
-      )}
+      ) : null}
+      {view === 'templates' ? <Templates conferenceId={conference.id} /> : null}
+      {view === 'outreach' ? (
+        <Outreach
+          conferenceId={conference.id}
+          timeZone={conference.timeZone ?? null}
+          openId={params.get('campaign')}
+          onOpen={(id) => go({ campaign: id })}
+        />
+      ) : null}
     </div>
   );
 }

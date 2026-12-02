@@ -36,33 +36,34 @@ export class TemplateService {
     organizationId: string,
     options: CursorPaginationOptions = {},
   ): Promise<{ data: NotificationTemplateDto[]; nextCursor: string | null }> {
+    // For each kind of email: the product's wording in use, and the
+    // organisation's own wording when it has one switched on. Old versions and
+    // wordings that are switched off are left out, and so is a wording written
+    // for one conference only.
     const [orgTemplates, platformTemplates] = await withTenantContext({}, async (tx) =>
       Promise.all([
         tx.notificationTemplate.findMany({
-          where: { organizationId },
+          where: { organizationId, conferenceId: null, isActive: true },
           orderBy: [{ key: 'asc' }, { version: 'desc' }],
         }),
         tx.notificationTemplate.findMany({
-          where: { organizationId: null },
+          where: { organizationId: null, conferenceId: null, isActive: true },
           orderBy: [{ key: 'asc' }, { version: 'desc' }],
         }),
       ]),
     );
 
-    const byKey = new Map<string, NotificationTemplate>();
-
-    for (const template of platformTemplates) {
-      byKey.set(template.key, template);
-    }
-
-    for (const template of orgTemplates) {
-      const existing = byKey.get(template.key);
-      if (!existing || template.version > existing.version) {
-        byKey.set(template.key, template);
-      }
-    }
-
-    const merged = [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+    // Rows arrive newest first, so the first one seen for a key is the one in use.
+    const newest = (rows: NotificationTemplate[]) => {
+      const byKey = new Map<string, NotificationTemplate>();
+      for (const row of rows) if (!byKey.has(row.key)) byKey.set(row.key, row);
+      return [...byKey.values()];
+    };
+    const merged = [...newest(platformTemplates), ...newest(orgTemplates)].sort(
+      (a, b) =>
+        a.key.localeCompare(b.key) ||
+        Number(a.organizationId !== null) - Number(b.organizationId !== null),
+    );
     const limit = resolveLimit(options.limit);
 
     let startIndex = 0;
