@@ -1,0 +1,273 @@
+'use client';
+
+import { useState } from 'react';
+import { Badge, Button, Choice, Message, Modal } from '@/components';
+import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
+import { recommendationCounts, recommendationLabel, type PaperReview } from '@/lib/decisions';
+import { formatDay } from '@/lib/submit-link';
+import { useLoad } from '@/lib/use-load';
+import flow from '@/flow/flow.module.css';
+import styles from './running.module.css';
+
+/** What the workspace knows about sharing one cycle's reviews; null when it could not be read. */
+export interface ShareState {
+  cycleVersion: number | null;
+  canShare: boolean;
+}
+
+async function everyReview(conferenceId: string, paperId: string, roundId: string) {
+  const reviews: PaperReview[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = expectStatus(
+      await api.review.listPaperReviews({
+        params: { conferenceId, paperId },
+        query: { roundId, ...(cursor ? { cursor } : {}) },
+      }),
+      200,
+      "We couldn't load the reviews.",
+    );
+    reviews.push(...page.data);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return reviews;
+}
+
+function isShared(review: PaperReview): boolean {
+  return review.visibility !== 'HIDDEN';
+}
+function canBeShared(review: PaperReview): boolean {
+  return Boolean(review.submittedAt) && !isShared(review);
+}
+
+/** In a sentence, whether the authors can read the reviews of this cycle. */
+export function shareSentence(reviews: ReadonlyArray<PaperReview>): string {
+  const submitted = reviews.filter((review) => review.submittedAt);
+  if (submitted.length === 0) return 'No review is in yet, so there is nothing to share.';
+  const waiting = submitted.filter(canBeShared).length;
+  if (waiting === 0) return 'The authors can read every review that is in.';
+  return waiting === submitted.length
+    ? 'The authors cannot read the reviews yet.'
+    : `The authors cannot read ${waiting} of the ${submitted.length} reviews that are in.`;
+}
+
+/**
+ * Everything the committee reads before deciding on a paper: what the
+ * reviewers recommend, each review, the authors' revision note and their
+ * response. Sharing the reviews with the authors is done from here too.
+ */
+export function Evidence({
+  conferenceId,
+  paperId,
+  cycleId,
+  share,
+  timeZone,
+  onShared,
+}: {
+  conferenceId: string;
+  paperId: string;
+  cycleId: string;
+  share: ShareState | null;
+  timeZone: string | null;
+  onShared: (text: string) => void;
+}) {
+  const [sharing, setSharing] = useState(false);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const loaded = useLoad(async () => {
+    const [reviews, response, paper] = await Promise.all([
+      everyReview(conferenceId, paperId, cycleId),
+      api.review
+        .getRebuttal({ params: { conferenceId, paperId }, query: { roundId: cycleId } })
+        .then((answer) => (answer.status === 200 ? answer.body.body : null))
+        .catch(() => null),
+      api.submission
+        .getPaper({ params: { conferenceId, paperId } })
+        .then((answer) => (answer.status === 200 ? answer.body : null))
+        .catch(() => null),
+    ]);
+    return { reviews, response, note: paper?.revisionVersion?.note ?? null };
+  }, [conferenceId, paperId, cycleId]);
+
+  if (loaded.state === 'loading') return <p className={flow.small}>Loading the reviews…</p>;
+  if (loaded.state === 'failed') {
+    return (
+      <Message tone="danger">
+        {loaded.problem} Read the reviews before you decide.{' '}
+        <Button kind="quiet" onClick={loaded.reload}>
+          Try again
+        </Button>
+      </Message>
+    );
+  }
+
+  const { reviews, response, note } = loaded.data;
+  const submitted = reviews.filter((review) => review.submittedAt);
+  const waiting = reviews.filter(canBeShared);
+  const counts = recommendationCounts(reviews);
+
+  const start = () => {
+    setTicked(new Set(waiting.map((review) => review.id)));
+    setProblem(null);
+    setSharing(true);
+  };
+
+  const confirm = async () => {
+    if (busy || !share || share.cycleVersion === null || ticked.size === 0) return;
+    setProblem(null);
+    setBusy(true);
+    try {
+      const answer = expectStatus(
+        await api.review.releaseReviews({
+          params: { conferenceId, paperId, cycleId },
+          body: { version: share.cycleVersion, reviewIds: [...ticked] },
+        }),
+        200,
+        "We couldn't share the reviews. Reload and try again.",
+      );
+      setSharing(false);
+      loaded.reload();
+      onShared(
+        `${answer.releasedCount} ${answer.releasedCount === 1 ? 'review is' : 'reviews are'} now shared with the authors.`,
+      );
+    } catch (error) {
+      setProblem(
+        error instanceof ApiProblem && error.status === 409
+          ? 'Someone else changed this paper a moment ago. Close this, reload the page and try again.'
+          : problemText(error, "We couldn't share the reviews. Reload and try again."),
+      );
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className={flow.stack}>
+      <div className={flow.stack}>
+        <span className={flow.strong}>Reviews</span>
+        <p className={flow.small}>
+          {submitted.length} of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'} in
+          {submitted.length < reviews.length ? '; a draft may still change' : ''}.
+          {counts ? ` The reviewers recommend: ${counts}.` : ''} The committee makes the decision.
+        </p>
+        <p className={flow.small}>
+          {share === null
+            ? 'We could not check whether the authors can read the reviews.'
+            : shareSentence(reviews)}
+        </p>
+        {share?.canShare && share.cycleVersion !== null && waiting.length > 0 ? (
+          <div>
+            <Button kind="second" onClick={start}>
+              Share reviews with the authors
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {reviews.map((review, index) => (
+        <details key={review.id} className={styles.review}>
+          <summary>
+            <span className={flow.strong}>
+              {review.reviewerName ?? review.reviewerEmail ?? `Reviewer ${index + 1}`}
+            </span>
+            <span className={flow.row}>
+              {review.recommendation ? (
+                <Badge>{recommendationLabel(review.recommendation)}</Badge>
+              ) : null}
+              <Badge tone={review.submittedAt ? 'good' : 'neutral'}>
+                {review.submittedAt
+                  ? `Submitted ${formatDay(review.submittedAt, timeZone)}`
+                  : 'Draft, not sent'}
+              </Badge>
+              {isShared(review) ? <Badge tone="action">Shared with the authors</Badge> : null}
+            </span>
+          </summary>
+          <div className={flow.stack}>
+            {review.confidence ? (
+              <p className={flow.small}>Confidence: {review.confidence} of 5.</p>
+            ) : null}
+            {Object.keys(review.scores).length > 0 ? (
+              <p className={flow.small}>
+                Scores:{' '}
+                {Object.entries(review.scores)
+                  .map(([name, score]) => `${name} ${score}`)
+                  .join(', ')}
+                .
+              </p>
+            ) : null}
+            <div>
+              <span className={flow.small}>For the authors, once the reviews are shared</span>
+              <p className={styles.prose}>{review.commentsToAuthors || 'Nothing written.'}</p>
+            </div>
+            {review.commentsToChairs ? (
+              <div>
+                <span className={flow.small}>For the committee only</span>
+                <p className={styles.prose}>{review.commentsToChairs}</p>
+              </div>
+            ) : null}
+          </div>
+        </details>
+      ))}
+
+      {note ? (
+        <div>
+          <span className={flow.strong}>The authors&apos; note on their revision</span>
+          <p className={styles.prose}>{note}</p>
+        </div>
+      ) : null}
+      {response ? (
+        <div>
+          <span className={flow.strong}>The authors&apos; response to the reviews</span>
+          <p className={styles.prose}>{response}</p>
+        </div>
+      ) : null}
+
+      {sharing ? (
+        <Modal
+          open
+          kicker="This cannot be taken back"
+          title="Share the reviews with the authors?"
+          onClose={() => setSharing(false)}
+          actions={
+            <>
+              <Button kind="second" onClick={() => setSharing(false)}>
+                Cancel
+              </Button>
+              <Button
+                kind="main"
+                busy={busy}
+                disabled={ticked.size === 0}
+                onClick={() => void confirm()}
+              >
+                Share {ticked.size} {ticked.size === 1 ? 'review' : 'reviews'}
+              </Button>
+            </>
+          }
+        >
+          <p className={flow.text}>
+            The authors will see the comments written for them. They never see who wrote a review,
+            or the comments for the committee.
+          </p>
+          {reviews.map((review, index) => (
+            <Choice
+              key={review.id}
+              label={`${review.reviewerName ?? review.reviewerEmail ?? `Reviewer ${index + 1}`}${
+                isShared(review) ? ' (already shared)' : review.submittedAt ? '' : ' (not in yet)'
+              }`}
+              disabled={!canBeShared(review)}
+              checked={isShared(review) || ticked.has(review.id)}
+              onChange={(event) => {
+                const next = new Set(ticked);
+                if (event.target.checked) next.add(review.id);
+                else next.delete(review.id);
+                setTicked(next);
+              }}
+            />
+          ))}
+          {problem ? <Message tone="danger">{problem}</Message> : null}
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
