@@ -179,7 +179,8 @@ function toPlainText(value: string): string {
   return value
     .replace(/<a href="([^"]+)">([^<]*)<\/a>/g, '$2 <$1>')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(?:strong|em)>/g, '');
+    .replace(/<\/?(?:strong|em)>/g, '')
+    .replace(/<\/?span[^>]*>/g, '');
 }
 
 function plainText(parts: LayoutOptions): string {
@@ -521,6 +522,18 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     extraParagraphs: ['Thank you for the time you gave to it.'],
     cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
     variables: ['reviewerName', 'conferenceName', 'paperTitle', 'reviewUrl'],
+  }),
+  letter({
+    key: 'conference.message',
+    subject: '{{messageSubject}}',
+    headline: '{{messageSubject}}',
+    paragraphs: [
+      'Dear {{recipientName}},',
+      // Keeps the line breaks the sender typed.
+      '<span style="white-space:pre-line;">{{messageBody}}</span>',
+    ],
+    signOff: 'Regards,<br>{{senderName}}<br>{{conferenceName}}',
+    variables: ['messageSubject', 'recipientName', 'messageBody', 'senderName', 'conferenceName'],
   }),
   letter({
     key: 'review.reminder',

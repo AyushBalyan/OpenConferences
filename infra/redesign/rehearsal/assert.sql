@@ -269,9 +269,15 @@ BEGIN
   FROM notification_templates
   WHERE "organizationId" IS NULL AND "conferenceId" IS NULL AND "isActive"
     -- The reviewer invitation was reworded again in Phase 4 (decision D20), as version 4.
-    -- and two assignment emails were added then, also as version 4 (decision D21).
+    -- Two assignment emails (decision D21) and the message to authors or reviewers
+    -- (decision D22) were added then, also as version 4.
     AND version <> CASE
-      WHEN key IN ('reviewer.invitation', 'assignment.batch_notified', 'assignment.released')
+      WHEN key IN (
+        'reviewer.invitation',
+        'assignment.batch_notified',
+        'assignment.released',
+        'conference.message'
+      )
         THEN 4
       ELSE 3
     END;
