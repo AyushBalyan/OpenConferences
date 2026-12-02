@@ -279,3 +279,37 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
   await page.getByRole('button', { name: 'Save rules' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 });
+
+test('an organiser changes the review form, which becomes a new version', async ({ browser }) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', OPEN_CONFERENCE);
+  await page.getByRole('tab', { name: 'Review form' }).click();
+  await expect(page).toHaveURL(/section=review-form/);
+  const save = page.getByRole('button', { name: 'Save the review form' });
+  await expect(save).toBeDisabled();
+  const count = await page.getByRole('group', { name: /^Criterion \d+$/ }).count();
+
+  // A new criterion with a scale that cannot be saved says why.
+  await page.getByRole('button', { name: 'Add a criterion' }).click();
+  const added = page.getByRole('group', { name: `Criterion ${count + 1}` });
+  await expect(page.getByText(`Criterion ${count + 1} needs a name.`)).toBeVisible();
+  await added.getByLabel('Name').fill('Reproducibility');
+  await added.getByLabel('Lowest score').fill('5');
+  await expect(
+    page.getByText(/Reproducibility: the lowest score must be below the highest/),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await added.getByLabel('Lowest score').fill('1');
+  await save.click();
+  await expect(page.getByText(/The review form is saved as version \d+\./)).toBeVisible();
+
+  // It is still there after a reload, and is taken out again to leave the form as it was.
+  await page.reload();
+  await expect(
+    page.getByRole('group', { name: `Criterion ${count + 1}` }).getByLabel('Name'),
+  ).toHaveValue('Reproducibility');
+  await page.getByRole('button', { name: 'Remove Reproducibility' }).click();
+  await page.getByRole('button', { name: 'Save the review form' }).click();
+  await expect(page.getByText(/The review form is saved as version \d+\./)).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Criterion \d+$/ })).toHaveCount(count);
+});
