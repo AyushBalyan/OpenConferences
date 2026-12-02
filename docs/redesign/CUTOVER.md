@@ -83,6 +83,16 @@ Each of these moves from a deployment variable or a fixed value in code to an or
 
 Privacy and Terms were carried over word for word, with the product's name and contact address replaced by these settings. Have the text read again once the name is final.
 
+## Changed for organisers in the new app
+
+Things an organiser does differently after cutover. Tell them before the day.
+
+- **Outreach lists are CSV files only.** Today's app also reads Excel files in the browser; the new one does not. A spreadsheet is saved as CSV first.
+- **Creating a conference is for an admin of that organisation.** Today's server lets an admin of any organisation create a conference in another one. The redesign branch refuses it. The same fix is worth making on `main` before cutover.
+- **A chair is not offered Integrations, Registration or Analytics.** The server already refused them; today's menu shows them anyway.
+- **The submit link's address changes** from `/join/author?token=…` to `/submit/<token>`. The old address must keep forwarding (step 6 of Phase 4), since conferences have published it.
+- **The bot API must be switched on** (`BOT_API_ENABLED` and `BOT_API_CURSOR_SECRET`) for the Integrations section to work. It is on in production today; check it is carried over.
+
 ## Email wording the existing organisation keeps
 
 Every organisation that existed before Phase 2 holds its own copy of each platform email, so nothing it sends changed. That includes the reviewer invitation: the platform's invitation now greets the person by name, or with "Hello,", and describes the one-click acceptance (decision D20), but the existing organisation still sends its copy, which begins "Dear Professor,". To take the new wording after cutover, remove that organisation's copy of `reviewer.invitation`, or edit it.
