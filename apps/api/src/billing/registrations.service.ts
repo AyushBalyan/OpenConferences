@@ -449,6 +449,18 @@ export class RegistrationsService {
     const limit = resolveLimit(options.limit);
     const now = new Date();
 
+    // Early rates whose date has passed are ended before the list is read, so
+    // an organiser never sees an early amount that can no longer be paid.
+    const feeSchedule = parseFeeSchedule(conference.feeSchedule);
+    const heldEarly = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) =>
+        tx.registration.findMany({
+          where: { conferenceId, status: 'PENDING', lockedTiming: 'EARLY' },
+        }),
+    );
+    for (const held of heldEarly) await this.releaseEndedEarlyRate(held, feeSchedule, now);
+
     const { rows, summary } = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
       async (tx) => {

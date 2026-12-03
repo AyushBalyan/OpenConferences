@@ -15,6 +15,7 @@ import {
 import { PaymentProviderRegistry } from '../../src/billing/payment-provider.registry.ts';
 import { REDIS_CLIENT } from '../../src/redis/redis.module.ts';
 import { InvoicesService } from '../../src/billing/invoices.service.ts';
+import { RegistrationsService } from '../../src/billing/registrations.service.ts';
 import { ensureNotificationTemplates } from '../helpers/notifications';
 
 const config = getConfig();
@@ -364,6 +365,19 @@ describe('The early rate ends at its date', () => {
     expect(rest.amountMinor).toBe(REGULAR - EARLY);
     await complete(rest.orderId);
     expect((await stored(paperId)).status).toBe('PAID');
+  });
+
+  it('ends it when the organisers read their list, so no early amount is shown as due', async () => {
+    await setConferenceEarlyDate(FUTURE);
+    const paperId = await acceptedPaper('Seen in the list');
+    await startPayment(paperId);
+    await setConferenceEarlyDate(PAST);
+
+    const list = await app
+      .get(RegistrationsService)
+      .listRegistrations(authorId, confId, ['ORGANIZER'], { limit: 100 });
+    const row = list.data.find((item) => item.paperId === paperId);
+    expect(row).toMatchObject({ status: 'PENDING', lockedTiming: null, amountDueMinor: 0 });
   });
 
   it('leaves a registration paid at the early rate before the date as it is', async () => {
