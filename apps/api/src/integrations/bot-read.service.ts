@@ -612,6 +612,8 @@ export class BotReadService {
       p.conferenceId,
       AUTHORIZER_ROLES,
       q,
+      // A key with a read scope changes nothing, so it does not end early rates.
+      true,
     );
     // Postal addresses and tax ids are not part of this scope.
     return {
