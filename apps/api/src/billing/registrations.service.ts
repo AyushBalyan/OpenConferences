@@ -439,6 +439,8 @@ export class RegistrationsService {
     options: CursorPaginationOptions &
       RegistrationListFilterOptions &
       RegistrationListSortOptions = {},
+    /** A reader that may not change anything, such as an integration key, sets this. */
+    readOnly = false,
   ) {
     if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to list registrations');
@@ -451,15 +453,17 @@ export class RegistrationsService {
 
     // Early rates whose date has passed are ended before the list is read, so
     // an organiser never sees an early amount that can no longer be paid.
-    const feeSchedule = parseFeeSchedule(conference.feeSchedule);
-    const heldEarly = await withTenantContext(
-      { userId, conferenceId, organizationId: conference.organizationId },
-      async (tx) =>
-        tx.registration.findMany({
-          where: { conferenceId, status: 'PENDING', lockedTiming: 'EARLY' },
-        }),
-    );
-    for (const held of heldEarly) await this.releaseEndedEarlyRate(held, feeSchedule, now);
+    if (!readOnly) {
+      const feeSchedule = parseFeeSchedule(conference.feeSchedule);
+      const heldEarly = await withTenantContext(
+        { userId, conferenceId, organizationId: conference.organizationId },
+        async (tx) =>
+          tx.registration.findMany({
+            where: { conferenceId, status: 'PENDING', lockedTiming: 'EARLY' },
+          }),
+      );
+      for (const held of heldEarly) await this.releaseEndedEarlyRate(held, feeSchedule, now);
+    }
 
     const { rows, summary } = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
