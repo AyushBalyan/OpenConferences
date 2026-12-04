@@ -625,6 +625,24 @@
   background: var(--surface);
   color: var(--ink);
 }
+/*
+ * A modal is never taller than the screen. Its heading and its buttons stay
+ * put and what is between them scrolls.
+ */
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--space-4));
+}
+.modal > .panelHead,
+.modal > .modalActions {
+  flex: none;
+}
+.modal > .panelBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .modal::backdrop {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }

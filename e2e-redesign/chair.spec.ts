@@ -178,7 +178,9 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
   await bar.getByRole('button', { name: 'Review and confirm' }).click();
   const confirm = page.getByRole('dialog', { name: 'Confirm these assignments' });
   await expect(confirm.getByText('Rosa Pereira')).toBeVisible();
-  await expect(confirm.getByText(/2 papers now, 3 after/)).toBeVisible();
+  await expect(
+    confirm.getByText('Has 2 papers to review. This gives them 1 more, 3 in all.'),
+  ).toBeVisible();
   await confirm.getByRole('button', { name: 'Assign 1 paper' }).click();
   await expect(
     page.getByText(/1 paper is assigned, and 1 reviewer has been emailed/),

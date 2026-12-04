@@ -113,11 +113,29 @@ export function removeFromDraft(
 export interface DraftGroup {
   reviewerUserId: string;
   reviewerName: string;
+  /** Their address, to tell two people of one name apart. Null when the list does not have them. */
+  reviewerEmail: string | null;
   /** Papers the reviewer holds now, and would hold once the draft is confirmed. */
   before: number;
   after: number;
   overdue: number;
   items: DraftItem[];
+}
+
+/**
+ * A reviewer's load in words, before and after the draft: "Has 3 papers to
+ * review. This gives them 1 more, 4 in all."
+ */
+export function workloadWords(before: number, after: number): string {
+  const added = after - before;
+  const has =
+    before === 0
+      ? 'Has no papers to review yet.'
+      : `Has ${before} ${before === 1 ? 'paper' : 'papers'} to review.`;
+  if (added <= 0) return has;
+  return before === 0
+    ? `${has} This gives them ${added}.`
+    : `${has} This gives them ${added} more, ${after} in all.`;
 }
 
 /** The draft by reviewer, with each reviewer's number of papers before and after. */
@@ -131,6 +149,7 @@ export function groupDraft(
     const group = groups.get(item.reviewerUserId) ?? {
       reviewerUserId: item.reviewerUserId,
       reviewerName: item.reviewerName,
+      reviewerEmail: known?.email ?? null,
       before: known?.assigned ?? 0,
       after: known?.assigned ?? 0,
       overdue: known?.overdue ?? 0,
