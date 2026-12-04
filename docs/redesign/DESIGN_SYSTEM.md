@@ -11,7 +11,7 @@ Sections are added as each Phase 3 card is agreed:
 
 Agreed with the owner on 2026-11-30 (card P3-2). The sheet as approved is on the "Design system" page of the Redesign Directions canvas.
 
-A token is a name for a colour, a size or a corner. Screens use the names, never the values. That is what lets one layout appear in two visual styles and six themes (decision D9).
+A token is a name for a colour, a size or a corner. Screens use the names, never the values. That is what lets one layout appear in two visual styles and seven themes (decision D9).
 
 ### Where they live
 
@@ -31,13 +31,13 @@ In CSS a role is written in lower case with hyphens: `ink2` is `var(--ink-2)`, `
 | Style         | Themes                         | Starts on |
 | ------------- | ------------------------------ | --------- |
 | Colour blocks | Classic, Lighter, Pastel, Dark | Classic   |
-| Ink and line  | Paper, Slate                   | Paper     |
+| Ink and line  | Paper, Slate, Forest           | Paper     |
 
 A new conference starts on Colour blocks, Classic.
 
 ### Colour roles
 
-Every role has a value in each of the six themes. The values are in `themes.ts`; this table says what each role is for.
+Every role has a value in each of the seven themes. The values are in `themes.ts`; this table says what each role is for.
 
 | Role                                          | Used for                                                                                |
 | --------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -69,10 +69,11 @@ Three notes on the status colours:
 - **Late** reuses the Decisions orange and **Good** reuses the Registration green in Colour blocks.
 - **In Ink and line, status is not carried by colour.** Good and Late use the ink colour on a pale tint, so the wording and an icon carry the meaning.
 - **In Paper and Slate the accent is already red.** Danger is a darker or lighter red there and always comes with its wording.
+- **Forest is the one Ink and line theme with colour in its actions.** Main buttons and links are forest green, the accent a darker green, and attention is bronze.
 
 ### Readable text
 
-Every pair where text of one role sits on another must reach a contrast of 4.5 to 1 in every theme. The pairs are listed in `TEXT_ON_BACKGROUND` in `themes.ts`, and the test checks all of them in all six themes. A new role that carries text, or a changed value, must pass the same test.
+Every pair where text of one role sits on another must reach a contrast of 4.5 to 1 in every theme. The pairs are listed in `TEXT_ON_BACKGROUND` in `themes.ts`, and the test checks all of them in all seven themes. A new role that carries text, or a changed value, must pass the same test.
 
 ### Brand colour
 

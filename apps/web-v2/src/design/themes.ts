@@ -9,7 +9,15 @@
 export const STYLE_KEYS = ['blocks', 'ink'] as const;
 export type StyleKey = (typeof STYLE_KEYS)[number];
 
-export const THEME_KEYS = ['classic', 'lighter', 'pastel', 'dark', 'paper', 'slate'] as const;
+export const THEME_KEYS = [
+  'classic',
+  'lighter',
+  'pastel',
+  'dark',
+  'paper',
+  'slate',
+  'forest',
+] as const;
 export type ThemeKey = (typeof THEME_KEYS)[number];
 
 /** One value per colour role. The comments say what each role is used for. */
@@ -271,6 +279,40 @@ export const THEMES: Record<ThemeKey, Theme> = {
       sectionReviews: '#7C858F',
       sectionDecisions: '#7C858F',
       sectionRegistration: '#7C858F',
+    },
+  },
+  forest: {
+    name: 'Forest',
+    style: 'ink',
+    dark: false,
+    colours: {
+      page: '#F3F6F5',
+      surface: '#FFFFFF',
+      ink: '#18211F',
+      ink2: '#3D4946',
+      ink3: '#5C6764',
+      line: '#D9DFDD',
+      accent: '#0B3934',
+      onAccent: '#FFFFFF',
+      action: '#155D51',
+      onAction: '#FFFFFF',
+      actionText: '#155D51',
+      actionTint: '#E6EFEC',
+      attention: '#9A603D',
+      onAttention: '#FFFFFF',
+      attentionSoft: '#F6ECE4',
+      goodText: '#155D51',
+      goodTint: '#DDEEE9',
+      lateText: '#7A4526',
+      lateTint: '#F6E6DA',
+      danger: '#A3312A',
+      onDanger: '#FFFFFF',
+      dangerText: '#962B24',
+      dangerTint: '#F9E3E0',
+      sectionSubmissions: '#316B84',
+      sectionReviews: '#155D51',
+      sectionDecisions: '#9A603D',
+      sectionRegistration: '#5C6764',
     },
   },
 };
