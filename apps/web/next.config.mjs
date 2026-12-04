@@ -27,6 +27,17 @@ if (process.env.SKIP_ENV_FILE !== 'true') {
   loadSharedEnv(path.join(__dirname, '.env.local'));
 }
 
+const CONFERENCE_REDIRECTS = [
+  ['settings', 'settings/phases'],
+  ['student-verifications', 'registrations/verifications'],
+  ['members', 'members/organisers'],
+  ['members/directory', 'members/organisers'],
+  ['registrations', 'registrations/all'],
+  ['reviews/coi', 'reviews/coi/declare'],
+  ['reviews/assignments', 'reviews/assignments/current'],
+  ['reviews/decisions', 'reviews/decisions/pending'],
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
@@ -34,6 +45,16 @@ const nextConfig = {
   // Invitation/authentication query strings can contain bearer credentials.
   logging: { incomingRequests: false },
   outputFileTracingRoot: new URL('../../', import.meta.url).pathname,
+  // Addresses that only lead on to a sub-tab. Sending people on from here
+  // costs no function call; the pages of the same name stay as a fallback.
+  async redirects() {
+    const base = '/dashboard/conferences/:id';
+    return CONFERENCE_REDIRECTS.map(([from, to]) => ({
+      source: `${base}/${from}`,
+      destination: `${base}/${to}`,
+      permanent: false,
+    }));
+  },
 };
 
 export default nextConfig;
