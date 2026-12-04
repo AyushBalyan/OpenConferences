@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { currentRequestMetrics } from './request-metrics.js';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -100,17 +101,32 @@ export async function withTenantContext<T>(
     readOnly?: boolean;
   },
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    if (options?.readOnly) {
-      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      await tx.$executeRaw`SET LOCAL statement_timeout = '3s'`;
-    }
-    await applyTenantGucs(tx, ctx);
-    return fn(tx);
-  }, options);
+  // Timings for the request's Server-Timing header. Nothing about the queries is recorded.
+  const metrics = currentRequestMetrics();
+  const asked = metrics ? performance.now() : 0;
+  let began = 0;
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (metrics) {
+        began = performance.now();
+        metrics.transactions += 1;
+        metrics.waitMs += began - asked;
+      }
+      if (options?.readOnly) {
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+        await tx.$executeRaw`SET LOCAL statement_timeout = '3s'`;
+      }
+      await applyTenantGucs(tx, ctx);
+      return fn(tx);
+    }, options);
+  } finally {
+    if (metrics && began) metrics.dbMs += performance.now() - began;
+  }
 }
 
 export { PrismaClient, Prisma };
+export { currentRequestMetrics, runWithRequestMetrics } from './request-metrics.js';
+export type { RequestMetrics } from './request-metrics.js';
 export { generateId } from './id.js';
 export { conferenceCodePrefix, generateSubmissionNumber } from './submission-number.js';
 export { rollupOutreachCampaignCounts } from './outreach-rollup.js';
