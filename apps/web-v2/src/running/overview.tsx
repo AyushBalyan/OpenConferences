@@ -4,13 +4,19 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   Badge,
+  BarList,
+  ColumnChart,
   Illustration,
   Message,
   OverviewHeader,
   SectionCard,
+  SegmentBar,
   SelectField,
+  Stat,
+  type ChartTone,
 } from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
+import { percent, submissionColumns } from '@/lib/overview-charts';
 import { phaseName, phaseStates } from '@/lib/phases';
 import { money } from '@/lib/registration';
 import { formatDay } from '@/lib/submit-link';
@@ -21,12 +27,13 @@ import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 
-const OUTCOME_WORDS: Record<string, string> = {
-  ACCEPT: 'Accepted',
-  REJECT: 'Not accepted',
-  MINOR_REVISION: 'Minor revision',
-  MAJOR_REVISION: 'Major revision',
-};
+/** Decisions in the order they are drawn, from accepted to not accepted. */
+const OUTCOMES: ReadonlyArray<{ outcome: string; label: string; tone: ChartTone }> = [
+  { outcome: 'ACCEPT', label: 'Accepted', tone: 'strong' },
+  { outcome: 'MINOR_REVISION', label: 'Minor revision', tone: 'medium' },
+  { outcome: 'MAJOR_REVISION', label: 'Major revision', tone: 'light' },
+  { outcome: 'REJECT', label: 'Not accepted', tone: 'muted' },
+];
 
 /** One thing that needs somebody's attention, as a link to where it is handled. */
 function Attention({
@@ -48,15 +55,6 @@ function Attention({
         {detail ? <span className={styles.attentionDetail}>{detail}</span> : null}
       </span>
     </Link>
-  );
-}
-
-function Figure({ value, label }: { value: string | number; label: string }) {
-  return (
-    <div className={flow.fact}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
 
@@ -136,7 +134,11 @@ export function Overview() {
   ].filter((item) => item.count > 0);
 
   const { submissions, reviews, decisions } = figures;
-  const inFlight = reviews.assigned - reviews.submitted;
+  const submitted = submissionColumns(submissions.byDay);
+  const outcomeCount = (outcome: string) =>
+    decisions.byOutcome.find((item) => item.outcome === outcome)?.count ?? 0;
+  const knownOutcomes = OUTCOMES.reduce((sum, item) => sum + outcomeCount(item.outcome), 0);
+  const leftOut = submissions.excluded.draft + submissions.excluded.withdrawn;
 
   return (
     <div className={shell.column}>
@@ -185,7 +187,11 @@ export function Overview() {
         </Message>
       )}
 
-      <SectionCard title="Needs attention">
+      <SectionCard
+        title="Needs attention"
+        text="What is waiting for somebody. Each one opens the place where it is dealt with."
+        illustration={attention.length === 0 ? 'allDone' : undefined}
+      >
         {attention.length === 0 ? (
           <p className={shell.text}>Nothing is waiting on you right now.</p>
         ) : (
@@ -197,36 +203,153 @@ export function Overview() {
         )}
       </SectionCard>
 
-      <SectionCard title="Review figures">
-        <dl className={flow.facts}>
-          <Figure value={submissions.total} label="Papers submitted" />
-          <Figure value={reviews.assigned} label="Reviews assigned" />
-          <Figure value={reviews.submitted} label="Reviews in" />
-          <Figure value={inFlight > 0 ? inFlight : 0} label="Still to come" />
-          <Figure value={reviews.overdue} label="Overdue" />
-          <Figure value={decisions.total} label="Papers decided" />
-        </dl>
-        {decisions.total > 0 ? (
-          <div className={flow.row}>
-            {decisions.byOutcome
-              .filter((item) => item.count > 0)
-              .map((item) => (
-                <Badge key={item.outcome}>
-                  {OUTCOME_WORDS[item.outcome] ?? item.outcome}: {item.count}
-                </Badge>
-              ))}
+      <div className={styles.overviewGrid}>
+        <SectionCard
+          title="Submissions"
+          text={
+            submitted.by === 'week'
+              ? 'Papers that came in, week by week.'
+              : 'Papers that came in, day by day.'
+          }
+          mark="submissions"
+          illustration="paperSubmitted"
+        >
+          <Stat
+            value={submissions.total}
+            label="Papers submitted"
+            note={
+              leftOut > 0
+                ? `Not counted: ${submissions.excluded.draft} in draft, ${submissions.excluded.withdrawn} withdrawn.`
+                : undefined
+            }
+          />
+          {submitted.columns.length === 1 ? (
+            <p className={flow.small}>All of them came in on {submitted.columns[0]?.label}.</p>
+          ) : submitted.columns.length > 1 ? (
+            <ColumnChart
+              label={`Papers submitted by ${submitted.by}`}
+              columns={submitted.columns}
+              unit={['paper', 'papers']}
+            />
+          ) : (
+            <p className={flow.small}>No paper has been submitted yet.</p>
+          )}
+        </SectionCard>
+
+        <SectionCard
+          title="Reviews"
+          text="How far the reviewers are with the papers they were given."
+          mark="reviews"
+          illustration="reviewSubmitted"
+        >
+          <div className={styles.statRow}>
+            <Stat
+              value={`${reviews.submitted} of ${reviews.assigned}`}
+              label="Reviews in"
+              note={
+                reviews.assigned > 0
+                  ? `${percent(reviews.submitted, reviews.assigned)} of the reviews assigned.`
+                  : 'No review has been assigned yet.'
+              }
+            />
+            {reviews.overdue > 0 ? (
+              <Link href={`${base}/reviews?queue=OVERDUE`} className={styles.statLink}>
+                <Badge tone="late">{reviews.overdue} overdue</Badge>
+              </Link>
+            ) : null}
           </div>
+          {reviews.assigned > 0 ? (
+            <SegmentBar
+              label="Reviews by how far they are"
+              parts={[
+                { label: 'In', count: reviews.submitted, tone: 'strong' },
+                { label: 'Started, not sent', count: reviews.draft, tone: 'medium' },
+                { label: 'Not started', count: reviews.notStarted, tone: 'light' },
+                ...(reviews.closedIncomplete > 0
+                  ? [
+                      {
+                        label: 'Closed unfinished',
+                        count: reviews.closedIncomplete,
+                        tone: 'muted' as const,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : null}
+          {reviews.reviewerLoad.length > 0 ? (
+            <div className={styles.sub}>
+              <h3 className={styles.subTitle}>Reviewers with the most papers</h3>
+              <BarList
+                label="Reviewers with the most papers"
+                rows={reviews.reviewerLoad
+                  .slice(0, 5)
+                  .map((row) => ({ label: row.name, count: row.count }))}
+              />
+            </div>
+          ) : null}
+        </SectionCard>
+
+        <SectionCard
+          title="Decisions"
+          text="What has been decided so far, by outcome."
+          mark="decisions"
+          illustration="decisionsSent"
+        >
+          <div className={styles.statRow}>
+            <Stat
+              value={`${decisions.total} of ${submissions.total}`}
+              label="Papers decided"
+              note={
+                submissions.total > 0
+                  ? `${percent(decisions.total, submissions.total)} of the papers submitted.`
+                  : undefined
+              }
+            />
+            {decisions.total > 0 ? (
+              <Stat
+                value={`${Math.round(decisions.acceptRate * 100)}%`}
+                label="Accepted"
+                note="Of the papers decided."
+              />
+            ) : null}
+          </div>
+          {decisions.total > 0 ? (
+            <SegmentBar
+              label="Decisions by outcome"
+              parts={[
+                ...OUTCOMES.map((item) => ({
+                  label: item.label,
+                  count: outcomeCount(item.outcome),
+                  tone: item.tone,
+                })),
+                ...(decisions.total > knownOutcomes
+                  ? [
+                      {
+                        label: 'Other',
+                        count: decisions.total - knownOutcomes,
+                        tone: 'muted' as const,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : (
+            <p className={flow.small}>No decision has been recorded yet.</p>
+          )}
+        </SectionCard>
+
+        {conference.modules.registration === true &&
+        conference.myRoles.some((role) =>
+          (RUNS_CONFERENCE as ReadonlyArray<string>).includes(role),
+        ) ? (
+          <Money conferenceId={conference.id} base={base} />
         ) : null}
-        <p className={flow.small}>
-          Counts the newest review cycle of each paper. Drafts and withdrawn papers are left out.
-        </p>
-      </SectionCard>
-      {conference.modules.registration === true &&
-      conference.myRoles.some((role) =>
-        (RUNS_CONFERENCE as ReadonlyArray<string>).includes(role),
-      ) ? (
-        <Money conferenceId={conference.id} base={base} />
-      ) : null}
+      </div>
+      <p className={flow.small}>
+        Reviews and decisions count the newest review cycle of each paper. Drafts and withdrawn
+        papers are left out.
+      </p>
     </div>
   );
 }
@@ -273,20 +396,48 @@ function Money({ conferenceId, base }: { conferenceId: string; base: string }) {
     },
   ].filter((item) => item.count > 0);
 
+  const otherRegistrations = registrations.total - registrations.paid - registrations.unpaid;
   return (
-    <SectionCard title="Registration and money">
-      <dl className={flow.facts}>
-        <Figure value={registrations.total} label="Registrations" />
-        <Figure value={registrations.paid} label="Paid" />
-        <Figure value={overview.unpaidAccepted} label="Accepted papers not paid" />
-        <Figure value={money(report.revenueMinor, report.currency)} label="Net receipts" />
-        {conversion ? (
-          <>
-            <Figure value={money(conversion.capturedMinor, report.currency)} label="Received" />
-            <Figure value={money(conversion.refundedMinor, report.currency)} label="Refunded" />
-          </>
-        ) : null}
-      </dl>
+    <SectionCard
+      title="Registration and money"
+      text="Who has paid, and what has been received."
+      mark="registration"
+      illustration="paymentReceived"
+    >
+      <div className={styles.statRow}>
+        <Stat
+          value={money(report.revenueMinor, report.currency)}
+          label="Net receipts"
+          note={
+            conversion
+              ? `${money(conversion.capturedMinor, report.currency)} received, ${money(conversion.refundedMinor, report.currency)} refunded.`
+              : undefined
+          }
+        />
+        <Stat
+          value={`${registrations.paid} of ${registrations.total}`}
+          label="Registrations paid"
+          note={
+            overview.unpaidAccepted > 0
+              ? `${overview.unpaidAccepted} accepted ${overview.unpaidAccepted === 1 ? 'paper has' : 'papers have'} not paid.`
+              : undefined
+          }
+        />
+      </div>
+      {registrations.total > 0 ? (
+        <SegmentBar
+          label="Registrations by payment"
+          parts={[
+            { label: 'Paid', count: registrations.paid, tone: 'strong' },
+            { label: 'Not paid yet', count: registrations.unpaid, tone: 'light' },
+            ...(otherRegistrations > 0
+              ? [{ label: 'Other', count: otherRegistrations, tone: 'muted' as const }]
+              : []),
+          ]}
+        />
+      ) : (
+        <p className={flow.small}>Nobody has registered yet.</p>
+      )}
       {reports.length > 1 ? (
         <SelectField
           label="Show money in"

@@ -195,17 +195,20 @@ export const ILLUSTRATION_NAMES = Object.keys(DRAWINGS) as IllustrationName[];
 export function Illustration({
   name,
   decorative = true,
+  small = false,
 }: {
   name: IllustrationName;
+  /** Two thirds of the size, for the corner of a card. */
+  small?: boolean;
   /** An illustration beside text that says the same thing is hidden from screen readers. */
   decorative?: boolean;
 }) {
   const drawing = DRAWINGS[name];
   return (
     <svg
-      className={styles.illustration}
-      width="120"
-      height="96"
+      className={small ? `${styles.illustration} ${styles.illustrationSmall}` : styles.illustration}
+      width={small ? 80 : 120}
+      height={small ? 64 : 96}
       viewBox="0 0 120 96"
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': drawing.label })}
     >
