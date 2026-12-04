@@ -220,6 +220,21 @@ describe('Tenancy & RBAC integration', () => {
     expect(response.body.data[0].slug).toBe('main');
   });
 
+  it('spends two transactions on a simple conference list, not five', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/conferences/${confAId}/tracks`)
+      .set('Cookie', organizerCookie)
+      .expect(200);
+
+    // One for the permission check, which also reads the conference, and one
+    // for the list. The conference is not read again by the service.
+    const transactions = /db;dur=[\d.]+;desc="(\d+) transactions"/.exec(
+      response.headers['server-timing'] ?? '',
+    );
+    expect(transactions?.[1]).toBeDefined();
+    expect(Number(transactions?.[1])).toBeLessThanOrEqual(2);
+  });
+
   it('organizer can update settings with MFA', async () => {
     const opens = new Date(Date.now() + 86400000).toISOString();
     const closes = new Date(Date.now() + 86400000 * 30).toISOString();
