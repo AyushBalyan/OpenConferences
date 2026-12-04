@@ -263,6 +263,7 @@
   border-bottom: 1px solid var(--line);
 }
 .tab {
+  position: relative;
   min-height: var(--min-target);
   padding: 0;
   border: 0;
@@ -274,9 +275,22 @@
   cursor: pointer;
 }
 .tab[aria-selected='true'] {
-  border-bottom-color: var(--action);
   color: var(--ink);
   font-weight: var(--weight-strong);
+}
+/* The line under the current tab, drawn apart from the border so it can grow in. */
+.tab::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 3px;
+  background: var(--action);
+  transform: scaleX(0);
+}
+.tab[aria-selected='true']::after {
+  transform: scaleX(1);
 }
 
 /* Cards and headers */
@@ -560,9 +574,26 @@
 
 /* Menu */
 .nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+/* The one highlight of the menu. It moves to the current item. */
+.navGlider {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-radius: var(--radius-field);
+  background: var(--accent);
+  pointer-events: none;
+}
+.nav[data-glide='on'] .navItem {
+  position: relative;
+}
+.nav[data-glide='on'] .navItem[aria-current='page'] {
+  background: transparent;
 }
 .navItem {
   display: flex;
@@ -940,13 +971,27 @@
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    transform: translateX(40px);
   }
 }
 @keyframes popIn {
   from {
     opacity: 0;
     transform: scale(0.97);
+  }
+}
+@keyframes titleRise {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(45%);
+  }
+  to {
+    clip-path: inset(0 0 -20% 0);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
   }
 }
 @keyframes growAcross {
@@ -976,8 +1021,77 @@
       transform var(--dur-quick) var(--ease);
   }
   .button:active:not(:disabled),
-  .chip:active {
+  .chip:active,
+  .switchOption:active {
     transform: scale(0.97);
+  }
+  .navItem:active {
+    transform: scale(0.985);
+  }
+  .navGlider {
+    transition:
+      transform var(--dur-enter) var(--ease),
+      height var(--dur-enter) var(--ease);
+  }
+  /* The words change colour as slowly as the highlight travels, so they stay readable on the way. */
+  .nav[data-glide='on'] .navItem {
+    transition-duration: var(--dur-enter);
+  }
+  .tab::after {
+    transition: transform var(--dur-enter) var(--ease);
+  }
+  /* A screen's title comes up from behind its own baseline. */
+  .pageTitle,
+  .overviewTitle {
+    animation: titleRise var(--dur-enter) var(--ease) backwards;
+  }
+  .pageLead {
+    animation: fadeIn var(--dur-enter) var(--ease) backwards;
+    animation-delay: 120ms;
+  }
+  /* The rows of a list arrive one after another, the first ten of them. */
+  .list tbody tr {
+    animation: rise var(--dur-enter) var(--ease) backwards;
+    animation-delay: 270ms;
+  }
+  .list tbody tr:nth-child(1) {
+    animation-delay: 60ms;
+  }
+  .list tbody tr:nth-child(2) {
+    animation-delay: 90ms;
+  }
+  .list tbody tr:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .list tbody tr:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .list tbody tr:nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .list tbody tr:nth-child(6) {
+    animation-delay: 210ms;
+  }
+  .list tbody tr:nth-child(7) {
+    animation-delay: 240ms;
+  }
+  /* What is inside a panel or a modal follows it in, a little later. */
+  .panelBody > *,
+  .modalActions {
+    animation: rise var(--dur-enter) var(--ease) backwards;
+    animation-delay: 120ms;
+  }
+  .panelBody > :nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .panelBody > :nth-child(3) {
+    animation-delay: 200ms;
+  }
+  .panelBody > :nth-child(n + 4) {
+    animation-delay: 240ms;
+  }
+  .modal[open]::backdrop {
+    animation: fadeIn var(--dur-enter) var(--ease) backwards;
   }
   /* Cards arrive from just below. `backwards` leaves no transform behind once they are in. */
   .card,
