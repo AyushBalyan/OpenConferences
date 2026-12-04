@@ -1,0 +1,61 @@
+# Performance baseline
+
+How long the live site takes, measured, and what each change did to it. No ids or participant data are recorded here.
+
+## How it is measured
+
+| What                         | How                                                                                                                                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tab, as a person sees it   | Paste `infra/perf/browser-timings.js` into the browser console on the live site, click through the tabs, run `copy(fresiPerf.report())`                                                                                            |
+| The server's share of a call | The `Server-Timing` header on every API response: `conn` (waiting for a database connection), `db` (time in transactions, with their count), `app` (whole time on the server). The snippet reads it                                |
+| Hosting, from outside        | `curl -sI` a tab twice and read `x-vercel-cache` and `x-vercel-id`                                                                                                                                                                 |
+| One query                    | `infra/perf/local-perf-db.sh prepare`, then `explain`: a local database filled with invented data to about the size of a busy conference (300 papers, 900 reviews, 3,600 updates, 1,862 members), timed as the API's database role |
+
+## 4 December 2026, before any change
+
+### In production, from the browser
+
+| Tab                                               | Time to settle | Where it went                                               |
+| ------------------------------------------------- | -------------- | ----------------------------------------------------------- |
+| Reviews › Bidding, first click                    | 10.5s          | The route request alone (function cold start)               |
+| Decisions › Pending                               | 4.4s           | 14 calls; slowest 2.0s; three lists fetched page after page |
+| Assignments                                       | 3.5s           | 11 calls; papers in three pages in a row (1.2s, 0.9s, 0.6s) |
+| Overview, full page load                          | 2.9s           | Code ready at 1.2s, data by 2.0s, unread count until 2.9s   |
+| Decisions › Recorded                              | 2.9s           | Members in five pages in a row; unread count 1.5s           |
+| Paper detail                                      | 2.0s           | Six calls one after another                                 |
+| Analytics                                         | 1.6s           | One call, 1.2s                                              |
+| Submissions, Registrations, Tracks, Notifications | 1.0–1.3s       | Route 0.3s, one or two calls of 0.2–0.6s                    |
+
+Single calls: the simplest took 160–190 ms, of which about 80 ms is network. The unread count took 1.5–2.0s. The same `rounds` request took 1.0s while four others ran and 0.25s alone.
+
+### Hosting, from outside
+
+- Every `/dashboard/conferences/[id]/…` route: `x-vercel-cache: MISS`, served Mumbai edge → Washington function, 0.31–0.48s warm.
+- `/dashboard`: prerendered, served from the Mumbai edge in about 0.3s.
+- API health check on an open connection: 80 ms. With one database query and a Redis ping: 85 ms.
+
+### One query, locally, as the API's role
+
+| Statement                                | Time     | Permission-function calls |
+| ---------------------------------------- | -------- | ------------------------- |
+| Unread count                             | 1,835 ms | about 10,700              |
+| Every paper of the conference (300 rows) | 65 ms    |                           |
+| Every assignment (900 rows)              | 177 ms   |                           |
+| Every review (900 rows)                  | 178 ms   |                           |
+
+The local unread count matches production's 1.5–2.0s, so the local database is a fair stand-in.
+
+**What costs the time is the number of calls, not what each one scans.** Row-security rules call helper functions once per row. Making those functions use the membership index changed the unread count from 1,835 ms to 1,676 ms. Evaluating the rule once per statement changed it to 20 ms:
+
+| Statement        | Per row (today) | Once per statement | Faster by |
+| ---------------- | --------------- | ------------------ | --------- |
+| Unread count     | 1,835 ms        | 20 ms              | 90 times  |
+| Every paper      | 65 ms           | 0.9 ms             | 70 times  |
+| Every assignment | 177 ms          | 0.8 ms             | 220 times |
+| Every review     | 178 ms          | 0.8 ms             | 220 times |
+
+Both trials were run inside a transaction that was rolled back; nothing was changed.
+
+## After each stage
+
+Results are added here as each stage of the plan is deployed.

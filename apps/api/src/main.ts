@@ -7,6 +7,7 @@ import { assertSafeDatabaseRole } from '@openconferences/db';
 import { AppModule } from './app.module';
 import { initSentry } from './common/sentry';
 import { apiCorsOptions } from './common/cors';
+import { serverTiming } from './common/server-timing';
 
 async function bootstrap(): Promise<void> {
   // Plain console before Nest logger exists — visible in Coolify docker logs during hangs.
@@ -34,6 +35,8 @@ async function bootstrap(): Promise<void> {
     .filter(Boolean);
   if (trustedProxies?.length) app.set('trust proxy', trustedProxies);
 
+  // First, so the time it reports covers everything else the request does.
+  app.use(serverTiming(config.api.corsOrigins));
   app.use(helmet());
   app.enableCors(apiCorsOptions(config.api.corsOrigins));
 
