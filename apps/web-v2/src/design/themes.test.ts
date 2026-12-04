@@ -86,6 +86,19 @@ describe('token stylesheet', () => {
     expect(css).toContain('--min-target: 44px;');
   });
 
+  it('defines how things move', () => {
+    expect(css).toContain('--ease: cubic-bezier(0.22, 1, 0.36, 1);');
+    expect(css).toContain('--dur-quick: 160ms;');
+    expect(css).toContain('--dur-enter: 450ms;');
+    expect(css).toContain('--dur-grow: 800ms;');
+  });
+
+  it('gives every style a card shadow, and only Soft a real one', () => {
+    expect(STYLES.blocks.cardShadow).toBe('none');
+    expect(STYLES.ink.cardShadow).toBe('none');
+    expect(STYLES.soft.cardShadow).toContain('var(--ink)');
+  });
+
   it('tells the browser which themes are dark', () => {
     expect(css).toMatch(/\[data-theme='dark'\] \{\n {2}color-scheme: dark;/);
     expect(css).toMatch(/\[data-theme='classic'\] \{\n {2}color-scheme: light;/);

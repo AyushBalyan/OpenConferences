@@ -24,6 +24,7 @@ type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 const STYLES = [
   { key: 'blocks', name: 'Colour blocks', what: 'Filled panels and strong colour.' },
   { key: 'ink', name: 'Ink and line', what: 'Fine lines on a quiet page.' },
+  { key: 'soft', name: 'Soft', what: 'Rounded cards, gentle shadows and a calm green.' },
 ] as const;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 

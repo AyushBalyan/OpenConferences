@@ -4,6 +4,7 @@ import { DEFAULT_THEME, THEMES, tokenCss } from '@/design/themes';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/urbanist';
 import './globals.css';
 
 export const metadata: Metadata = {
