@@ -11,7 +11,7 @@ Sections are added as each Phase 3 card is agreed:
 
 Agreed with the owner on 2026-11-30 (card P3-2). The sheet as approved is on the "Design system" page of the Redesign Directions canvas.
 
-A token is a name for a colour, a size or a corner. Screens use the names, never the values. That is what lets one layout appear in two visual styles and seven themes (decision D9).
+A token is a name for a colour, a size or a corner. Screens use the names, never the values. That is what lets one layout appear in three visual styles and nine themes (decision D9).
 
 ### Where they live
 
@@ -32,12 +32,13 @@ In CSS a role is written in lower case with hyphens: `ink2` is `var(--ink-2)`, `
 | ------------- | ------------------------------ | --------- |
 | Colour blocks | Classic, Lighter, Pastel, Dark | Classic   |
 | Ink and line  | Paper, Slate, Forest           | Paper     |
+| Soft          | Sage, Sage night               | Sage      |
 
 A new conference starts on Colour blocks, Classic.
 
 ### Colour roles
 
-Every role has a value in each of the seven themes. The values are in `themes.ts`; this table says what each role is for.
+Every role has a value in each of the nine themes. The values are in `themes.ts`; this table says what each role is for.
 
 | Role                                          | Used for                                                                                |
 | --------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -73,7 +74,7 @@ Three notes on the status colours:
 
 ### Readable text
 
-Every pair where text of one role sits on another must reach a contrast of 4.5 to 1 in every theme. The pairs are listed in `TEXT_ON_BACKGROUND` in `themes.ts`, and the test checks all of them in all seven themes. A new role that carries text, or a changed value, must pass the same test.
+Every pair where text of one role sits on another must reach a contrast of 4.5 to 1 in every theme. The pairs are listed in `TEXT_ON_BACKGROUND` in `themes.ts`, and the test checks all of them in all nine themes. A new role that carries text, or a changed value, must pass the same test.
 
 ### Brand colour
 
@@ -109,7 +110,7 @@ The fonts are bundled with the app (the `@fontsource-variable` packages), so no 
 
 - One scale for every gap and padding: 4, 8, 12, 16, 20, 24, 32 and 48 pixels (`--space-1` to `--space-8`).
 - Anything that can be pressed is at least 44 pixels tall (`--min-target`).
-- Both are the same in the two styles.
+- Both are the same in every style.
 
 ### Rules
 
@@ -151,7 +152,7 @@ To see every component in every theme, run `pnpm redesign:dev` and open <http://
 | `Illustration`                                 | One of the sixteen drawings                                                                   | Differs by style                                  |
 | `Stat`, `SegmentBar`, `ColumnChart`, `BarList` | Charts: one large figure; a bar split into its parts; columns over time; named rows with bars | Same; corners follow the style                    |
 
-### What differs between the two styles
+### What differs between the styles
 
 Three parts exist once per style. Everything else is one layout that the tokens restyle.
 
@@ -160,6 +161,31 @@ Three parts exist once per style. Everything else is one layout that the tokens 
 | Overview header | A block of the accent colour | A white card with a line round it |
 | Section card    | No border, large corners     | A line round it, small corners    |
 | Illustrations   | Filled shapes                | The same shapes as outlines       |
+
+### Soft, the third style
+
+Added on 2026-12-04 at the owner's request, modelled on the feel of a dashboard the owner likes: rounded, calm and light on its feet. Nothing of that product is used; the typeface is Urbanist, which is open.
+
+- **Shape.** Cards have large corners (20px), controls and fields 12px, chips are pills.
+- **Depth.** Cards have no border. A hairline and a long soft shadow lift them off the page (`--card-shadow`, which is `none` in the other two styles). The shadow is mixed from the theme's ink, so it works in the dark theme too.
+- **Colour.** One green for the accent and for actions, on a cool grey page. Sage is the light theme and Sage night the dark one.
+- **Drawings and filled panels** follow Colour blocks.
+
+### Motion
+
+The same in every style. The values are `MOTION` in `themes.ts`.
+
+| Token         | Value                            | Used for                                 |
+| ------------- | -------------------------------- | ---------------------------------------- |
+| `--ease`      | `cubic-bezier(0.22, 1, 0.36, 1)` | Everything that moves                    |
+| `--dur-quick` | 160ms                            | Hover, press and focus                   |
+| `--dur-enter` | 450ms                            | A card, panel, modal or message arriving |
+| `--dur-grow`  | 800ms                            | A bar or column growing to its value     |
+
+- **Motion is decoration.** It is written only inside `prefers-reduced-motion: no-preference`, so a person who asks their device for less motion sees none, and nothing waits for an animation to finish.
+- **Things arrive from close by:** a card rises 8px, a side panel slides 12px, a modal grows from 97%. The parts of a page arrive top to bottom, 40ms apart.
+- **Nothing loops** except the spinner on a busy button.
+- **An arriving element keeps no transform afterwards** (`backwards`, not `both`), so sticky panels and modals inside it still work.
 
 ### Charts
 

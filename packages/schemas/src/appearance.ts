@@ -14,6 +14,8 @@ export const APPEARANCE_THEMES = {
   paper: { style: 'ink', name: 'Paper' },
   slate: { style: 'ink', name: 'Slate' },
   forest: { style: 'ink', name: 'Forest' },
+  sage: { style: 'soft', name: 'Sage' },
+  sagenight: { style: 'soft', name: 'Sage night' },
 } as const;
 
 export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
@@ -33,7 +35,7 @@ export const appearanceThemeSchema = z.enum(APPEARANCE_THEME_KEYS);
 export const brandColourSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #0F6E6E');
 
 export const appearanceSchema = z.object({
-  style: z.enum(['blocks', 'ink']),
+  style: z.enum(['blocks', 'ink', 'soft']),
   theme: appearanceThemeSchema,
   /** Replaces the accent colour only. Null means the theme's own accent. */
   brandColour: brandColourSchema.nullable(),

@@ -10,6 +10,22 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D24. A third visual style, and motion
+
+**Date:** 2026-12-04
+
+**Decision:** Asked for by the owner. This adds to D9 and replaces nothing in it.
+
+- **A third style, Soft**, beside Colour blocks and Ink and line: large corners, cards lifted by a soft shadow, the open typeface Urbanist, and one green on a cool grey page. It has a light theme, Sage, and a dark one, Sage night.
+- **Motion in every style.** Cards, panels, modals and messages arrive with a short rise; bars and columns grow to their value; hover and press ease. One easing curve and three lengths, as tokens.
+- **Motion is decoration only.** It runs only when the person's device has not asked for less motion, and a test fails if a transition or animation is written outside that condition.
+
+**Why:** The owner wanted the rounded, smooth feel of a dashboard they like. A style is the unit that carries font, corners and depth, so it is added as a style and no existing conference changes its look (D17).
+
+**Rejected:** Reshaping Colour blocks to this look, which would change every conference already on it. Copying the other product's code, drawings or name; only the general feel is followed.
+
+**Consequence:** A style may now set a card shadow. Existing conferences gain motion and nothing else. Details are in `DESIGN_SYSTEM.md` under "Soft, the third style" and "Motion".
+
 ## D23. How Phase 4 is carried out
 
 **Date:** 2026-11-30

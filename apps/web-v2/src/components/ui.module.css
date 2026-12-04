@@ -284,6 +284,7 @@
   border: var(--card-border-width) solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 .cardBody {
   display: flex;
@@ -366,6 +367,7 @@
   border: var(--card-border-width) solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 /*
  * The list is always as tall as its headings and twenty rows, so the page
@@ -448,6 +450,7 @@
   border: var(--card-border-width) solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 .panelHead {
   display: flex;
@@ -921,4 +924,96 @@
 .illustrationSmall {
   width: 80px;
   height: 64px;
+}
+
+/*
+ * Motion. One easing curve and three lengths, from the tokens. Everything here
+ * is decoration: it runs only for people who have not asked their device for
+ * less motion, and nothing depends on it having played.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes growAcross {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes growUp {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .chip,
+  .navItem,
+  .switchOption,
+  .tab,
+  .iconButton,
+  .field,
+  .rowButton {
+    transition:
+      background-color var(--dur-quick) var(--ease),
+      border-color var(--dur-quick) var(--ease),
+      color var(--dur-quick) var(--ease),
+      box-shadow var(--dur-quick) var(--ease),
+      transform var(--dur-quick) var(--ease);
+  }
+  .button:active:not(:disabled),
+  .chip:active {
+    transform: scale(0.97);
+  }
+  /* Cards arrive from just below. `backwards` leaves no transform behind once they are in. */
+  .card,
+  .listBox,
+  .overview,
+  .message {
+    animation: rise var(--dur-enter) var(--ease) backwards;
+  }
+  .panel {
+    animation: slideIn var(--dur-enter) var(--ease) backwards;
+  }
+  .modal[open] {
+    animation: popIn var(--dur-enter) var(--ease) backwards;
+  }
+  /* Bars and columns grow to their value, one after another. */
+  .segment,
+  .barFill {
+    transform-origin: left center;
+    animation: growAcross var(--dur-grow) var(--ease) backwards;
+    animation-delay: 200ms;
+  }
+  .segment:nth-child(2),
+  .barRow:nth-child(2) .barFill {
+    animation-delay: 290ms;
+  }
+  .segment:nth-child(3),
+  .barRow:nth-child(3) .barFill {
+    animation-delay: 380ms;
+  }
+  .segment:nth-child(n + 4),
+  .barRow:nth-child(n + 4) .barFill {
+    animation-delay: 470ms;
+  }
+  .column {
+    transform-origin: center bottom;
+    animation: growUp var(--dur-grow) var(--ease) backwards;
+    animation-delay: 200ms;
+  }
 }
