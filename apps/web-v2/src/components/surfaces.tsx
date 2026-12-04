@@ -190,7 +190,12 @@ export function SidePanel({
     }
     // Slide out first, then tell the owner, who takes the sheet away.
     setLeaving(true);
-    leave.current = setTimeout(() => closeNow.current(), SHEET_LEAVES_MS);
+    leave.current = setTimeout(() => {
+      closeNow.current();
+      // If the owner keeps the sheet after all, it comes back and can be closed again.
+      leave.current = null;
+      setLeaving(false);
+    }, SHEET_LEAVES_MS);
   };
   const closeRef = useRef(close);
   closeRef.current = close;

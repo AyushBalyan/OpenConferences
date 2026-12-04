@@ -138,7 +138,7 @@ async function closeSheet(page: Page) {
   // After a decision is recorded the next paper's sheet opens by itself, so
   // this waits until no sheet is open and none has come back.
   await expect(async () => {
-    if (await close.isVisible()) await close.click();
+    if (await close.isVisible()) await close.click({ timeout: 2000 });
     await expect(scrim).toHaveCount(0, { timeout: 1000 });
     await page.waitForTimeout(400);
     await expect(scrim).toHaveCount(0, { timeout: 100 });
