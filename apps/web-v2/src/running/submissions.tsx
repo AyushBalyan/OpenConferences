@@ -13,6 +13,7 @@ import {
   SidePanel,
   TextField,
   type Column,
+  SheetHeading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
@@ -217,7 +218,7 @@ export function Submissions() {
                   </span>
                 </div>
                 <div>
-                  <span className={flow.strong}>Authors</span>
+                  <SheetHeading>Authors</SheetHeading>
                   <ul className={flow.list}>
                     {authorsOf(open).map((author) => (
                       <li key={author.id}>
@@ -228,6 +229,7 @@ export function Submissions() {
                     ))}
                   </ul>
                 </div>
+                <SheetHeading>Abstract</SheetHeading>
                 <p className={styles.prose}>{open.abstract}</p>
                 {open.keywords.length > 0 ? (
                   <p className={flow.small}>Keywords: {open.keywords.join(', ')}</p>

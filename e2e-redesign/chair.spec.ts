@@ -172,6 +172,8 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
   await page.reload();
   await expect(bar).toContainText('1 assignment in your draft');
 
+  // The sheet covers the page, so it is closed before going on behind it.
+  await page.getByRole('button', { name: 'Close details' }).click();
   // One confirmation, grouped by reviewer, with the count on the button.
   await bar.getByRole('button', { name: 'Review and confirm' }).click();
   const confirm = page.getByRole('dialog', { name: 'Confirm these assignments' });
@@ -311,6 +313,8 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   await expect(row).toContainText('Withdrawn');
   await expect(panel.getByRole('button', { name: 'Invite again' })).toBeVisible();
 
+  // The sheet covers the page, so it is closed before going on behind it.
+  await page.getByRole('button', { name: 'Close details' }).click();
   // Members: everyone in the conference, to look at.
   await page.getByRole('button', { name: 'Members' }).click();
   await expect(page).toHaveURL(/view=members/);

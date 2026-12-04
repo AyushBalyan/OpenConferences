@@ -9,10 +9,6 @@
   flex: 999 1 520px;
   min-width: 0;
 }
-.split > aside {
-  flex: 1 1 320px;
-  max-width: 100%;
-}
 .paper,
 .due {
   display: flex;

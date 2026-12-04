@@ -10,12 +10,14 @@ export type { MessageTone, Toast } from './feedback';
 export {
   Choice,
   FileDrop,
+  OptionCards,
   ProgressBar,
   SelectField,
   TagField,
   TextArea,
   TextField,
 } from './fields';
+export type { OptionCard } from './fields';
 export { Illustration, ILLUSTRATION_NAMES } from './illustrations';
 export type { IllustrationName } from './illustrations';
 export { DataList, LIST_ROWS_SHOWN } from './list';
@@ -27,6 +29,7 @@ export {
   OverviewHeader,
   PageHeader,
   SectionCard,
+  SheetHeading,
   SidePanel,
 } from './surfaces';
 export type { NavEntry } from './surfaces';

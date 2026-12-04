@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { z } from 'zod';
 import type { auditLogEntrySchema } from '@openconferences/schemas';
-import { DataList, EmptyState, Message, SidePanel, type Column } from '@/components';
+import { DataList, EmptyState, Message, SidePanel, type Column, SheetHeading } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { actionInWords, diffLines } from '@/lib/integrations';
 import { useLoad } from '@/lib/use-load';
@@ -143,7 +143,7 @@ export function AuditLog() {
               </p>
               {diffLines(chosen.diff).length > 0 ? (
                 <>
-                  <span className={flow.strong}>What was recorded</span>
+                  <SheetHeading>What was recorded</SheetHeading>
                   <p className={styles.prose}>{diffLines(chosen.diff).join('\n')}</p>
                 </>
               ) : (

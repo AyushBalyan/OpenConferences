@@ -11,6 +11,7 @@ import {
   SidePanel,
   TextArea,
   TextField,
+  SheetHeading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { formatDay } from '@/lib/submit-link';
@@ -493,7 +494,7 @@ export function PaperPanel({
 
         {inDraft.length > 0 ? (
           <div className={flow.box}>
-            <span className={flow.strong}>In your draft</span>
+            <SheetHeading>In your draft</SheetHeading>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
                 <span>{item.reviewerName}</span>
@@ -507,7 +508,7 @@ export function PaperPanel({
 
         {open && (row.canIntervene || row.assignments.length === 0) ? (
           <div className={flow.stack}>
-            <span className={flow.strong}>Add a reviewer</span>
+            <SheetHeading>Add a reviewer</SheetHeading>
             {candidates.state === 'failed' ? (
               <Message tone="danger">{candidates.problem}</Message>
             ) : null}
@@ -690,7 +691,7 @@ export function ReviewerPanel({
 
         {outstanding.length > 0 ? (
           <>
-            <span className={flow.strong}>Outstanding papers</span>
+            <SheetHeading>Outstanding papers</SheetHeading>
             <ul className={styles.lines}>
               {outstanding.map((assignment) => (
                 <ReviewLine
@@ -715,7 +716,7 @@ export function ReviewerPanel({
 
         {inDraft.length > 0 ? (
           <div className={flow.box}>
-            <span className={flow.strong}>In your draft</span>
+            <SheetHeading>In your draft</SheetHeading>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
                 <span>{item.paperTitle}</span>
@@ -740,7 +741,7 @@ export function ReviewerPanel({
 
         {assigning ? (
           <div className={flow.stack}>
-            <span className={flow.strong}>Papers that need a reviewer</span>
+            <SheetHeading>Papers that need a reviewer</SheetHeading>
             {offered.length === 0 ? (
               <p className={flow.small}>
                 Every paper has the reviewers it needs, or this reviewer already holds it.

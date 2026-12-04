@@ -152,35 +152,106 @@ export function OverviewHeader({
   );
 }
 
-/** Details beside a list. The list stays usable while it is open. */
+/** How long the sheet takes to leave, in milliseconds. Matches `sheetOut` in the stylesheet. */
+const SHEET_LEAVES_MS = 200;
+
+/**
+ * Details of one row, as a sheet that slides in from the right over the page.
+ * The page behind is dimmed; pressing the dimmed part, the close button or
+ * Escape closes the sheet. Focus moves into it and goes back where it was.
+ */
 export function SidePanel({
   kicker,
   title,
+  wide = false,
   onClose,
   children,
 }: {
   kicker?: string;
   title: string;
+  /** More room, for a sheet in which something is read and then decided. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const titleId = useId();
+  const sheet = useRef<HTMLElement>(null);
+  const [leaving, setLeaving] = useState(false);
+  // The newest onClose, so the listeners below never hold on to an old one.
+  const closeNow = useRef(onClose);
+  closeNow.current = onClose;
+  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const close = () => {
+    if (leave.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      closeNow.current();
+      return;
+    }
+    // Slide out first, then tell the owner, who takes the sheet away.
+    setLeaving(true);
+    leave.current = setTimeout(() => closeNow.current(), SHEET_LEAVES_MS);
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheet.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      // A modal opened from the sheet takes Escape for itself.
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (leave.current) clearTimeout(leave.current);
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+
   return (
-    <aside className={styles.panel} aria-labelledby={titleId}>
-      <div className={styles.panelHead}>
-        <div>
-          {kicker ? <div className={styles.panelKicker}>{kicker}</div> : null}
-          <h2 id={titleId} className={styles.panelTitle}>
-            {title}
-          </h2>
+    <>
+      <div
+        className={cx(styles.scrim, leaving && styles.scrimLeaving)}
+        data-scrim=""
+        aria-hidden="true"
+        onClick={close}
+      />
+      <aside
+        ref={sheet}
+        tabIndex={-1}
+        className={cx(
+          styles.panel,
+          styles.sheet,
+          wide && styles.sheetWide,
+          leaving && styles.sheetLeaving,
+        )}
+        aria-labelledby={titleId}
+      >
+        <div className={styles.panelHead}>
+          <div>
+            {kicker ? <div className={styles.panelKicker}>{kicker}</div> : null}
+            <h2 id={titleId} className={styles.panelTitle}>
+              {title}
+            </h2>
+          </div>
+          <IconButton label="Close details" onClick={close}>
+            <CloseIcon />
+          </IconButton>
         </div>
-        <IconButton label="Close details" onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
-      </div>
-      <div className={styles.panelBody}>{children}</div>
-    </aside>
+        <div className={styles.panelBody}>{children}</div>
+      </aside>
+    </>
   );
+}
+
+/**
+ * The title of one part of a sheet. It opens the part: a line and some room
+ * are drawn above it, so the parts of a long sheet can be told apart at a glance.
+ */
+export function SheetHeading({ children }: { children: ReactNode }) {
+  return <h3 className={styles.sheetHeading}>{children}</h3>;
 }
 
 /**

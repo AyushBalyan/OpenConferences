@@ -148,6 +148,63 @@
   flex: none;
   accent-color: var(--action);
 }
+/* A choice of one from a few, each on a card. */
+.optionCards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.optionCards > legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-2);
+}
+.optionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--min-target);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  cursor: pointer;
+}
+.optionCard:hover {
+  border-color: var(--action);
+}
+.optionCard[data-checked] {
+  border-color: var(--action);
+  background: var(--action-tint);
+}
+.optionCard:focus-within {
+  outline: 3px solid var(--action-text);
+  outline-offset: 2px;
+}
+.optionCard input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--action);
+}
+.optionLabel {
+  display: block;
+  font-weight: var(--weight-strong);
+}
+.optionText {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
 .fileDrop {
   display: flex;
   flex-direction: column;
@@ -466,6 +523,57 @@
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
+/*
+ * The sheet: a panel that floats over the page from the right edge, with the
+ * page dimmed behind it. Pressing the dimmed part closes it.
+ */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--scrim);
+}
+.sheet {
+  position: fixed;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 21;
+  width: min(480px, calc(100vw - 2 * var(--space-3)));
+  overflow-y: auto;
+  box-shadow:
+    var(--card-shadow),
+    0 34px 70px -26px var(--scrim);
+}
+.sheetWide {
+  width: min(720px, calc(100vw - 2 * var(--space-3)));
+}
+.sheet .panelBody {
+  padding: var(--space-5);
+}
+/* The title of a part of a sheet, with a line above it that sets the part off from the one before. */
+.sheetHeading {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+.panelBody > .sheetHeading:first-child,
+.panelBody > :first-child > .sheetHeading:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.sheet:focus {
+  outline: none;
+}
+.sheet .panelHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
 .panelHead {
   display: flex;
   align-items: flex-start;
@@ -545,7 +653,7 @@
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: 10;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -989,6 +1097,21 @@
     clip-path: inset(0 0 -20% 0);
   }
 }
+@keyframes sheetIn {
+  from {
+    transform: translateX(calc(100% + var(--space-3)));
+  }
+}
+@keyframes sheetOut {
+  to {
+    transform: translateX(calc(100% + var(--space-3)));
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -1007,6 +1130,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .button,
   .chip,
+  .optionCard,
   .navItem,
   .switchOption,
   .tab,
@@ -1102,6 +1226,19 @@
   }
   .panel {
     animation: slideIn var(--dur-enter) var(--ease) backwards;
+  }
+  .sheet {
+    animation: sheetIn var(--dur-enter) var(--ease) backwards;
+  }
+  .scrim {
+    animation: fadeIn var(--dur-enter) var(--ease) backwards;
+  }
+  /* Leaving is quicker than arriving, and stays where it ends until the sheet is taken away. */
+  .sheetLeaving {
+    animation: sheetOut 200ms ease-in forwards;
+  }
+  .scrimLeaving {
+    animation: fadeOut 200ms ease-in forwards;
   }
   .modal[open] {
     animation: popIn var(--dur-enter) var(--ease) backwards;

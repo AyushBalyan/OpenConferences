@@ -6,6 +6,7 @@ import {
   ColumnChart,
   SectionCard,
   SegmentBar,
+  SidePanel,
   Button,
   DataList,
   EmptyState,
@@ -14,6 +15,7 @@ import {
   ILLUSTRATION_NAMES,
   Message,
   NavMenu,
+  OptionCards,
   QueueChips,
   SelectField,
   Tabs,
@@ -246,5 +248,39 @@ describe('charts', () => {
     );
     expect(markup).toContain('How far along.');
     expect(markup).toContain('aria-hidden="true"');
+  });
+});
+
+describe('SidePanel', () => {
+  it('is a named sheet with a dimmed page behind it that is not read out', () => {
+    const markup = html(
+      <SidePanel kicker="Paper 112" title="Tide gauges" onClose={() => undefined}>
+        body
+      </SidePanel>,
+    );
+    expect(markup).toMatch(/<div[^>]*data-scrim=""[^>]*aria-hidden="true"/);
+    expect(markup).toMatch(/<aside[^>]*aria-labelledby=/);
+    expect(markup).toContain('Close details');
+  });
+});
+
+describe('OptionCards', () => {
+  it('is one group of radios, each named by its label and described by its line', () => {
+    const markup = html(
+      <OptionCards
+        legend="Outcome"
+        value="ACCEPT"
+        onChange={() => undefined}
+        options={[
+          { value: 'ACCEPT', label: 'Accept', text: 'The paper goes on.' },
+          { value: 'REJECT', label: 'Reject' },
+        ]}
+      />,
+    );
+    expect(markup).toContain('<legend');
+    expect(markup.match(/type="radio"/g)).toHaveLength(2);
+    expect(markup.match(/\schecked=""/g)).toHaveLength(1);
+    expect(markup.match(/aria-describedby=/g)).toHaveLength(1);
+    expect(new Set(markup.match(/name="[^"]+"/g)).size).toBe(1);
   });
 });

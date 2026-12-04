@@ -13,6 +13,7 @@ import {
   PageHeader,
   QueueChips,
   SelectField,
+  OptionCards,
   SidePanel,
   TextArea,
   TextField,
@@ -676,10 +677,14 @@ export function Decisions() {
                 key={paper.paperId}
                 kicker={`${paper.submissionNumber ?? 'No number'} · Review cycle ${paper.roundNumber ?? 1}`}
                 title={paper.paperTitle}
+                wide
                 onClose={() => go({ paper: null })}
               >
-                <div className={flow.stack}>
-                  <div>
+                <div className={styles.sheetBody}>
+                  <div className={styles.sheetTop}>
+                    <Badge tone={isReady(paper, minimum) ? 'good' : 'late'}>
+                      {isReady(paper, minimum) ? 'Ready to decide' : 'Still waiting for reviews'}
+                    </Badge>
                     <ButtonLink kind="quiet" href={`/c/${conferenceId}/papers/${paper.paperId}`}>
                       Open the paper page
                     </ButtonLink>
@@ -699,59 +704,66 @@ export function Decisions() {
                     </p>
                   )}
 
-                  <span className={flow.strong}>Your decision</span>
-                  {!isReady(paper, minimum) ? (
-                    <Message tone="attention">
-                      {paper.warning ?? `This paper has ${reviewsIn(paper, minimum)}.`} You can
-                      still decide on what is there.
-                    </Message>
-                  ) : null}
-                  <SelectField
-                    label="Outcome"
-                    hint={option?.next}
-                    value={draft.outcome ?? ''}
-                    onChange={(event) =>
-                      write(paper, { outcome: (event.target.value || null) as Outcome | null })
-                    }
-                  >
-                    <option value="">Choose an outcome</option>
-                    {outcomes.map((item) => (
-                      <option key={item.key} value={item.key}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <TextArea
-                    label="Message to the authors (optional)"
-                    hint="The committee's reasons. It goes into the decision email."
-                    rows={5}
-                    maxLength={10000}
-                    value={draft.message}
-                    onChange={(event) => write(paper, { message: event.target.value })}
-                  />
-                  <p className={flow.small}>
-                    {hasDraft(drafts[paper.paperId])
-                      ? unsaved
-                        ? 'This draft is not kept. Record it before you leave the page.'
-                        : 'Draft kept in this browser tab. The authors cannot see it.'
-                      : 'Recording does not email anyone. You send the outcome from Recorded.'}
-                  </p>
-                  <div className={flow.row}>
-                    <Button
-                      kind="main"
-                      disabled={!draft.outcome}
-                      onClick={() => {
-                        setProblem(null);
-                        setConfirming('one');
-                      }}
-                    >
-                      {draft.outcome ? `Record ${outcomeLabel(draft.outcome)}` : 'Record decision'}
-                    </Button>
-                    {hasDraft(drafts[paper.paperId]) ? (
-                      <Button kind="quiet" onClick={() => forget([paper.paperId])}>
-                        Discard draft
-                      </Button>
+                  <div className={styles.sheetDecide}>
+                    <h3 className={styles.sheetHead}>
+                      <span className={styles.sheetStep} aria-hidden="true">
+                        2
+                      </span>
+                      Record your decision
+                    </h3>
+                    {!isReady(paper, minimum) ? (
+                      <Message tone="attention">
+                        {(paper.warning ?? `This paper has ${reviewsIn(paper, minimum)}`).replace(
+                          /\.?$/,
+                          '.',
+                        )}{' '}
+                        You can still decide on what is there.
+                      </Message>
                     ) : null}
+                    <OptionCards
+                      legend="Outcome"
+                      options={outcomes.map((item) => ({
+                        value: item.key,
+                        label: item.label,
+                        text: item.next,
+                      }))}
+                      value={draft.outcome}
+                      onChange={(outcome) => write(paper, { outcome })}
+                    />
+                    <TextArea
+                      label="Message to the authors (optional)"
+                      hint="The committee's reasons. It goes into the decision email."
+                      rows={5}
+                      maxLength={10000}
+                      value={draft.message}
+                      onChange={(event) => write(paper, { message: event.target.value })}
+                    />
+                    <p className={flow.small}>
+                      {hasDraft(drafts[paper.paperId])
+                        ? unsaved
+                          ? 'This draft is not kept. Record it before you leave the page.'
+                          : 'Draft kept in this browser tab. The authors cannot see it.'
+                        : 'Recording does not email anyone. You send the outcome from Recorded.'}
+                    </p>
+                    <div className={flow.row}>
+                      <Button
+                        kind="main"
+                        disabled={!draft.outcome}
+                        onClick={() => {
+                          setProblem(null);
+                          setConfirming('one');
+                        }}
+                      >
+                        {draft.outcome
+                          ? `Record ${outcomeLabel(draft.outcome)}`
+                          : 'Record decision'}
+                      </Button>
+                      {hasDraft(drafts[paper.paperId]) ? (
+                        <Button kind="quiet" onClick={() => forget([paper.paperId])}>
+                          Discard draft
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </SidePanel>
@@ -882,21 +894,17 @@ export function Decisions() {
                 key={chosen.decision.id}
                 kicker={`${chosen.decision.submissionNumber ?? 'No number'} · Review cycle ${chosen.decision.roundNumber ?? 1}`}
                 title={chosen.decision.paperTitle ?? 'A paper'}
+                wide
                 onClose={() => go({ decision: null })}
               >
-                <div className={flow.stack}>
-                  <div className={flow.row}>
-                    <Badge tone={outcomeTone(chosen.decision.outcome)}>
-                      {outcomeLabel(chosen.decision.outcome)}
-                    </Badge>
-                    <Badge tone={EMAIL_TONE[chosen.state]}>{EMAIL_STATES[chosen.state]}</Badge>
-                  </div>
-                  <p className={flow.small}>
-                    Recorded by {nameOf(chosen.decision.decidedById)} on{' '}
-                    {formatDay(chosen.decision.createdAt, timeZone)}.
-                    {chosen.current ? '' : ' This is the decision of an earlier review cycle.'}
-                  </p>
-                  <div>
+                <div className={styles.sheetBody}>
+                  <div className={styles.sheetTop}>
+                    <div className={flow.row}>
+                      <Badge tone={outcomeTone(chosen.decision.outcome)}>
+                        {outcomeLabel(chosen.decision.outcome)}
+                      </Badge>
+                      <Badge tone={EMAIL_TONE[chosen.state]}>{EMAIL_STATES[chosen.state]}</Badge>
+                    </div>
                     <ButtonLink
                       kind="quiet"
                       href={`/c/${conferenceId}/papers/${chosen.decision.paperId}`}
@@ -904,47 +912,54 @@ export function Decisions() {
                       Open the paper page
                     </ButtonLink>
                   </div>
+                  <p className={flow.small}>
+                    Recorded by {nameOf(chosen.decision.decidedById)} on{' '}
+                    {formatDay(chosen.decision.createdAt, timeZone)}.
+                    {chosen.current ? '' : ' This is the decision of an earlier review cycle.'}
+                  </p>
 
-                  <span className={flow.strong}>Message to the authors</span>
-                  {editing !== null ? (
-                    <MessageEditor
-                      conferenceId={conferenceId}
-                      decision={chosen.decision}
-                      onClose={() => setEditing(null)}
-                      onSaved={() => {
-                        setEditing(null);
-                        done({ tone: 'good', text: 'The message to the authors is saved.' });
-                      }}
-                    />
-                  ) : (
-                    <>
-                      <p className={styles.prose}>
-                        {chosen.decision.rationale ||
-                          (chosen.decision.notifiedAt
-                            ? 'No message was included.'
-                            : 'No message yet. The email would go out without the committee’s reasons.')}
-                      </p>
-                      {chosen.current && !chosen.decision.notifiedAt ? (
-                        <div>
-                          <Button kind="second" onClick={() => setEditing(chosen.decision.id)}>
-                            {chosen.decision.rationale ? 'Edit message' : 'Add a message'}
-                          </Button>
-                        </div>
-                      ) : chosen.decision.notifiedAt ? (
-                        <p className={flow.small}>
-                          It has been sent to the authors, so it can no longer be changed.
+                  <div className={styles.sheetDecide}>
+                    <h3 className={styles.sheetHead}>Message to the authors</h3>
+                    {editing !== null ? (
+                      <MessageEditor
+                        conferenceId={conferenceId}
+                        decision={chosen.decision}
+                        onClose={() => setEditing(null)}
+                        onSaved={() => {
+                          setEditing(null);
+                          done({ tone: 'good', text: 'The message to the authors is saved.' });
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <p className={styles.prose}>
+                          {chosen.decision.rationale ||
+                            (chosen.decision.notifiedAt
+                              ? 'No message was included.'
+                              : 'No message yet. The email would go out without the committee’s reasons.')}
                         </p>
-                      ) : null}
-                    </>
-                  )}
+                        {chosen.current && !chosen.decision.notifiedAt ? (
+                          <div>
+                            <Button kind="second" onClick={() => setEditing(chosen.decision.id)}>
+                              {chosen.decision.rationale ? 'Edit message' : 'Add a message'}
+                            </Button>
+                          </div>
+                        ) : chosen.decision.notifiedAt ? (
+                          <p className={flow.small}>
+                            It has been sent to the authors, so it can no longer be changed.
+                          </p>
+                        ) : null}
+                      </>
+                    )}
 
-                  {chosen.sendable ? (
-                    <div>
-                      <Button kind="main" onClick={() => void startSend(chosen)}>
-                        {chosen.state === 'NOT_SENT' ? 'Send to the authors' : 'Send again'}
-                      </Button>
-                    </div>
-                  ) : null}
+                    {chosen.sendable ? (
+                      <div>
+                        <Button kind="main" onClick={() => void startSend(chosen)}>
+                          {chosen.state === 'NOT_SENT' ? 'Send to the authors' : 'Send again'}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
 
                   <Evidence
                     conferenceId={conferenceId}

@@ -514,6 +514,8 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await confirm.getByRole('button', { name: 'Remove the integration' }).click();
   await expect(page.getByText(`“${name}” is removed`, { exact: false })).toBeVisible();
 
+  // The sheet covers the page, so it is closed before going on behind it.
+  await page.getByRole('button', { name: 'Close details' }).click();
   // The audit log has each step, with who did it.
   await page.getByRole('tab', { name: 'Audit log' }).click();
   await expect(page.getByRole('row', { name: /Integration revoked/ }).first()).toContainText(
@@ -529,6 +531,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   );
 
   // Leave the feature off, as it was.
+  await page.getByRole('button', { name: 'Close details' }).click();
   await page.getByRole('tab', { name: 'Features' }).click();
   await unlock(page, 'features');
   await page.getByLabel('Integrations', { exact: true }).click();

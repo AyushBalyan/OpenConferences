@@ -143,66 +143,95 @@ export function Evidence({
   };
 
   return (
-    <div className={flow.stack}>
-      <div className={flow.stack}>
-        <span className={flow.strong}>Reviews</span>
-        <p className={flow.small}>
-          {submitted.length} of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'} in
-          {submitted.length < reviews.length ? '; a draft may still change' : ''}.
-          {counts ? ` The reviewers recommend: ${counts}.` : ''} The committee makes the decision.
-        </p>
+    <div className={styles.sheetSection}>
+      <h3 className={styles.sheetHead}>
+        <span className={styles.sheetStep} aria-hidden="true">
+          1
+        </span>
+        Read the reviews
+      </h3>
+      <dl className={styles.sheetFacts}>
+        <div>
+          <dt>Reviews in</dt>
+          <dd>
+            {submitted.length} of {reviews.length}
+          </dd>
+          {submitted.length < reviews.length ? (
+            <dd className={flow.small}>A draft may still change.</dd>
+          ) : null}
+        </div>
+        <div>
+          <dt>The reviewers recommend</dt>
+          <dd>{counts || 'Nothing yet'}</dd>
+          <dd className={flow.small}>The committee makes the decision.</dd>
+        </div>
+      </dl>
+      <div className={styles.shareLine}>
         <p className={flow.small}>
           {share === null
             ? 'We could not check whether the authors can read the reviews.'
             : shareSentence(reviews)}
         </p>
         {share?.canShare && share.cycleVersion !== null && waiting.length > 0 ? (
-          <div>
-            <Button kind="second" onClick={start}>
-              Share reviews with the authors
-            </Button>
-          </div>
+          <Button kind="second" onClick={start}>
+            Share reviews with the authors
+          </Button>
         ) : null}
       </div>
 
       {reviews.map((review, index) => (
         <details key={review.id} className={styles.review}>
           <summary>
-            <span className={flow.strong}>
-              {review.reviewerName ?? review.reviewerEmail ?? `Reviewer ${index + 1}`}
+            <span className={styles.reviewTop}>
+              <span className={flow.strong}>
+                {review.reviewerName ?? review.reviewerEmail ?? `Reviewer ${index + 1}`}
+              </span>
+              <span className={styles.reviewOpen} aria-hidden="true" />
             </span>
             <span className={flow.row}>
               {review.recommendation ? (
-                <Badge>{recommendationLabel(review.recommendation)}</Badge>
+                <Badge tone="action">{recommendationLabel(review.recommendation)}</Badge>
               ) : null}
               <Badge tone={review.submittedAt ? 'good' : 'neutral'}>
                 {review.submittedAt
                   ? `Submitted ${formatDay(review.submittedAt, timeZone)}`
                   : 'Draft, not sent'}
               </Badge>
-              {isShared(review) ? <Badge tone="action">Shared with the authors</Badge> : null}
+              {isShared(review) ? <Badge>Shared with the authors</Badge> : null}
             </span>
+            {review.commentsToAuthors ? (
+              <span className={styles.reviewExcerpt}>{review.commentsToAuthors}</span>
+            ) : null}
           </summary>
-          <div className={flow.stack}>
-            {review.confidence ? (
-              <p className={flow.small}>Confidence: {review.confidence} of 5.</p>
+          <div className={styles.reviewBody}>
+            {review.confidence || Object.keys(review.scores).length > 0 ? (
+              <dl className={styles.scores}>
+                {Object.entries(review.scores).map(([name, score]) => (
+                  <div key={name}>
+                    <dt>{name.charAt(0).toUpperCase() + name.slice(1)}</dt>
+                    <dd>{score}</dd>
+                  </div>
+                ))}
+                {review.confidence ? (
+                  <div>
+                    <dt>Confidence</dt>
+                    <dd>
+                      {review.confidence}
+                      <span className={styles.scoreOf}> of 5</span>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
             ) : null}
-            {Object.keys(review.scores).length > 0 ? (
-              <p className={flow.small}>
-                Scores:{' '}
-                {Object.entries(review.scores)
-                  .map(([name, score]) => `${name} ${score}`)
-                  .join(', ')}
-                .
-              </p>
-            ) : null}
-            <div>
-              <span className={flow.small}>For the authors, once the reviews are shared</span>
+            <div className={styles.reviewPart}>
+              <h4 className={styles.reviewPartHead}>For the authors</h4>
+              <p className={styles.reviewPartNote}>They read this once the reviews are shared.</p>
               <p className={styles.prose}>{review.commentsToAuthors || 'Nothing written.'}</p>
             </div>
             {review.commentsToChairs ? (
-              <div>
-                <span className={flow.small}>For the committee only</span>
+              <div className={`${styles.reviewPart} ${styles.reviewPartPrivate}`}>
+                <h4 className={styles.reviewPartHead}>For the committee only</h4>
+                <p className={styles.reviewPartNote}>The authors never see this.</p>
                 <p className={styles.prose}>{review.commentsToChairs}</p>
               </div>
             ) : null}
@@ -211,13 +240,13 @@ export function Evidence({
       ))}
 
       {note ? (
-        <div>
+        <div className={styles.fromAuthors}>
           <span className={flow.strong}>The authors&apos; note on their revision</span>
           <p className={styles.prose}>{note}</p>
         </div>
       ) : null}
       {response ? (
-        <div>
+        <div className={styles.fromAuthors}>
           <span className={flow.strong}>The authors&apos; response to the reviews</span>
           <p className={styles.prose}>{response}</p>
         </div>
