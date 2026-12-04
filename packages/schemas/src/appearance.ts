@@ -13,6 +13,7 @@ export const APPEARANCE_THEMES = {
   dark: { style: 'blocks', name: 'Dark' },
   paper: { style: 'ink', name: 'Paper' },
   slate: { style: 'ink', name: 'Slate' },
+  forest: { style: 'ink', name: 'Forest' },
 } as const;
 
 export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
