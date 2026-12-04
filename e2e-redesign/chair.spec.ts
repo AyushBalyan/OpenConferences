@@ -184,6 +184,13 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
     page.getByText(/1 paper is assigned, and 1 reviewer has been emailed/),
   ).toBeVisible();
   await expect(bar).toHaveCount(0);
+
+  // The paper has its reviewers now, so it has left the queue. It is found under All.
+  await page.getByRole('button', { name: /^All\s*\d+$/ }).click();
+  await page
+    .getByRole('row', { name: new RegExp(title) })
+    .getByRole('button', { name: new RegExp(title) })
+    .click();
   await expect(panel.getByText('2 of the 2 reviewers it needs')).toBeVisible();
 
   // Release needs a reason, and the paper needs a reviewer again.
