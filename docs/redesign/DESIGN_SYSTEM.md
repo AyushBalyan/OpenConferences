@@ -236,6 +236,7 @@ An illustration beside text that says the same thing is hidden from screen reade
 - **Labels sit above fields.** An error says what to do, under the field it belongs to.
 - **A badge says its state in words.** Colour only supports the words.
 - **A sheet in which something is read and then decided is wide and in two numbered parts:** what to read first, then the decision in its own tinted box with the main button at its end. The Decisions screen is the model.
+- **Choosing an appearance shows the Overview in it.** Under Settings, Appearance, the choices are on one side and a small Overview with invented figures is on the other, drawn with the real components in the chosen style and theme. It follows the choice before anything is saved.
 - **Every sheet is the same width** (720px, or the screen less a margin).
 - **What to do next can stay in view at the bottom of a sheet** (`footer` on `SidePanel`). The assignment sheets use it for the draft: how much is in it and the button that confirms it, so the sheet need not be closed to assign.
 - **A long list inside a sheet has a search box above it**, as the reviewers and the papers in the assignment sheets do.

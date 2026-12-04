@@ -421,11 +421,11 @@ test('an organiser changes the look, which everyone in the conference then sees'
 }) => {
   const page = await asOrganiser(browser);
   await openMenu(page, 'Settings', WORKSHOP);
-  await page.getByRole('tab', { name: 'Look' }).click();
+  await page.getByRole('tab', { name: 'Appearance' }).click();
   await expect(page).toHaveURL(/section=look/);
   // The conference's frame, which carries the look for every screen inside it.
   const frame = page.locator('div[data-style][data-theme]').first();
-  const save = page.getByRole('button', { name: 'Save the look' });
+  const save = page.getByRole('button', { name: 'Save the appearance' });
   await expect(page.getByRole('radio', { name: 'Slate' })).toBeDisabled();
   await unlock(page, 'style and theme');
   // A run that stopped half way may have left another look saved.
@@ -453,7 +453,7 @@ test('an organiser changes the look, which everyone in the conference then sees'
     .click();
   await save.click();
   await expect(
-    page.getByText('The look is saved. Everyone in the conference sees it.'),
+    page.getByText('The appearance is saved. Everyone in the conference sees it.'),
   ).toBeVisible();
   await expect(frame).toHaveAttribute('data-theme', 'slate');
   await expect(frame).toHaveAttribute('data-style', 'ink');
@@ -462,7 +462,7 @@ test('an organiser changes the look, which everyone in the conference then sees'
   await unlock(page, 'style and theme');
   await page.getByRole('radio', { name: 'Classic' }).check();
   await page.getByRole('button', { name: "Use the theme's colour" }).click();
-  await page.getByRole('button', { name: 'Save the look' }).click();
+  await page.getByRole('button', { name: 'Save the appearance' }).click();
   await expect(frame).toHaveAttribute('data-theme', 'classic');
 });
 

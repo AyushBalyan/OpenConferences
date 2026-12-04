@@ -333,15 +333,82 @@
 
 /* A small picture of the chosen look, in its own style and theme. */
 .preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  overflow: hidden;
   margin-bottom: var(--space-4);
-  background: var(--surface);
-  color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius-field);
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+/* Appearance: the choices on one side and what they look like on the other. */
+.appearance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.appearanceChoices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.appearanceShow {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+}
+@media (max-width: 1000px) {
+  .appearance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .appearanceShow {
+    position: static;
+  }
+}
+/* The Overview at about two thirds of its size: a menu and the top of the page. */
+.demo {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  zoom: 0.68;
+  pointer-events: none;
+  user-select: none;
+}
+.demoMenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.demoItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-7);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.demoItem[data-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.demoMark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.demoMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
 }
 
 /* The dates of the phases: two columns of phases, one on a narrow screen. */
