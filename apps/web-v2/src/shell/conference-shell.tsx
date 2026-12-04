@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
-import { EmptyState, ButtonLink, Message, NavMenu, SectionCard } from '@/components';
+import { EmptyState, ButtonLink, Message, NavMenu, SectionCard, Loading } from '@/components';
 import { brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
@@ -89,11 +89,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
             {loaded.state === 'failed' ? (
               <Message tone="danger">{loaded.problem}</Message>
             ) : (
-              <SectionCard>
-                <p className={shell.text} role="status">
-                  Opening the conference…
-                </p>
-              </SectionCard>
+              <Loading label="Opening the conference" shape="page" />
             )}
           </div>
         </main>
@@ -232,9 +228,7 @@ export function ConferenceLanding() {
     <div className={`${shell.column} ${shell.narrow}`}>
       <SectionCard>
         {target ? (
-          <p className={shell.text} role="status">
-            Opening…
-          </p>
+          <Loading label="Opening" shape="lines" count={4} />
         ) : (
           <EmptyState
             illustration="startConference"

@@ -6,7 +6,7 @@ import {
   CONFERENCE_SETTINGS,
   type ConferenceModuleKey,
 } from '@openconferences/schemas';
-import { Button, Choice, LockedSection, Message, TextField } from '@/components';
+import { Button, Choice, LockedSection, Message, TextField, Loading } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { useConference, useRefreshConference } from '@/shell/conference-shell';
@@ -118,7 +118,7 @@ export function Features() {
   };
 
   if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
-  if (!config) return <p className={flow.small}>Loading…</p>;
+  if (!config) return <Loading label="Loading the features" shape="form" count={4} />;
 
   const offered = (Object.keys(CONFERENCE_MODULES) as ConferenceModuleKey[]).filter(
     (key) => !NOT_OFFERED.includes(key),

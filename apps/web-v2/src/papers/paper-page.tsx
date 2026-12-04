@@ -16,6 +16,7 @@ import {
   SectionCard,
   TextArea,
   type BadgeTone,
+  Loading,
 } from '@/components';
 import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
 import {
@@ -931,13 +932,7 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
 
   if (!loaded) {
     if (problem) return <Message tone="danger">{problem}</Message>;
-    return (
-      <SectionCard>
-        <p className={flow.text} role="status">
-          Opening your paper…
-        </p>
-      </SectionCard>
-    );
+    return <Loading label="Opening your paper" shape="page" />;
   }
 
   const { paper, decision, reviews, rebuttal, rebuttalReadable, registration } = loaded;

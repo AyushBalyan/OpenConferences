@@ -11,6 +11,7 @@ import {
   SectionCard,
   TextArea,
   TextField,
+  Loading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { slugFromName } from '@/lib/fees';
@@ -133,7 +134,7 @@ export function Tracks() {
               ? 'Authors choose one of these when they submit.'
               : 'Every paper goes into the one track. To let authors choose between several, switch on Multiple tracks under Features.'}
           </p>
-          {loaded.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+          {loaded.state === 'loading' ? <Loading label="Loading the tracks" shape="lines" /> : null}
           <ul className={styles.lines}>
             {tracks.map((track) =>
               editing?.id === track.id ? (

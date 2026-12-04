@@ -12,6 +12,7 @@ import {
   TextArea,
   TextField,
   SheetHeading,
+  Loading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { formatDay } from '@/lib/submit-link';
@@ -364,7 +365,7 @@ function History({
     <details className={styles.history} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>History of this paper&apos;s reviewers</summary>
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      {loaded.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+      {loaded.state === 'loading' ? <Loading label="Loading the history" shape="lines" /> : null}
       {loaded.state === 'ready' && open && loaded.data.length === 0 ? (
         <p className={flow.small}>Nothing has happened yet.</p>
       ) : null}
@@ -529,7 +530,9 @@ export function PaperPanel({
             {candidates.state === 'failed' ? (
               <Message tone="danger">{candidates.problem}</Message>
             ) : null}
-            {candidates.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+            {candidates.state === 'loading' ? (
+              <Loading label="Loading the reviewers" shape="lines" count={6} />
+            ) : null}
             {candidates.state === 'ready' && candidates.data.length === 0 ? (
               <p className={flow.small}>
                 This conference has no reviewers yet. Invite some under People.

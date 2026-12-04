@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Button, Choice, Message, Modal } from '@/components';
+import { Badge, Button, Choice, Message, Modal, Loading } from '@/components';
 import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
 import { recommendationCounts, recommendationLabel, type PaperReview } from '@/lib/decisions';
 import { formatDay } from '@/lib/submit-link';
@@ -91,7 +91,9 @@ export function Evidence({
     return { reviews, response, note: paper?.revisionVersion?.note ?? null };
   }, [conferenceId, paperId, cycleId]);
 
-  if (loaded.state === 'loading') return <p className={flow.small}>Loading the reviews…</p>;
+  if (loaded.state === 'loading') {
+    return <Loading label="Loading the reviews" shape="lines" count={5} />;
+  }
   if (loaded.state === 'failed') {
     return (
       <Message tone="danger">

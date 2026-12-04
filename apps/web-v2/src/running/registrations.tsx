@@ -19,6 +19,7 @@ import {
   ViewSwitch,
   type Column,
   SheetHeading,
+  Loading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { countryName, money, netPaid } from '@/lib/registration';
@@ -226,7 +227,9 @@ function RegistrationPanel({
         )}
 
         <SheetHeading>Payments</SheetHeading>
-        {detail.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+        {detail.state === 'loading' ? (
+          <Loading label="Loading the payments" shape="lines" count={2} />
+        ) : null}
         {detail.state === 'failed' ? <Message tone="danger">{detail.problem}</Message> : null}
         {detail.data ? (
           (detail.data.payments ?? []).length === 0 ? (

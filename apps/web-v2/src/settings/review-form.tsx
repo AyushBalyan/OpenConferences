@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Choice, LockedSection, Message, TextField } from '@/components';
+import { Button, Choice, LockedSection, Message, TextField, Loading } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import {
   CRITERIA_LIMIT,
@@ -145,7 +145,7 @@ export function ReviewForm() {
   };
 
   if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
-  if (loaded.state === 'loading') return <p className={flow.small}>Loading…</p>;
+  if (loaded.state === 'loading') return <Loading label="Loading the review form" shape="form" />;
 
   return (
     <>

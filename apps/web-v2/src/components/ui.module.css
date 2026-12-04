@@ -510,9 +510,61 @@
 }
 .skeleton {
   display: block;
+  max-width: 100%;
   height: 12px;
   border-radius: 6px;
   background: var(--line);
+}
+.skeletonTitle {
+  height: 20px;
+  margin-bottom: var(--space-1);
+}
+.skeletonFigure {
+  height: 32px;
+  border-radius: var(--radius-field);
+}
+.skeletonField {
+  height: var(--min-target);
+  border-radius: var(--radius-field);
+}
+/* What a screen shows while it loads: grey shapes where the content will be. */
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.loadingLines {
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--card-border-width) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.skeletonGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-4);
+}
+.skeletonHero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 
 /* Side panel and modal */
@@ -1149,6 +1201,14 @@
     opacity: 0;
   }
 }
+@keyframes skeletonPulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
 @keyframes growAcross {
   from {
     transform: scaleX(0);
@@ -1248,6 +1308,10 @@
   }
   .modal[open]::backdrop {
     animation: fadeIn var(--dur-enter) var(--ease) backwards;
+  }
+  /* A shape that stands in for content breathes slowly, so the page is seen to be working. */
+  .skeleton {
+    animation: skeletonPulse 900ms ease-in-out infinite alternate;
   }
   /* Cards arrive from just below. `backwards` leaves no transform behind once they are in. */
   .card,

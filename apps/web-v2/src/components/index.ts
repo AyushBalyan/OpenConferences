@@ -5,7 +5,8 @@ export { BarList, ColumnChart, SegmentBar, Stat } from './charts';
 export type { ChartColumn, ChartPart, ChartTone } from './charts';
 export { Badge, QueueChips, Tabs, ViewSwitch } from './controls';
 export type { BadgeTone, Option } from './controls';
-export { EmptyState, Message, Skeleton, Toasts } from './feedback';
+export { EmptyState, Loading, Message, Skeleton, Toasts } from './feedback';
+export type { LoadingShape } from './feedback';
 export type { MessageTone, Toast } from './feedback';
 export {
   Choice,

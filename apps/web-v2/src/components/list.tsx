@@ -125,11 +125,18 @@ export function DataList<Row>({
               );
             })}
             {loading
-              ? [0, 1, 2].map((line) => (
+              ? [0, 1, 2, 3, 4, 5].map((line) => (
                   <tr key={`loading-${line}`}>
                     {columns.map((column, index) => (
                       <td key={column.key}>
-                        <Skeleton width={index === 0 ? '60%' : '70px'} />
+                        {index === 0 ? (
+                          <span className={styles.skeletonGroup}>
+                            <Skeleton width={line % 2 === 0 ? '62%' : '48%'} />
+                            <Skeleton width="28%" />
+                          </span>
+                        ) : (
+                          <Skeleton width="70px" />
+                        )}
                       </td>
                     ))}
                   </tr>

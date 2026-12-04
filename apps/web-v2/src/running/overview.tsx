@@ -14,6 +14,7 @@ import {
   SelectField,
   Stat,
   type ChartTone,
+  Loading,
 } from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
 import { percent, submissionColumns } from '@/lib/overview-charts';
@@ -84,11 +85,7 @@ export function Overview() {
   if (loaded.state === 'loading') {
     return (
       <div className={shell.column}>
-        <SectionCard>
-          <p className={shell.text} role="status">
-            Loading the overview…
-          </p>
-        </SectionCard>
+        <Loading label="Loading the overview" shape="overview" />
       </div>
     );
   }
@@ -369,7 +366,9 @@ function Money({ conferenceId, base }: { conferenceId: string; base: string }) {
       ),
     [conferenceId],
   );
-  if (loaded.state === 'loading') return null;
+  if (loaded.state === 'loading') {
+    return <Loading label="Loading the registration figures" shape="card" count={4} />;
+  }
   if (loaded.state === 'failed') {
     return (
       <SectionCard title="Registration and money">

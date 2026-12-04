@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, EmptyState, Message, SectionCard, TextArea } from '@/components';
+import { Button, EmptyState, Message, SectionCard, TextArea, Loading } from '@/components';
 import { apiBaseUrl } from '@/lib/api';
 import flow from '@/flow/flow.module.css';
 
@@ -97,9 +97,7 @@ export function DeclineInvitation() {
         {problem ? (
           <Message tone="danger">{problem}</Message>
         ) : (
-          <p className={flow.text} role="status">
-            Checking your invitation…
-          </p>
+          <Loading label="Checking your invitation" shape="lines" count={4} />
         )}
       </SectionCard>
     );

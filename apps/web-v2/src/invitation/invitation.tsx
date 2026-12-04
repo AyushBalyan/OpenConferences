@@ -5,7 +5,15 @@ import { useSearchParams } from 'next/navigation';
 import { rolesAsNouns } from '@/shell/nav';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AcceptInvitationFromLinkResponse } from '@openconferences/schemas';
-import { Button, ButtonLink, EmptyState, Message, SectionCard, TextField } from '@/components';
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  Message,
+  SectionCard,
+  TextField,
+  Loading,
+} from '@/components';
 import { apiBaseUrl } from '@/lib/api';
 import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
 import flow from '@/flow/flow.module.css';
@@ -191,9 +199,7 @@ export function Invitation() {
     return (
       <SectionCard>
         <h1 className={flow.title}>Reviewer invitation</h1>
-        <p className={flow.text} role="status">
-          Opening your invitation…
-        </p>
+        <Loading label="Opening your invitation" shape="lines" count={4} />
       </SectionCard>
     );
   }

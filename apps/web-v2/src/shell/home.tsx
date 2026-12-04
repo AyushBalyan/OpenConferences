@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, ButtonLink, EmptyState, Message, PageHeader, SectionCard } from '@/components';
+import {
+  Badge,
+  ButtonLink,
+  EmptyState,
+  Message,
+  PageHeader,
+  SectionCard,
+  Loading,
+} from '@/components';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { landingPath, rolesInWords } from './nav';
@@ -76,11 +84,7 @@ function Conferences() {
           <PendingInvitations onAnswered={loaded.reload} />
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
           {loaded.state === 'loading' ? (
-            <SectionCard>
-              <p className={shell.text} role="status">
-                Loading your conferences…
-              </p>
-            </SectionCard>
+            <Loading label="Loading your conferences" shape="cards" count={2} />
           ) : null}
           {loaded.state === 'ready' && loaded.data.length === 0 ? (
             <SectionCard>
