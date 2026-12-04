@@ -10,6 +10,20 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D25. Details open in a sheet over a dimmed page
+
+**Date:** 2026-12-04
+
+**Decision:** Decided by the owner after seeing a recording of the motion they like. The details of a row no longer open beside the list. They open in a sheet that slides in from the right edge over the page; the page behind is dimmed, and pressing the dimmed part closes the sheet. So do the close button and Escape.
+
+This replaces the part of D21 and of the Phase 3 rules that said the list stays usable while details are open. Modals stay as they were: only for a warning or a final confirmation, and they may open from a sheet.
+
+**Why:** The owner prefers one clear thing in front at a time, and the movement that goes with it.
+
+**Rejected:** Keeping details beside the list on the Reviews screen only, which would give two behaviours for the same action.
+
+**Consequence:** A list keeps its full width. To go from one row's details to another's, the sheet is closed first. In the assignment workspace the draft bar is under the dimmed page while a sheet is open, so a draft is confirmed after closing it.
+
 ## D24. A third visual style, and motion
 
 **Date:** 2026-12-04

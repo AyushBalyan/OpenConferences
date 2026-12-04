@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ButtonLink, Illustration, Message, SectionCard } from '@/components';
+import { ButtonLink, Illustration, Message, SectionCard, Loading } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
@@ -60,13 +60,7 @@ function usePaper(conferenceId: string, paperId: string) {
 
 function Waiting({ problem }: { problem: string | null }) {
   if (problem) return <Message tone="danger">{problem}</Message>;
-  return (
-    <SectionCard>
-      <p className={flow.text} role="status">
-        Opening your paper…
-      </p>
-    </SectionCard>
-  );
+  return <Loading label="Opening your paper" shape="page" />;
 }
 
 function correspondingEmail(paper: Paper): string | null {

@@ -11,6 +11,7 @@ import {
   SelectField,
   TextArea,
   TextField,
+  Loading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
@@ -194,7 +195,9 @@ function Page() {
             lead="What every conference of the organisation starts from. Only its admins can change it."
           />
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-          {loaded.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+          {loaded.state === 'loading' ? (
+            <Loading label="Loading the organisation" shape="lines" count={4} />
+          ) : null}
           {loaded.state === 'ready' && organisations.length === 0 ? (
             <Message tone="attention">You are not part of an organisation.</Message>
           ) : null}

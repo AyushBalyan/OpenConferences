@@ -131,7 +131,22 @@ async function openDecisions(browser: Browser, view = ''): Promise<Page> {
   return page;
 }
 
+/** A sheet covers the page, so it is closed before anything behind it is pressed. */
+async function closeSheet(page: Page) {
+  const close = page.getByRole('button', { name: 'Close details' });
+  const scrim = page.locator('[data-scrim]');
+  // After a decision is recorded the next paper's sheet opens by itself, so
+  // this waits until no sheet is open and none has come back.
+  await expect(async () => {
+    if (await close.isVisible()) await close.click({ timeout: 2000 });
+    await expect(scrim).toHaveCount(0, { timeout: 1000 });
+    await page.waitForTimeout(400);
+    await expect(scrim).toHaveCount(0, { timeout: 100 });
+  }).toPass();
+}
+
 async function open(page: Page, title: string) {
+  await closeSheet(page);
   await page
     .getByRole('row', { name: new RegExp(title) })
     .getByRole('button', { name: new RegExp(title) })
@@ -148,13 +163,13 @@ test('outcomes are drafted, kept across a reload, and recorded together without 
   // The paper has no review in yet, which is said but does not stop a decision.
   let panel = await open(page, titles.first);
   await expect(panel.getByText('You can still decide on what is there.')).toBeVisible();
-  await panel.getByLabel('Outcome').selectOption({ label: 'Accept' });
+  await panel.getByRole('radio', { name: 'Accept', exact: true }).click();
   await expect(panel.getByText('The paper goes on to its final version.')).toBeVisible();
   await panel.getByLabel('Message to the authors (optional)').fill('A clear contribution.');
   await expect(panel.getByText('Draft kept in this browser tab.')).toBeVisible();
 
   panel = await open(page, titles.second);
-  await panel.getByLabel('Outcome').selectOption({ label: 'Reject' });
+  await panel.getByRole('radio', { name: 'Reject', exact: true }).click();
 
   // Drafts survive a reload.
   await page.reload();
@@ -168,6 +183,7 @@ test('outcomes are drafted, kept across a reload, and recorded together without 
 
   // Both are recorded with one confirmation.
   const bar = page.getByRole('status').filter({ hasText: 'drafted outcome' });
+  await closeSheet(page);
   await bar.getByRole('button', { name: 'Review and record all' }).click();
   const confirm = page.getByRole('dialog', { name: 'Record these decisions?' });
   await expect(confirm.getByText(new RegExp(titles.first))).toBeVisible();
@@ -182,7 +198,7 @@ test('one decision is recorded, its message edited, and then sent to the author'
 }) => {
   const page = await openDecisions(browser);
   const panel = await open(page, titles.alone);
-  await panel.getByLabel('Outcome').selectOption({ label: 'Minor revision' });
+  await panel.getByRole('radio', { name: 'Minor revision', exact: true }).click();
   await panel.getByRole('button', { name: 'Record Minor revision' }).click();
   const record = page.getByRole('dialog', { name: 'Record this decision?' });
   await expect(record.getByText('No message to the authors.')).toBeVisible();
@@ -192,6 +208,7 @@ test('one decision is recorded, its message edited, and then sent to the author'
   ).toBeVisible();
 
   // Recorded: not sent yet, and the message can still be written.
+  await closeSheet(page);
   await page.getByRole('button', { name: /^Recorded/ }).click();
   await expect(page).toHaveURL(/view=recorded/);
   await page.getByLabel('Search by title or number').fill(titles.alone);

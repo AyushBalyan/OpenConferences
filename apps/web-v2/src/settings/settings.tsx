@@ -19,7 +19,7 @@ const SECTIONS = [
   { key: 'review-form', label: 'Review form' },
   { key: 'fees', label: 'Fees' },
   { key: 'tracks', label: 'Tracks' },
-  { key: 'look', label: 'Look' },
+  { key: 'look', label: 'Appearance' },
   { key: 'integrations', label: 'Integrations' },
   { key: 'audit', label: 'Audit log' },
 ] as const;

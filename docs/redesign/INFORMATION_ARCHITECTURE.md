@@ -104,19 +104,19 @@ Agreed with the owner on 2026-11-30 (card P3-1). The boards as approved are on t
 
 ### The sidebar
 
-| Item           | Under it                                                                             | Author | Reviewer | Chair                  | Organiser and organisation admin        |
-| -------------- | ------------------------------------------------------------------------------------ | ------ | -------- | ---------------------- | --------------------------------------- |
-| My papers      | Each paper opens its paper page                                                      | Yes    |          |                        |                                         |
-| Submit a paper |                                                                                      | Yes    |          |                        |                                         |
-| My reviews     | Each opens the review form                                                           |        | Yes      |                        |                                         |
-| Overview       | Phases, what needs attention, figures                                                |        |          | Yes                    | Yes, with revenue                       |
-| Submissions    |                                                                                      |        |          | Yes                    | Yes                                     |
-| Reviews        | The assignment workspace                                                             |        |          | Yes                    | Yes                                     |
-| Decisions      |                                                                                      |        |          | Yes                    | Yes                                     |
-| Registration   | All registrations; Student proof                                                     |        |          |                        | If the module is on                     |
-| Messages       | Send a message; Email log                                                            |        |          | Yes                    | Yes, with Templates, and Outreach if on |
-| People         | Reviewers and invitations; Members                                                   |        |          | Yes, members view only | Yes, with roles                         |
-| Settings       | Dates and phases; Features; Review form; Fees; Tracks; Look; Integrations; Audit log |        |          |                        | Yes                                     |
+| Item           | Under it                                                                                   | Author | Reviewer | Chair                  | Organiser and organisation admin        |
+| -------------- | ------------------------------------------------------------------------------------------ | ------ | -------- | ---------------------- | --------------------------------------- |
+| My papers      | Each paper opens its paper page                                                            | Yes    |          |                        |                                         |
+| Submit a paper |                                                                                            | Yes    |          |                        |                                         |
+| My reviews     | Each opens the review form                                                                 |        | Yes      |                        |                                         |
+| Overview       | Phases, what needs attention, figures                                                      |        |          | Yes                    | Yes, with revenue                       |
+| Submissions    |                                                                                            |        |          | Yes                    | Yes                                     |
+| Reviews        | The assignment workspace                                                                   |        |          | Yes                    | Yes                                     |
+| Decisions      |                                                                                            |        |          | Yes                    | Yes                                     |
+| Registration   | All registrations; Student proof                                                           |        |          |                        | If the module is on                     |
+| Messages       | Send a message; Email log                                                                  |        |          | Yes                    | Yes, with Templates, and Outreach if on |
+| People         | Reviewers and invitations; Members                                                         |        |          | Yes, members view only | Yes, with roles                         |
+| Settings       | Dates and phases; Features; Review form; Fees; Tracks; Appearance; Integrations; Audit log |        |          |                        | Yes                                     |
 
 An author lands on My papers, a reviewer on My reviews, and everyone else on Overview. An organisation admin has the organiser's sidebar in every conference, and on Home also has Create a conference and Organisation (profile, payment accounts, admins).
 
@@ -167,7 +167,7 @@ Registering and paying stay on the author's paper page; an author has no Registr
 | Settings: Features (new)          | Organiser and above                       | Nothing. Switches each module on or off                                      |
 | Settings: Review form (new)       | Organiser and above                       | Nothing. The form builder                                                    |
 | Settings: Fees; Tracks            | Organiser and above, if on                | S-122, S-127                                                                 |
-| Settings: Look (new)              | Organiser and above                       | Nothing. Style, theme and brand colour (D9)                                  |
+| Settings: Appearance (new)        | Organiser and above                       | Nothing. Style, theme and brand colour (D9)                                  |
 | Settings: Integrations; Audit log | Organiser and above                       | S-123, S-144                                                                 |
 
 ### Not built

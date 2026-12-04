@@ -127,30 +127,33 @@ To see every component in every theme, run `pnpm redesign:dev` and open <http://
 
 ### The components
 
-| Component                                      | What it is for                                                                                | States                                            |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `Button`, `ButtonLink`                         | An action, or a link that looks like one. Kinds: main, second, quiet, danger                  | Pointer over, keyboard focus, not available, busy |
-| `IconButton`                                   | A button that shows only an icon; its label is read out                                       | Keyboard focus                                    |
-| `TextField`, `TextArea`, `SelectField`         | A field with its label above, an optional hint, and an error under it                         | Focus, error, not available                       |
-| `Choice`                                       | A checkbox or radio button with its label                                                     | Ticked, focus                                     |
-| `FileDrop`                                     | A box to drop one file on, which also opens the file chooser                                  | Dragging over, file chosen, focus                 |
-| `QueueChips`                                   | Chips that filter a list, each with a count. One is current                                   | Current, focus                                    |
-| `Badge`                                        | A state said in words. Tones: neutral, good, late, danger, action, attention                  |                                                   |
-| `ViewSwitch`                                   | A choice between two or three views of the same thing                                         | Current                                           |
-| `Tabs`                                         | Sections of one screen. Arrow keys move between them                                          | Current                                           |
-| `DataList`                                     | The one list every dense screen uses                                                          | Selected row, loading, empty, "Show more"         |
-| `SidePanel`                                    | Details beside a list. The list stays usable                                                  |                                                   |
-| `Modal`                                        | A warning or a final confirmation only (decision D21)                                         | Plain, warning                                    |
-| `Message`                                      | A message in the page. Tones: good, danger, attention                                         |                                                   |
-| `Toasts`                                       | Short messages in the corner after an action                                                  |                                                   |
-| `EmptyState`                                   | What a screen shows when it has nothing yet                                                   |                                                   |
-| `Skeleton`                                     | A grey bar that stands in for text while it loads                                             |                                                   |
-| `PageHeader`                                   | The title of a screen, one line under it, and a control beside it                             |                                                   |
-| `NavMenu`                                      | The menu inside a conference                                                                  | Current item, pointer over, count                 |
-| `SectionCard`                                  | A card with a title                                                                           | Differs by style                                  |
-| `OverviewHeader`                               | The header of a conference's overview                                                         | Differs by style                                  |
-| `Illustration`                                 | One of the sixteen drawings                                                                   | Differs by style                                  |
-| `Stat`, `SegmentBar`, `ColumnChart`, `BarList` | Charts: one large figure; a bar split into its parts; columns over time; named rows with bars | Same; corners follow the style                    |
+| Component                                      | What it is for                                                                                                                                       | States                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `Button`, `ButtonLink`                         | An action, or a link that looks like one. Kinds: main, second, quiet, danger                                                                         | Pointer over, keyboard focus, not available, busy |
+| `IconButton`                                   | A button that shows only an icon; its label is read out                                                                                              | Keyboard focus                                    |
+| `TextField`, `TextArea`, `SelectField`         | A field with its label above, an optional hint, and an error under it                                                                                | Focus, error, not available                       |
+| `Choice`                                       | A checkbox or radio button with its label                                                                                                            | Ticked, focus                                     |
+| `FileDrop`                                     | A box to drop one file on, which also opens the file chooser                                                                                         | Dragging over, file chosen, focus                 |
+| `QueueChips`                                   | Chips that filter a list, each with a count. One is current                                                                                          | Current, focus                                    |
+| `Badge`                                        | A state said in words. Tones: neutral, good, late, danger, action, attention                                                                         |                                                   |
+| `ViewSwitch`                                   | A choice between two or three views of the same thing                                                                                                | Current                                           |
+| `Tabs`                                         | Sections of one screen. Arrow keys move between them                                                                                                 | Current                                           |
+| `DataList`                                     | The one list every dense screen uses                                                                                                                 | Selected row, loading, empty, "Show more"         |
+| `Loading`                                      | What a screen or a part of one shows while it loads: grey shapes laid out like what is coming (`lines`, `card`, `cards`, `form`, `page`, `overview`) |                                                   |
+| `SidePanel`                                    | Details of one row, in a sheet over a dimmed page                                                                                                    |                                                   |
+| `SheetHeading`                                 | The title of one part of a sheet, with a line and room above it. Every part of a sheet starts with one                                               |                                                   |
+| `OptionCards`                                  | A choice of one from a few, each on a card with a line saying what it means. For a decision worth reading first                                      |                                                   |
+| `Modal`                                        | A warning or a final confirmation only (decision D21)                                                                                                | Plain, warning                                    |
+| `Message`                                      | A message in the page. Tones: good, danger, attention                                                                                                |                                                   |
+| `Toasts`                                       | Short messages in the corner after an action                                                                                                         |                                                   |
+| `EmptyState`                                   | What a screen shows when it has nothing yet                                                                                                          |                                                   |
+| `Skeleton`                                     | A grey bar that stands in for text while it loads                                                                                                    |                                                   |
+| `PageHeader`                                   | The title of a screen, one line under it, and a control beside it                                                                                    |                                                   |
+| `NavMenu`                                      | The menu inside a conference                                                                                                                         | Current item, pointer over, count                 |
+| `SectionCard`                                  | A card with a title                                                                                                                                  | Differs by style                                  |
+| `OverviewHeader`                               | The header of a conference's overview                                                                                                                | Differs by style                                  |
+| `Illustration`                                 | One of the sixteen drawings                                                                                                                          | Differs by style                                  |
+| `Stat`, `SegmentBar`, `ColumnChart`, `BarList` | Charts: one large figure; a bar split into its parts; columns over time; named rows with bars                                                        | Same; corners follow the style                    |
 
 ### What differs between the styles
 
@@ -183,14 +186,14 @@ The same in every style. The values are `MOTION` in `themes.ts`.
 | `--dur-grow`  | 800ms                            | A bar or column growing to its value     |
 
 - **Motion is decoration.** It is written only inside `prefers-reduced-motion: no-preference`, so a person who asks their device for less motion sees none, and nothing waits for an animation to finish.
-- **Things arrive from close by:** a card rises 8px, a side panel slides 12px, a modal grows from 97%. The parts of a page arrive top to bottom, 40ms apart.
+- **Things arrive from close by:** a card rises 8px, a sheet slides in from the right edge and leaves the same way in 200ms, a modal grows from 97%. The parts of a page arrive top to bottom, 40ms apart.
 - **The menu has one highlight, and it slides** to the item that was pressed. The words change colour as it travels.
 - **A screen's title rises from behind its own baseline**; the line under it fades in after.
 - **The first rows of a list arrive one after another**, 30ms apart, and so does what is inside a side panel or a modal. The page behind a modal dims with a fade.
 - **The line under a tab grows in** from the middle.
 - **A leading figure counts up** to its value in 800ms (`Stat`). The value finally shown is exactly the text that was given.
 - **Pressing gives way a little:** buttons, chips and switches shrink to 97% while held.
-- **Nothing loops** except the spinner on a busy button.
+- **Nothing loops** except the spinner on a busy button and the slow breathing of the grey shapes shown while something loads.
 - **An arriving element keeps no transform afterwards** (`backwards`, not `both`), so sticky panels and modals inside it still work.
 
 ### Charts
@@ -233,7 +236,14 @@ An illustration beside text that says the same thing is hidden from screen reade
 - **A button that is not available says why,** in a line beside it.
 - **Labels sit above fields.** An error says what to do, under the field it belongs to.
 - **A badge says its state in words.** Colour only supports the words.
-- **Details open in a side panel.** A modal is only for a warning or a final confirmation.
+- **A sheet in which something is read and then decided is wide and in two numbered parts:** what to read first, then the decision in its own tinted box with the main button at its end. The Decisions screen is the model.
+- **Choosing an appearance shows the Overview in it.** Under Settings, Appearance, the choices are on one side and a small Overview with invented figures is on the other, drawn with the real components in the chosen style and theme. It follows the choice before anything is saved.
+- **Loading is shown as shapes, not as the word.** A screen that is loading shows grey shapes where its content will be, in the same layout, so nothing jumps when it arrives. A list shows grey rows. The words ("Loading the overview") are kept for screen readers.
+- **Every sheet is the same width** (720px, or the screen less a margin).
+- **What to do next can stay in view at the bottom of a sheet** (`footer` on `SidePanel`). The assignment sheets use it for the draft: how much is in it and the button that confirms it, so the sheet need not be closed to assign.
+- **A long list inside a sheet has a search box above it**, as the reviewers and the papers in the assignment sheets do.
+- **A sheet is divided into titled parts.** Each part starts with a `SheetHeading`; the status of the row and its main link come first, above the first heading.
+- **Details open in a sheet** that slides over the page from the right, with the page dimmed behind it (decision D25). Pressing the dimmed part, the close button or Escape closes it. A modal is only for a warning or a final confirmation.
 - **An empty screen** names the space, says what will appear there, and offers the next step.
 - **Everything works from the keyboard,** and the focused control always shows a ring.
 - **Anything pressable is at least 44 pixels tall.**

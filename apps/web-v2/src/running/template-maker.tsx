@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { EmailPreviewDto, EmailWordingDto } from '@openconferences/schemas';
-import { Badge, Button, Message, Modal, SectionCard, TextArea, TextField } from '@/components';
+import {
+  Badge,
+  Button,
+  Message,
+  Modal,
+  SectionCard,
+  TextArea,
+  TextField,
+  Loading,
+} from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { emailName } from '@/lib/templates';
 import { useLoad } from '@/lib/use-load';
@@ -195,7 +204,7 @@ export function TemplateMaker({
       </>
     );
   }
-  if (!wording) return <p className={flow.small}>Loading…</p>;
+  if (!wording) return <Loading label="Loading this email" shape="cards" count={2} />;
 
   const hasOwn = Boolean(ownId);
   return (

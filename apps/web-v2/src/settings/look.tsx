@@ -8,7 +8,10 @@ import {
   Choice,
   LockedSection,
   Message,
+  OverviewHeader,
   SectionCard,
+  SegmentBar,
+  Stat,
   TextField,
 } from '@/components';
 import { BRAND_SAMPLES, brandStyle } from '@/design/brand';
@@ -47,7 +50,7 @@ export function LookSettings() {
       expectStatus(
         await api.conferences.getConfiguration({ params: { id } }),
         200,
-        "We couldn't load the look.",
+        "We couldn't load the appearance.",
       ).version,
     [id],
   );
@@ -75,16 +78,19 @@ export function LookSettings() {
           },
         }),
         200,
-        "We couldn't save the look. Reload the page and try again.",
+        "We couldn't save the appearance. Reload the page and try again.",
       );
-      setNote({ tone: 'good', text: 'The look is saved. Everyone in the conference sees it.' });
+      setNote({
+        tone: 'good',
+        text: 'The appearance is saved. Everyone in the conference sees it.',
+      });
       setVersion(answer.version);
       setEditing(false);
       refresh();
     } catch (error) {
       setNote({
         tone: 'danger',
-        text: problemText(error, "We couldn't save the look. Reload the page and try again."),
+        text: problemText(error, "We couldn't save the appearance. Reload the page and try again."),
       });
     }
     setBusy(false);
@@ -94,110 +100,168 @@ export function LookSettings() {
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      <LockedSection title="Style and theme" editing={editing} onEdit={() => setEditing(true)}>
-        <div className={flow.stack}>
-          <p className={flow.small}>
-            Everyone sees the conference&apos;s screens this way. Their own account pages keep the
-            product&apos;s look.
-          </p>
-          {STYLES.map((style) => (
-            <fieldset key={style.key} className={styles.pick}>
-              <legend className={flow.strong}>{style.name}</legend>
-              <span className={flow.small}>{style.what}</span>
-              <div className={flow.row}>
-                {(Object.keys(APPEARANCE_THEMES) as AppearanceTheme[])
-                  .filter((key) => APPEARANCE_THEMES[key].style === style.key)
-                  .map((key) => (
-                    <Choice
-                      key={key}
-                      type="radio"
-                      name="theme"
-                      label={APPEARANCE_THEMES[key].name}
-                      checked={theme === key}
-                      onChange={() => setTheme(key)}
-                    />
-                  ))}
-              </div>
-            </fieldset>
-          ))}
-        </div>
-      </LockedSection>
+      <div className={styles.appearance}>
+        <div className={styles.appearanceChoices}>
+          <LockedSection title="Style and theme" editing={editing} onEdit={() => setEditing(true)}>
+            <div className={flow.stack}>
+              <p className={flow.small}>
+                Everyone sees the conference&apos;s screens this way. Their own account pages keep
+                the product&apos;s look.
+              </p>
+              {STYLES.map((style) => (
+                <fieldset key={style.key} className={styles.pick}>
+                  <legend className={flow.strong}>{style.name}</legend>
+                  <span className={flow.small}>{style.what}</span>
+                  <div className={flow.row}>
+                    {(Object.keys(APPEARANCE_THEMES) as AppearanceTheme[])
+                      .filter((key) => APPEARANCE_THEMES[key].style === style.key)
+                      .map((key) => (
+                        <Choice
+                          key={key}
+                          type="radio"
+                          name="theme"
+                          label={APPEARANCE_THEMES[key].name}
+                          checked={theme === key}
+                          onChange={() => setTheme(key)}
+                        />
+                      ))}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+          </LockedSection>
 
-      <LockedSection title="Brand colour" editing={editing} onEdit={() => setEditing(true)}>
-        <div className={flow.stack}>
-          <p className={flow.small}>
-            Your own colour takes the place of the theme&apos;s accent, on buttons and links. If it
-            would be hard to read, it is darkened or lightened just enough.
-          </p>
-          <TextField
-            label="Colour (optional)"
-            hint={`Six hex digits, such as ${BRAND_SAMPLES[0]}. Empty means the theme's own colour.`}
-            maxLength={7}
-            value={colour}
-            error={colourOk ? undefined : `Use a colour like ${BRAND_SAMPLES[0]}.`}
-            onChange={(event) => setColour(event.target.value)}
+          <LockedSection title="Brand colour" editing={editing} onEdit={() => setEditing(true)}>
+            <div className={flow.stack}>
+              <p className={flow.small}>
+                Your own colour takes the place of the theme&apos;s accent, on buttons and links. If
+                it would be hard to read, it is darkened or lightened just enough.
+              </p>
+              <TextField
+                label="Colour (optional)"
+                hint={`Six hex digits, such as ${BRAND_SAMPLES[0]}. Empty means the theme's own colour.`}
+                maxLength={7}
+                value={colour}
+                error={colourOk ? undefined : `Use a colour like ${BRAND_SAMPLES[0]}.`}
+                onChange={(event) => setColour(event.target.value)}
+              />
+              <div className={flow.row}>
+                {BRAND_SAMPLES.map((sample) => (
+                  <Button key={sample} kind="quiet" onClick={() => setColour(sample)}>
+                    Try {sample}
+                  </Button>
+                ))}
+                {typed ? (
+                  <Button kind="quiet" onClick={() => setColour('')}>
+                    Use the theme&apos;s colour
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </LockedSection>
+        </div>
+
+        <div className={styles.appearanceShow}>
+          <SectionCard
+            title="Preview"
+            text={`The Overview in ${APPEARANCE_THEMES[theme].name}. It follows your choice before anything is saved.`}
+          >
+            <div
+              className={styles.preview}
+              data-style={preview.style}
+              data-theme={preview.theme}
+              style={preview.brand ? brandStyle(preview.brand) : undefined}
+              role="img"
+              aria-label={`Preview of ${APPEARANCE_THEMES[theme].name}`}
+            >
+              {/* A picture of a screen: nothing in it can be pressed or read out piece by piece. */}
+              <div className={styles.demo} inert>
+                <OverviewDemo name={conference.name} />
+              </div>
+            </div>
+            {editing ? (
+              <div className={flow.row}>
+                <Button
+                  kind="main"
+                  busy={busy}
+                  disabled={!changed || !colourOk || loaded.state !== 'ready'}
+                  onClick={() => void save()}
+                >
+                  Save the appearance
+                </Button>
+                <Button
+                  kind="quiet"
+                  onClick={() => {
+                    setTheme(current?.theme ?? 'classic');
+                    setColour(current?.brandColour ?? '');
+                    setEditing(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : null}
+          </SectionCard>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const DEMO_MENU = [
+  { label: 'Overview', mark: null },
+  { label: 'Submissions', mark: 'submissions' },
+  { label: 'Reviews', mark: 'reviews' },
+  { label: 'Decisions', mark: 'decisions' },
+  { label: 'Registration', mark: 'registration' },
+] as const;
+
+/**
+ * A small Overview with invented figures, drawn with the real components, so a
+ * theme can be judged on the screen people see most.
+ */
+function OverviewDemo({ name }: { name: string }) {
+  return (
+    <>
+      <div className={styles.demoMenu}>
+        {DEMO_MENU.map((item) => (
+          <span
+            key={item.label}
+            className={styles.demoItem}
+            data-current={item.mark === null ? '' : undefined}
+          >
+            {item.mark ? (
+              <span
+                className={styles.demoMark}
+                style={{ background: `var(--section-${item.mark})` }}
+              />
+            ) : null}
+            {item.label}
+          </span>
+        ))}
+      </div>
+      <div className={styles.demoMain}>
+        <OverviewHeader kicker={name} title="Review" text="Review closes on 12 December.">
+          <Badge tone="attention">12 papers need reviewers</Badge>
+        </OverviewHeader>
+        <SectionCard title="Reviews" mark="reviews" text="How far the reviewers are.">
+          <Stat value="86 of 140" label="Reviews in" note="61% of the reviews assigned." />
+          <SegmentBar
+            label="Reviews by how far they are"
+            parts={[
+              { label: 'In', count: 86, tone: 'strong' },
+              { label: 'Started, not sent', count: 18, tone: 'medium' },
+              { label: 'Not started', count: 36, tone: 'light' },
+            ]}
           />
           <div className={flow.row}>
-            {BRAND_SAMPLES.map((sample) => (
-              <Button key={sample} kind="quiet" onClick={() => setColour(sample)}>
-                Try {sample}
-              </Button>
-            ))}
-            {typed ? (
-              <Button kind="quiet" onClick={() => setColour('')}>
-                Use the theme&apos;s colour
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </LockedSection>
-
-      <SectionCard title="Preview">
-        <div
-          className={styles.preview}
-          data-style={preview.style}
-          data-theme={preview.theme}
-          style={preview.brand ? brandStyle(preview.brand) : undefined}
-          aria-label={`Preview of ${APPEARANCE_THEMES[theme].name}`}
-        >
-          <span className={flow.strong}>{conference.name}</span>
-          <p className={flow.small}>A paper is waiting for its second review.</p>
-          <div className={flow.row}>
-            {/* Shown, not used: the preview is a picture of the controls. */}
-            <Button kind="main" tabIndex={-1} aria-hidden="true">
-              Main action
-            </Button>
-            <Button kind="second" tabIndex={-1} aria-hidden="true">
-              Second action
-            </Button>
+            <Button kind="main">Main action</Button>
+            <Button kind="second">Second action</Button>
             <Badge tone="good">Paid</Badge>
-            <Badge tone="attention">Due soon</Badge>
             <Badge tone="late">Overdue</Badge>
           </div>
-        </div>
-        {editing ? (
-          <div className={flow.row}>
-            <Button
-              kind="main"
-              busy={busy}
-              disabled={!changed || !colourOk || loaded.state !== 'ready'}
-              onClick={() => void save()}
-            >
-              Save the look
-            </Button>
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setTheme(current?.theme ?? 'classic');
-                setColour(current?.brandColour ?? '');
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : null}
-      </SectionCard>
+        </SectionCard>
+      </div>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {
+  Loading,
   BarList,
   ColumnChart,
   SegmentBar,
@@ -93,7 +94,7 @@ export function Showcase() {
   const [queue, setQueue] = useState<(typeof QUEUES)[number]['key']>('needs');
   const [view, setView] = useState<(typeof VIEWS)[number]['key']>('paper');
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('pending');
-  const [selected, setSelected] = useState<string | null>('112');
+  const [selected, setSelected] = useState<string | null>(null);
   const [modal, setModal] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [days, setDays] = useState('7');
@@ -312,7 +313,7 @@ export function Showcase() {
               title={open.title}
               onClose={() => setSelected(null)}
             >
-              Details open beside the list. The list stays usable.
+              Details open in a sheet over the page. Press the dimmed part to close it.
             </SidePanel>
           ) : null}
         </div>
@@ -351,6 +352,15 @@ export function Showcase() {
               { label: 'M. Lindqvist', count: 4 },
             ]}
           />
+        </SectionCard>
+
+        <SectionCard title="Loading">
+          <div className={page.row}>
+            <Loading label="Loading lines" shape="lines" />
+          </div>
+          <Loading label="Loading a form" shape="form" count={2} />
+          <Loading label="Loading cards" shape="cards" count={3} />
+          <Loading label="Loading the overview" shape="overview" />
         </SectionCard>
 
         <SectionCard title="Illustrations">

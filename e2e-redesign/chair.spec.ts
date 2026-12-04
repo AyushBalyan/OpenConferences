@@ -172,16 +172,27 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
   await page.reload();
   await expect(bar).toContainText('1 assignment in your draft');
 
+  // The sheet covers the page, so it is closed before going on behind it.
+  await page.getByRole('button', { name: 'Close details' }).click();
   // One confirmation, grouped by reviewer, with the count on the button.
   await bar.getByRole('button', { name: 'Review and confirm' }).click();
   const confirm = page.getByRole('dialog', { name: 'Confirm these assignments' });
   await expect(confirm.getByText('Rosa Pereira')).toBeVisible();
-  await expect(confirm.getByText(/2 papers now, 3 after/)).toBeVisible();
+  await expect(
+    confirm.getByText('Has 2 papers to review. This gives them 1 more, 3 in all.'),
+  ).toBeVisible();
   await confirm.getByRole('button', { name: 'Assign 1 paper' }).click();
   await expect(
     page.getByText(/1 paper is assigned, and 1 reviewer has been emailed/),
   ).toBeVisible();
   await expect(bar).toHaveCount(0);
+
+  // The paper has its reviewers now, so it has left the queue. It is found under All.
+  await page.getByRole('button', { name: /^All\s*\d+$/ }).click();
+  await page
+    .getByRole('row', { name: new RegExp(title) })
+    .getByRole('button', { name: new RegExp(title) })
+    .click();
   await expect(panel.getByText('2 of the 2 reviewers it needs')).toBeVisible();
 
   // Release needs a reason, and the paper needs a reviewer again.
@@ -311,6 +322,8 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   await expect(row).toContainText('Withdrawn');
   await expect(panel.getByRole('button', { name: 'Invite again' })).toBeVisible();
 
+  // The sheet covers the page, so it is closed before going on behind it.
+  await page.getByRole('button', { name: 'Close details' }).click();
   // Members: everyone in the conference, to look at.
   await page.getByRole('button', { name: 'Members' }).click();
   await expect(page).toHaveURL(/view=members/);

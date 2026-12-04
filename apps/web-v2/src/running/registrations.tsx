@@ -18,6 +18,8 @@ import {
   TextField,
   ViewSwitch,
   type Column,
+  SheetHeading,
+  Loading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { countryName, money, netPaid } from '@/lib/registration';
@@ -206,7 +208,7 @@ function RegistrationPanel({
           </ButtonLink>
         </div>
 
-        <span className={flow.strong}>Billing details</span>
+        <SheetHeading>Billing details</SheetHeading>
         {row.billingName ? (
           <p className={styles.prose}>
             {[
@@ -224,8 +226,10 @@ function RegistrationPanel({
           <p className={flow.small}>The author has not given billing details yet.</p>
         )}
 
-        <span className={flow.strong}>Payments</span>
-        {detail.state === 'loading' ? <p className={flow.small}>Loading…</p> : null}
+        <SheetHeading>Payments</SheetHeading>
+        {detail.state === 'loading' ? (
+          <Loading label="Loading the payments" shape="lines" count={2} />
+        ) : null}
         {detail.state === 'failed' ? <Message tone="danger">{detail.problem}</Message> : null}
         {detail.data ? (
           (detail.data.payments ?? []).length === 0 ? (
@@ -273,7 +277,7 @@ function RegistrationPanel({
 
         {isUnpaid(row) ? (
           <>
-            <span className={flow.strong}>Give more time to pay</span>
+            <SheetHeading>Give more time to pay</SheetHeading>
             <TextField
               label="New payment date"
               hint="For this paper only. It runs to the end of that day."
@@ -292,7 +296,7 @@ function RegistrationPanel({
 
         {row.status === 'PENDING' ? (
           <>
-            <span className={flow.strong}>Early price for this paper</span>
+            <SheetHeading>Early price for this paper</SheetHeading>
             <p className={flow.small}>
               {row.earlyBirdExtendedUntil
                 ? `This paper keeps the early price until ${formatDay(row.earlyBirdExtendedUntil, timeZone)}.`
@@ -325,7 +329,7 @@ function RegistrationPanel({
 
         {paid > 0 ? (
           <>
-            <span className={flow.strong}>Refund</span>
+            <SheetHeading>Refund</SheetHeading>
             <p className={flow.small}>
               {money(paid, row.currency)} has been paid and not refunded. You can refund all of it
               or a part.

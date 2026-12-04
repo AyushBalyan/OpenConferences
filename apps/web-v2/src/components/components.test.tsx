@@ -6,14 +6,17 @@ import {
   ColumnChart,
   SectionCard,
   SegmentBar,
+  SidePanel,
   Button,
   DataList,
   EmptyState,
   Illustration,
+  Loading,
   LockedSection,
   ILLUSTRATION_NAMES,
   Message,
   NavMenu,
+  OptionCards,
   QueueChips,
   SelectField,
   Tabs,
@@ -246,5 +249,61 @@ describe('charts', () => {
     );
     expect(markup).toContain('How far along.');
     expect(markup).toContain('aria-hidden="true"');
+  });
+});
+
+describe('SidePanel', () => {
+  it('is a named sheet with a dimmed page behind it that is not read out', () => {
+    const markup = html(
+      <SidePanel kicker="Paper 112" title="Tide gauges" onClose={() => undefined}>
+        body
+      </SidePanel>,
+    );
+    expect(markup).toMatch(/<div[^>]*data-scrim=""[^>]*aria-hidden="true"/);
+    expect(markup).toMatch(/<aside[^>]*aria-labelledby=/);
+    expect(markup).toContain('Close details');
+  });
+});
+
+describe('OptionCards', () => {
+  it('is one group of radios, each named by its label and described by its line', () => {
+    const markup = html(
+      <OptionCards
+        legend="Outcome"
+        value="ACCEPT"
+        onChange={() => undefined}
+        options={[
+          { value: 'ACCEPT', label: 'Accept', text: 'The paper goes on.' },
+          { value: 'REJECT', label: 'Reject' },
+        ]}
+      />,
+    );
+    expect(markup).toContain('<legend');
+    expect(markup.match(/type="radio"/g)).toHaveLength(2);
+    expect(markup.match(/\schecked=""/g)).toHaveLength(1);
+    expect(markup.match(/aria-describedby=/g)).toHaveLength(1);
+    expect(new Set(markup.match(/name="[^"]+"/g)).size).toBe(1);
+  });
+});
+
+describe('Loading', () => {
+  it('says what is loading to a screen reader and hides its shapes', () => {
+    const markup = html(<Loading label="Loading the overview" shape="overview" />);
+    expect(markup).toContain('role="status"');
+    expect(markup).toContain('aria-label="Loading the overview"');
+    // Every grey shape is hidden from screen readers; only the label is heard.
+    expect(markup.match(/<span[^>]*aria-hidden="true"/g)?.length).toBeGreaterThan(10);
+    expect(markup).not.toMatch(/>[A-Za-z]/);
+  });
+
+  it.each(['lines', 'card', 'cards', 'form', 'page', 'overview'] as const)(
+    'draws the %s shape',
+    (shape) => {
+      expect(html(<Loading label="Loading" shape={shape} />)).toContain(`data-shape="${shape}"`);
+    },
+  );
+
+  it('draws as many lines as asked', () => {
+    expect(html(<Loading label="x" shape="lines" count={5} />).match(/<span/g)).toHaveLength(5);
   });
 });

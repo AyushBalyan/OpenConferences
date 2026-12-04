@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Message, SectionCard } from '@/components';
+import { Message, Loading } from '@/components';
 import { authClient } from '@/lib/auth';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
@@ -99,11 +99,7 @@ export function SignedIn({ children }: { children: ReactNode }) {
       <div className={shell.frame}>
         <div className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
-            <SectionCard>
-              <p className={shell.text} role="status">
-                Opening…
-              </p>
-            </SectionCard>
+            <Loading label="Opening" shape="page" />
           </div>
         </div>
       </div>

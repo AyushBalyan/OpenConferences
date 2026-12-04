@@ -5,6 +5,7 @@ import {
   addToDraft,
   draftWarnings,
   groupDraft,
+  workloadWords,
   removeFromDraft,
   squaresFor,
   squaresInWords,
@@ -107,6 +108,13 @@ describe('the draft', () => {
     expect(removeFromDraft(draft, { paperId: 'p1', reviewerUserId: 'r1' })).toEqual([
       item('p2', 'r1'),
     ]);
+  });
+
+  it("says a reviewer's load before and after in plain words", () => {
+    expect(workloadWords(0, 1)).toBe('Has no papers to review yet. This gives them 1.');
+    expect(workloadWords(1, 2)).toBe('Has 1 paper to review. This gives them 1 more, 2 in all.');
+    expect(workloadWords(3, 5)).toBe('Has 3 papers to review. This gives them 2 more, 5 in all.');
+    expect(workloadWords(3, 3)).toBe('Has 3 papers to review.');
   });
 
   it('is listed by reviewer with their papers before and after', () => {

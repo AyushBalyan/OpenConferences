@@ -14,6 +14,7 @@ import {
   TagField,
   TextArea,
   TextField,
+  Loading,
 } from '@/components';
 import { api, ApiProblem, expectStatus, problemText } from '@/lib/browser-api';
 import {
@@ -407,13 +408,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
   };
 
   if (loading) {
-    return (
-      <SectionCard>
-        <p className={flow.text} role="status">
-          Opening the submission form…
-        </p>
-      </SectionCard>
-    );
+    return <Loading label="Opening the submission form" shape="form" count={5} />;
   }
   if (loadProblem) return <Message tone="danger">{loadProblem}</Message>;
 

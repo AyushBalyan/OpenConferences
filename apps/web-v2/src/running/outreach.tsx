@@ -25,6 +25,7 @@ import {
   TextField,
   type BadgeTone,
   type Column,
+  SheetHeading,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { OUTREACH_FILE_MAX_BYTES, readOutreachList } from '@/lib/outreach-csv';
@@ -227,7 +228,7 @@ function CampaignPanel({
         {problem && !confirming ? <Message tone="danger">{problem}</Message> : null}
         {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
 
-        <span className={flow.strong}>1. The people</span>
+        <SheetHeading>1. The people</SheetHeading>
         <p className={flow.small}>
           {campaign.recipientCount === 0
             ? 'Nobody is on the list yet.'
@@ -282,7 +283,7 @@ function CampaignPanel({
           </details>
         ) : null}
 
-        <span className={flow.strong}>2. The wording</span>
+        <SheetHeading>2. The wording</SheetHeading>
         {editable ? (
           <fieldset className={styles.pick}>
             <legend className={flow.small}>
@@ -306,7 +307,7 @@ function CampaignPanel({
 
         {preview ? (
           <>
-            <span className={flow.strong}>3. How it reads</span>
+            <SheetHeading>3. How it reads</SheetHeading>
             <p className={flow.small}>
               As {preview.recipientName ?? 'the first person'} will get it, from {preview.fromName}{' '}
               ({preview.fromEmail}). Replies go to {preview.replyToEmail}.
@@ -318,7 +319,7 @@ function CampaignPanel({
 
         {sendable ? (
           <>
-            <span className={flow.strong}>4. Send</span>
+            <SheetHeading>4. Send</SheetHeading>
             {sender && !sender.configured ? (
               <Message tone="attention">
                 No mail service is set up for outreach on this installation, so the emails are

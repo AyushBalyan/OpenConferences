@@ -17,6 +17,7 @@ import {
   SectionCard,
   SelectField,
   TextArea,
+  Loading,
 } from '@/components';
 import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
 import {
@@ -243,13 +244,7 @@ export function ReviewForm({
 
   if (!loaded || !answers) {
     if (problem) return <Message tone="danger">{problem}</Message>;
-    return (
-      <SectionCard>
-        <p className={flow.text} role="status">
-          Opening the review…
-        </p>
-      </SectionCard>
-    );
+    return <Loading label="Opening the review" shape="page" count={4} />;
   }
 
   const { review, form, dueAt, rebuttal } = loaded;

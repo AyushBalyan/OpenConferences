@@ -15,6 +15,7 @@ import {
   TextField,
   type BadgeTone,
   type Column,
+  SheetHeading,
 } from '@/components';
 import { expectStatus, problemText } from '@/lib/browser-api';
 import {
@@ -441,7 +442,7 @@ export function Integrations() {
                 </>
               ) : (
                 <>
-                  <span className={flow.strong}>What it may do</span>
+                  <SheetHeading>What it may do</SheetHeading>
                   <ul className={flow.list}>
                     {chosen.scopes.map((scope) => (
                       <li key={scope}>{SCOPE_WORDS[scope]}</li>
@@ -479,7 +480,7 @@ export function Integrations() {
                 </div>
               ) : null}
 
-              <span className={flow.strong}>Keys</span>
+              <SheetHeading>Keys</SheetHeading>
               {chosen.keys.length === 0 ? (
                 <p className={flow.small}>No key has been made yet.</p>
               ) : (
@@ -583,7 +584,7 @@ export function Integrations() {
                 </>
               ) : null}
 
-              <span className={flow.strong}>What it has asked for</span>
+              <SheetHeading>What it has asked for</SheetHeading>
               {log === null ? (
                 <div>
                   <Button kind="quiet" onClick={() => void showLog()}>

@@ -471,6 +471,9 @@ export const MOTION = {
   durGrow: '800ms',
 } as const;
 
+/** The veil over the page behind a sheet. Dark in every theme, light or dark. */
+export const SCRIM = 'rgb(0 0 0 / 0.4)';
+
 /** The one scale for every gap and padding, in pixels. */
 export const SPACE = [4, 8, 12, 16, 20, 24, 32, 48] as const;
 
@@ -528,6 +531,7 @@ export function tokenCss(): string {
   });
   for (const [name, px] of Object.entries(TEXT_SIZES)) scales[`text-${name}`] = `${px / 16}rem`;
   for (const [name, value] of Object.entries(MOTION)) scales[cssName(name)] = value;
+  scales.scrim = SCRIM;
 
   const styles = STYLE_KEYS.map((key) => {
     const declarations = Object.fromEntries(

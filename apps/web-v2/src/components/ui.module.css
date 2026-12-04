@@ -148,6 +148,63 @@
   flex: none;
   accent-color: var(--action);
 }
+/* A choice of one from a few, each on a card. */
+.optionCards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.optionCards > legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-2);
+}
+.optionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--min-target);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  cursor: pointer;
+}
+.optionCard:hover {
+  border-color: var(--action);
+}
+.optionCard[data-checked] {
+  border-color: var(--action);
+  background: var(--action-tint);
+}
+.optionCard:focus-within {
+  outline: 3px solid var(--action-text);
+  outline-offset: 2px;
+}
+.optionCard input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--action);
+}
+.optionLabel {
+  display: block;
+  font-weight: var(--weight-strong);
+}
+.optionText {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
 .fileDrop {
   display: flex;
   flex-direction: column;
@@ -453,9 +510,61 @@
 }
 .skeleton {
   display: block;
+  max-width: 100%;
   height: 12px;
   border-radius: 6px;
   background: var(--line);
+}
+.skeletonTitle {
+  height: 20px;
+  margin-bottom: var(--space-1);
+}
+.skeletonFigure {
+  height: 32px;
+  border-radius: var(--radius-field);
+}
+.skeletonField {
+  height: var(--min-target);
+  border-radius: var(--radius-field);
+}
+/* What a screen shows while it loads: grey shapes where the content will be. */
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.loadingLines {
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--card-border-width) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.skeletonGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-4);
+}
+.skeletonHero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 
 /* Side panel and modal */
@@ -465,6 +574,71 @@
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--card-shadow);
+}
+/*
+ * The sheet: a panel that floats over the page from the right edge, with the
+ * page dimmed behind it. Pressing the dimmed part closes it.
+ */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--scrim);
+}
+.sheet {
+  position: fixed;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 2 * var(--space-3)));
+  overflow-y: auto;
+  box-shadow:
+    var(--card-shadow),
+    0 34px 70px -26px var(--scrim);
+}
+.sheet .panelBody {
+  flex: 1 0 auto;
+  padding: var(--space-5);
+}
+/* What to do next, kept in view at the bottom of the sheet. */
+.sheetFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--attention);
+  color: var(--on-attention);
+}
+/* The title of a part of a sheet, with a line above it that sets the part off from the one before. */
+.sheetHeading {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+.panelBody > .sheetHeading:first-child,
+.panelBody > :first-child > .sheetHeading:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.sheet:focus {
+  outline: none;
+}
+.sheet .panelHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 .panelHead {
   display: flex;
@@ -502,6 +676,24 @@
   border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
+}
+/*
+ * A modal is never taller than the screen. Its heading and its buttons stay
+ * put and what is between them scrolls.
+ */
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--space-4));
+}
+.modal > .panelHead,
+.modal > .modalActions {
+  flex: none;
+}
+.modal > .panelBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .modal::backdrop {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
@@ -545,7 +737,7 @@
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: 10;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -989,9 +1181,32 @@
     clip-path: inset(0 0 -20% 0);
   }
 }
+@keyframes sheetIn {
+  from {
+    transform: translateX(calc(100% + var(--space-3)));
+  }
+}
+@keyframes sheetOut {
+  to {
+    transform: translateX(calc(100% + var(--space-3)));
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes fadeIn {
   from {
     opacity: 0;
+  }
+}
+@keyframes skeletonPulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
   }
 }
 @keyframes growAcross {
@@ -1007,6 +1222,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .button,
   .chip,
+  .optionCard,
   .navItem,
   .switchOption,
   .tab,
@@ -1093,6 +1309,10 @@
   .modal[open]::backdrop {
     animation: fadeIn var(--dur-enter) var(--ease) backwards;
   }
+  /* A shape that stands in for content breathes slowly, so the page is seen to be working. */
+  .skeleton {
+    animation: skeletonPulse 900ms ease-in-out infinite alternate;
+  }
   /* Cards arrive from just below. `backwards` leaves no transform behind once they are in. */
   .card,
   .listBox,
@@ -1102,6 +1322,19 @@
   }
   .panel {
     animation: slideIn var(--dur-enter) var(--ease) backwards;
+  }
+  .sheet {
+    animation: sheetIn var(--dur-enter) var(--ease) backwards;
+  }
+  .scrim {
+    animation: fadeIn var(--dur-enter) var(--ease) backwards;
+  }
+  /* Leaving is quicker than arriving, and stays where it ends until the sheet is taken away. */
+  .sheetLeaving {
+    animation: sheetOut 200ms ease-in forwards;
+  }
+  .scrimLeaving {
+    animation: fadeOut 200ms ease-in forwards;
   }
   .modal[open] {
     animation: popIn var(--dur-enter) var(--ease) backwards;

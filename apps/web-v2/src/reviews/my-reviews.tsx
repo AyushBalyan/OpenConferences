@@ -11,6 +11,7 @@ import {
   Modal,
   PageHeader,
   QueueChips,
+  SheetHeading,
   SidePanel,
   TextArea,
   type BadgeTone,
@@ -240,18 +241,25 @@ export function MyReviews() {
                     <span className={flow.small}>Due {formatDay(open.dueAt, timeZone)}</span>
                   )}
                 </div>
-                {open.paperAbstract ? <p className={styles.prose}>{open.paperAbstract}</p> : null}
+                {open.paperAbstract ? (
+                  <>
+                    <SheetHeading>What the paper is about</SheetHeading>
+                    <p className={styles.prose}>{open.paperAbstract}</p>
+                  </>
+                ) : null}
                 {open.paperKeywords && open.paperKeywords.length > 0 ? (
                   <p className={flow.small}>Keywords: {open.paperKeywords.join(', ')}</p>
                 ) : null}
+                <SheetHeading>Your review</SheetHeading>
                 <ButtonLink kind="main" href={reviewAddress(open)}>
                   {reviewState(open) === 'not-started' ? 'Start review' : 'Open the review'}
                 </ButtonLink>
                 {isToDo(open) ? (
                   <div>
+                    <SheetHeading>Cannot review it?</SheetHeading>
                     <p className={flow.small}>
-                      Cannot review it? A conflict of interest, a paper outside your field, or no
-                      time are all good reasons to say so early.
+                      A conflict of interest, a paper outside your field, or no time are all good
+                      reasons to say so early.
                     </p>
                     <Button
                       kind="quiet"

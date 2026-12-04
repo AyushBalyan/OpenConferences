@@ -29,6 +29,7 @@ import {
   draftKey,
   draftWarnings,
   groupDraft,
+  workloadWords,
   removeFromDraft,
   squaresFor,
   squaresInWords,
@@ -292,10 +293,13 @@ function ConfirmDraft({
       {groups.map((group) => (
         <div key={group.reviewerUserId} className={styles.draftGroup}>
           <div className={flow.spread}>
-            <span className={flow.strong}>{group.reviewerName}</span>
-            <span className={flow.small}>
-              {group.before} {group.before === 1 ? 'paper' : 'papers'} now, {group.after} after
+            <span>
+              <span className={flow.strong}>{group.reviewerName}</span>
+              {group.reviewerEmail ? (
+                <span className={styles.load}>{group.reviewerEmail}</span>
+              ) : null}
             </span>
+            <span className={flow.small}>{workloadWords(group.before, group.after)}</span>
           </div>
           {group.items.map((item) => (
             <div key={draftKey(item)} className={flow.spread}>
@@ -763,6 +767,10 @@ export function Reviews() {
             timeZone={timeZone}
             onAdd={(item) => keep(addToDraft(draft, item))}
             onRemove={(item) => keep(removeFromDraft(draft, item))}
+            onConfirm={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
             onDone={done}
             onClose={() => go({ paper: null })}
           />
@@ -778,6 +786,10 @@ export function Reviews() {
             timeZone={timeZone}
             onAdd={(item) => keep(addToDraft(draft, item))}
             onRemove={(item) => keep(removeFromDraft(draft, item))}
+            onConfirm={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
             onDone={done}
             onRemind={
               conference.modules.reminderDigests === true ? () => setReminding(person) : undefined

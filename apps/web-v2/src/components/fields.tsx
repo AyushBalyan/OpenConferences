@@ -137,6 +137,70 @@ export function Choice({
   );
 }
 
+export interface OptionCard<Value extends string> {
+  value: Value;
+  label: string;
+  /** One line saying what choosing it means. */
+  text?: string;
+}
+
+/**
+ * A choice of one from a few, each on its own card with a line saying what it
+ * means. For a decision that deserves reading before it is made; a long or
+ * plain list stays a SelectField.
+ */
+export function OptionCards<Value extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  options: ReadonlyArray<OptionCard<Value>>;
+  value: Value | null;
+  onChange: (value: Value) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className={styles.optionCards}>
+      <legend className={styles.label}>{legend}</legend>
+      <div className={styles.optionGrid}>
+        {options.map((option) => {
+          const labelId = `${name}-${option.value}-label`;
+          const textId = `${name}-${option.value}-text`;
+          return (
+            <label
+              key={option.value}
+              className={styles.optionCard}
+              data-checked={option.value === value ? '' : undefined}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={option.value === value}
+                aria-labelledby={labelId}
+                aria-describedby={option.text ? textId : undefined}
+                onChange={() => onChange(option.value)}
+              />
+              <span>
+                <span id={labelId} className={styles.optionLabel}>
+                  {option.label}
+                </span>
+                {option.text ? (
+                  <span id={textId} className={styles.optionText}>
+                    {option.text}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A box to drop one file on, which also opens the file chooser when pressed. */
 export function FileDrop({
   label,
