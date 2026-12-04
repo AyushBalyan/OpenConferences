@@ -2,6 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   Badge,
+  BarList,
+  ColumnChart,
+  SectionCard,
+  SegmentBar,
   Button,
   DataList,
   EmptyState,
@@ -193,5 +197,54 @@ describe('LockedSection', () => {
       </LockedSection>,
     );
     expect(markup).not.toContain('Edit dates');
+  });
+});
+
+describe('charts', () => {
+  it('names every part of a split bar in words, with its count and share', () => {
+    const markup = html(
+      <SegmentBar
+        label="Reviews"
+        parts={[
+          { label: 'In', count: 3, tone: 'strong' },
+          { label: 'Not started', count: 1, tone: 'light' },
+          { label: 'Closed', count: 0, tone: 'muted' },
+        ]}
+      />,
+    );
+    expect(markup).toContain('aria-label="Reviews. In: 3 (75%), Not started: 1 (25%)."');
+    // A part with nothing has no piece of the bar, but stays in the list underneath.
+    expect(markup.match(/title="/g)).toHaveLength(2);
+    expect(markup.match(/<li/g)).toHaveLength(3);
+  });
+
+  it('says in words which column is the tallest', () => {
+    const markup = html(
+      <ColumnChart
+        label="Papers by day"
+        unit={['paper', 'papers']}
+        columns={[
+          { label: '1 Nov', count: 1 },
+          { label: '2 Nov', count: 4 },
+        ]}
+      />,
+    );
+    expect(markup).toContain('aria-label="Papers by day. Most: 4 papers, 2 Nov."');
+    expect(markup).toContain('title="1 Nov: 1 paper"');
+  });
+
+  it('draws nothing when there is nothing to count', () => {
+    expect(html(<ColumnChart label="x" unit={['a', 'b']} columns={[]} />)).toBe('');
+    expect(html(<BarList label="x" rows={[]} />)).toBe('');
+  });
+
+  it('opens a card with its text and a hidden drawing', () => {
+    const markup = html(
+      <SectionCard title="Reviews" text="How far along." mark="reviews" illustration="allDone">
+        body
+      </SectionCard>,
+    );
+    expect(markup).toContain('How far along.');
+    expect(markup).toContain('aria-hidden="true"');
   });
 });

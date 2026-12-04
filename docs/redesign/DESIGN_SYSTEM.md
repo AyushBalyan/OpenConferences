@@ -126,29 +126,30 @@ To see every component in every theme, run `pnpm redesign:dev` and open <http://
 
 ### The components
 
-| Component                              | What it is for                                                               | States                                            |
-| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
-| `Button`, `ButtonLink`                 | An action, or a link that looks like one. Kinds: main, second, quiet, danger | Pointer over, keyboard focus, not available, busy |
-| `IconButton`                           | A button that shows only an icon; its label is read out                      | Keyboard focus                                    |
-| `TextField`, `TextArea`, `SelectField` | A field with its label above, an optional hint, and an error under it        | Focus, error, not available                       |
-| `Choice`                               | A checkbox or radio button with its label                                    | Ticked, focus                                     |
-| `FileDrop`                             | A box to drop one file on, which also opens the file chooser                 | Dragging over, file chosen, focus                 |
-| `QueueChips`                           | Chips that filter a list, each with a count. One is current                  | Current, focus                                    |
-| `Badge`                                | A state said in words. Tones: neutral, good, late, danger, action, attention |                                                   |
-| `ViewSwitch`                           | A choice between two or three views of the same thing                        | Current                                           |
-| `Tabs`                                 | Sections of one screen. Arrow keys move between them                         | Current                                           |
-| `DataList`                             | The one list every dense screen uses                                         | Selected row, loading, empty, "Show more"         |
-| `SidePanel`                            | Details beside a list. The list stays usable                                 |                                                   |
-| `Modal`                                | A warning or a final confirmation only (decision D21)                        | Plain, warning                                    |
-| `Message`                              | A message in the page. Tones: good, danger, attention                        |                                                   |
-| `Toasts`                               | Short messages in the corner after an action                                 |                                                   |
-| `EmptyState`                           | What a screen shows when it has nothing yet                                  |                                                   |
-| `Skeleton`                             | A grey bar that stands in for text while it loads                            |                                                   |
-| `PageHeader`                           | The title of a screen, one line under it, and a control beside it            |                                                   |
-| `NavMenu`                              | The menu inside a conference                                                 | Current item, pointer over, count                 |
-| `SectionCard`                          | A card with a title                                                          | Differs by style                                  |
-| `OverviewHeader`                       | The header of a conference's overview                                        | Differs by style                                  |
-| `Illustration`                         | One of the sixteen drawings                                                  | Differs by style                                  |
+| Component                                      | What it is for                                                                                | States                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `Button`, `ButtonLink`                         | An action, or a link that looks like one. Kinds: main, second, quiet, danger                  | Pointer over, keyboard focus, not available, busy |
+| `IconButton`                                   | A button that shows only an icon; its label is read out                                       | Keyboard focus                                    |
+| `TextField`, `TextArea`, `SelectField`         | A field with its label above, an optional hint, and an error under it                         | Focus, error, not available                       |
+| `Choice`                                       | A checkbox or radio button with its label                                                     | Ticked, focus                                     |
+| `FileDrop`                                     | A box to drop one file on, which also opens the file chooser                                  | Dragging over, file chosen, focus                 |
+| `QueueChips`                                   | Chips that filter a list, each with a count. One is current                                   | Current, focus                                    |
+| `Badge`                                        | A state said in words. Tones: neutral, good, late, danger, action, attention                  |                                                   |
+| `ViewSwitch`                                   | A choice between two or three views of the same thing                                         | Current                                           |
+| `Tabs`                                         | Sections of one screen. Arrow keys move between them                                          | Current                                           |
+| `DataList`                                     | The one list every dense screen uses                                                          | Selected row, loading, empty, "Show more"         |
+| `SidePanel`                                    | Details beside a list. The list stays usable                                                  |                                                   |
+| `Modal`                                        | A warning or a final confirmation only (decision D21)                                         | Plain, warning                                    |
+| `Message`                                      | A message in the page. Tones: good, danger, attention                                         |                                                   |
+| `Toasts`                                       | Short messages in the corner after an action                                                  |                                                   |
+| `EmptyState`                                   | What a screen shows when it has nothing yet                                                   |                                                   |
+| `Skeleton`                                     | A grey bar that stands in for text while it loads                                             |                                                   |
+| `PageHeader`                                   | The title of a screen, one line under it, and a control beside it                             |                                                   |
+| `NavMenu`                                      | The menu inside a conference                                                                  | Current item, pointer over, count                 |
+| `SectionCard`                                  | A card with a title                                                                           | Differs by style                                  |
+| `OverviewHeader`                               | The header of a conference's overview                                                         | Differs by style                                  |
+| `Illustration`                                 | One of the sixteen drawings                                                                   | Differs by style                                  |
+| `Stat`, `SegmentBar`, `ColumnChart`, `BarList` | Charts: one large figure; a bar split into its parts; columns over time; named rows with bars | Same; corners follow the style                    |
 
 ### What differs between the two styles
 
@@ -159,6 +160,15 @@ Three parts exist once per style. Everything else is one layout that the tokens 
 | Overview header | A block of the accent colour | A white card with a line round it |
 | Section card    | No border, large corners     | A line round it, small corners    |
 | Illustrations   | Filled shapes                | The same shapes as outlines       |
+
+### Charts
+
+Charts are for the Overview and wherever a figure reads better as a picture. They follow four rules.
+
+- **A chart never carries meaning by colour alone.** Every part is named and counted in words beside it, and the picture has one sentence for screen readers saying the same.
+- **Parts that follow one another share one colour**, from full to light (`strong`, `medium`, `light`); what is left over is `muted`. Only the part somebody should act on is `alert` or `attention`. That keeps charts readable in Paper and Slate, where the theme has one ink and one accent.
+- **One figure leads.** Each section opens with a `Stat`, the figure that matters, and the chart explains it.
+- **A `SectionCard` can open with a coloured square, a line of text and a small drawing** (`mark`, `text`, `illustration`). The square is the same one the menu shows for that part of the conference.
 
 ### Illustrations
 

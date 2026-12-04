@@ -53,11 +53,15 @@ test('a chair lands on Overview: the phases, what needs attention, and review fi
   ).toBeVisible();
   await expect(attention.getByRole('link', { name: /overdue/ })).toBeVisible();
 
-  const figures = page.locator('section', {
-    has: page.getByRole('heading', { name: 'Review figures' }),
-  });
-  await expect(figures.getByText('Papers submitted')).toBeVisible();
-  await expect(figures.getByText('Reviews in', { exact: true })).toBeVisible();
+  // The figures, each in its own section with a picture of them.
+  const section = (name: string) =>
+    page.locator('section', { has: page.getByRole('heading', { name, exact: true }) });
+  await expect(section('Submissions').getByText('Papers submitted')).toBeVisible();
+  await expect(section('Reviews').getByText('Reviews in', { exact: true })).toBeVisible();
+  await expect(
+    section('Reviews').getByRole('img', { name: /Reviews by how far they are/ }),
+  ).toBeVisible();
+  await expect(section('Decisions').getByText('Papers decided')).toBeVisible();
 
   // A chair's menu has the review screens and nothing about money.
   const menu = page.getByRole('navigation', { name: 'Conference' });

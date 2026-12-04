@@ -1,6 +1,8 @@
 /** The core components. Screens are built from these and nothing else. */
 export { Button, ButtonLink, IconButton, CloseIcon, PencilIcon, cx } from './buttons';
 export type { ButtonKind, ButtonProps } from './buttons';
+export { BarList, ColumnChart, SegmentBar, Stat } from './charts';
+export type { ChartColumn, ChartPart, ChartTone } from './charts';
 export { Badge, QueueChips, Tabs, ViewSwitch } from './controls';
 export type { BadgeTone, Option } from './controls';
 export { EmptyState, Message, Skeleton, Toasts } from './feedback';

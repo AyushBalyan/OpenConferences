@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import {
+  BarList,
+  ColumnChart,
+  SegmentBar,
+  Stat,
   Badge,
   Button,
   Choice,
@@ -312,6 +316,42 @@ export function Showcase() {
             </SidePanel>
           ) : null}
         </div>
+
+        <SectionCard
+          title="Charts"
+          text="A card can open with a coloured square, a line of text and a small drawing."
+          mark="reviews"
+          illustration="reviewSubmitted"
+        >
+          <Stat value="259 of 426" label="Reviews in" note="61% of the reviews assigned." />
+          <SegmentBar
+            label="Reviews by how far they are"
+            parts={[
+              { label: 'In', count: 259, tone: 'strong' },
+              { label: 'Started, not sent', count: 41, tone: 'medium' },
+              { label: 'Not started', count: 126, tone: 'light' },
+              { label: 'Closed unfinished', count: 8, tone: 'muted' },
+              { label: 'Overdue', count: 12, tone: 'alert' },
+              { label: 'Waiting on you', count: 6, tone: 'attention' },
+            ]}
+          />
+          <ColumnChart
+            label="Papers submitted by day"
+            unit={['paper', 'papers']}
+            columns={[3, 1, 0, 4, 6, 2, 5, 9, 7, 12, 8, 15, 22, 31].map((count, index) => ({
+              label: `${index + 1} Nov`,
+              count,
+            }))}
+          />
+          <BarList
+            label="Reviewers with the most papers"
+            rows={[
+              { label: 'K. Tanaka', count: 9 },
+              { label: 'A. Okonkwo', count: 7 },
+              { label: 'M. Lindqvist', count: 4 },
+            ]}
+          />
+        </SectionCard>
 
         <SectionCard title="Illustrations">
           <div className={page.row}>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { CloseIcon, cx, IconButton, PencilIcon } from './buttons';
+import { Illustration, type IllustrationName } from './illustrations';
 import styles from './ui.module.css';
 
 /** The title of a screen, with one line under it and room for a control beside it. */
@@ -27,20 +28,58 @@ export function PageHeader({
 }
 
 /** A card with a title. Differs by style: Ink and line draws a line round it. */
+const MARK: Record<string, string> = {
+  submissions: styles.markSubmissions!,
+  reviews: styles.markReviews!,
+  decisions: styles.markDecisions!,
+  registration: styles.markRegistration!,
+};
+
 export function SectionCard({
   id,
   title,
+  text,
+  mark,
+  illustration,
   children,
 }: {
   /** Lets a link, such as one in an email, land on this card. */
   id?: string;
   title?: string;
+  /** One line under the title saying what the card shows. */
+  text?: string;
+  /** The coloured square of a part of the conference, as in the menu. */
+  mark?: 'submissions' | 'reviews' | 'decisions' | 'registration';
+  /** A small drawing in the corner. Decoration only. */
+  illustration?: IllustrationName;
   children: ReactNode;
 }) {
+  const heading = title ? (
+    <h2 className={styles.cardTitle}>
+      {mark ? (
+        <span className={styles.cardTitleRow}>
+          <span className={cx(styles.cardMark, MARK[mark])} aria-hidden />
+          {title}
+        </span>
+      ) : (
+        title
+      )}
+    </h2>
+  ) : null;
   return (
     <section id={id} className={styles.card}>
       <div className={styles.cardBody}>
-        {title ? <h2 className={styles.cardTitle}>{title}</h2> : null}
+        {text || illustration ? (
+          <div className={styles.cardIntro}>
+            <div>
+              {heading}
+              {text ? <p className={styles.cardIntroText}>{text}</p> : null}
+            </div>
+            {illustration ? <Illustration name={illustration} small /> : null}
+          </div>
+        ) : (
+          heading
+        )}
         {children}
       </div>
     </section>
