@@ -184,6 +184,12 @@ The same in every style. The values are `MOTION` in `themes.ts`.
 
 - **Motion is decoration.** It is written only inside `prefers-reduced-motion: no-preference`, so a person who asks their device for less motion sees none, and nothing waits for an animation to finish.
 - **Things arrive from close by:** a card rises 8px, a side panel slides 12px, a modal grows from 97%. The parts of a page arrive top to bottom, 40ms apart.
+- **The menu has one highlight, and it slides** to the item that was pressed. The words change colour as it travels.
+- **A screen's title rises from behind its own baseline**; the line under it fades in after.
+- **The first rows of a list arrive one after another**, 30ms apart, and so does what is inside a side panel or a modal. The page behind a modal dims with a fade.
+- **The line under a tab grows in** from the middle.
+- **A leading figure counts up** to its value in 800ms (`Stat`). The value finally shown is exactly the text that was given.
+- **Pressing gives way a little:** buttons, chips and switches shrink to 97% while held.
 - **Nothing loops** except the spinner on a busy button.
 - **An arriving element keeps no transform afterwards** (`backwards`, not `both`), so sticky panels and modals inside it still work.
 

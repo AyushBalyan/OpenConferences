@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { cx } from './buttons';
+import { countAt, settle } from './count';
 import styles from './ui.module.css';
 
 /**
@@ -152,6 +155,38 @@ export function BarList({ label, rows }: { label: string; rows: ChartColumn[] })
   );
 }
 
+const COUNT_MS = 800;
+
+/**
+ * A figure that counts up to its value when it arrives. People who have asked
+ * their device for less motion, and anything read before the page is live,
+ * get the value straight away.
+ */
+function Counted({ text }: { text: string }) {
+  const [shown, setShown] = useState(text);
+  // Before the first paint, so the finished value never flashes ahead of the count.
+  useLayoutEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(text);
+      return;
+    }
+    setShown(countAt(text, 0));
+  }, [text]);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const started = performance.now();
+    const step = (now: number) => {
+      const progress = (now - started) / COUNT_MS;
+      setShown(countAt(text, settle(progress)));
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [text]);
+  return <>{shown}</>;
+}
+
 /** One figure that matters, large, with what it counts and a line of context. */
 export function Stat({
   value,
@@ -165,7 +200,13 @@ export function Stat({
   return (
     <div className={styles.stat}>
       <span className={styles.statLabel}>{label}</span>
-      <span className={styles.statValue}>{value}</span>
+      <span className={styles.statValue}>
+        {typeof value === 'string' || typeof value === 'number' ? (
+          <Counted text={String(value)} />
+        ) : (
+          value
+        )}
+      </span>
       {note ? <span className={styles.statNote}>{note}</span> : null}
     </div>
   );

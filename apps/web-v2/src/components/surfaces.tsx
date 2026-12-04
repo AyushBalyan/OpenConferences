@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CloseIcon, cx, IconButton, PencilIcon } from './buttons';
 import { Illustration, type IllustrationName } from './illustrations';
 import styles from './ui.module.css';
@@ -254,8 +254,24 @@ export function NavMenu({
   entries: ReadonlyArray<NavEntry>;
   currentHref: string;
 }) {
+  // One highlight for the whole menu, which slides to the current item
+  // instead of jumping. Until it has been measured, the item colours itself.
+  const nav = useRef<HTMLElement>(null);
+  const [glide, setGlide] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const item = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    setGlide(item ? { top: item.offsetTop, height: item.offsetHeight } : null);
+  }, [currentHref, entries]);
+
   return (
-    <nav aria-label={label} className={styles.nav}>
+    <nav aria-label={label} className={styles.nav} ref={nav} data-glide={glide ? 'on' : undefined}>
+      {glide ? (
+        <span
+          className={styles.navGlider}
+          aria-hidden="true"
+          style={{ transform: `translateY(${glide.top}px)`, height: glide.height }}
+        />
+      ) : null}
       {entries.map((entry) => (
         <Link
           key={entry.href}
