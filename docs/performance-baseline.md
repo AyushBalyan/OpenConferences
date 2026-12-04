@@ -59,3 +59,19 @@ Both trials were run inside a transaction that was rolled back; nothing was chan
 ## After each stage
 
 Results are added here as each stage of the plan is deployed.
+
+### Stage 1, static tab pages (deployed 4 December 2026)
+
+Measured from outside on the live site.
+
+| Per tab click                       | Before                                          | After                       |
+| ----------------------------------- | ----------------------------------------------- | --------------------------- |
+| Route request on an open connection | 310–480 ms                                      | 88 ms (median of 7)         |
+| Served from                         | Mumbai edge → Washington function, never cached | Mumbai cache (`HIT`)        |
+| Cold start                          | 10.5s seen once                                 | none once a route is cached |
+
+The first request for a route after a deployment builds it once (0.3–1.7s seen); later requests are cached. An address whose id is not a UUID shows the not-found page, with status 200.
+
+### Stage 2, less fixed work per call
+
+A simple conference list (`GET /conferences/:id/tracks`) opened four transactions; it now opens two, and each transaction sends one setup statement where it sent three. A test holds it at two. Production figures are added after it is deployed and measured.

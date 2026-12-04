@@ -31,21 +31,12 @@ type TransactionClient = Omit<
 async function applyTenantGucs(tx: TransactionClient, ctx: TenantContext): Promise<void> {
   // Transaction-local context only — no app.bypass_rls escape hatch.
   // Policies bind membership plus optional/required route tenant IDs.
-  const statements: Prisma.Sql[] = [
-    ctx.userId
-      ? Prisma.sql`SELECT set_config('app.current_user_id', ${ctx.userId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_user_id', '', true)`,
-    ctx.organizationId
-      ? Prisma.sql`SELECT set_config('app.current_org_id', ${ctx.organizationId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_org_id', '', true)`,
-    ctx.conferenceId
-      ? Prisma.sql`SELECT set_config('app.current_conference_id', ${ctx.conferenceId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_conference_id', '', true)`,
-  ];
-
-  for (const statement of statements) {
-    await tx.$executeRaw(statement);
-  }
+  // One statement, so the three settings cost one round trip, not three.
+  await tx.$executeRaw(Prisma.sql`
+    SELECT set_config('app.current_user_id', ${ctx.userId ?? ''}, true),
+           set_config('app.current_org_id', ${ctx.organizationId ?? ''}, true),
+           set_config('app.current_conference_id', ${ctx.conferenceId ?? ''}, true)
+  `);
 }
 
 /**

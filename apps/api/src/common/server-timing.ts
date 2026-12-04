@@ -1,4 +1,6 @@
+import { Injectable, type NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { getConfig } from '@openconferences/config/env';
 import { runWithRequestMetrics, type RequestMetrics } from '@openconferences/db';
 
 /**
@@ -41,4 +43,14 @@ export function serverTiming(allowedOrigins: ReadonlyArray<string>) {
       next();
     });
   };
+}
+
+/** The same, as a module middleware, so it runs in the tests' application too. */
+@Injectable()
+export class ServerTimingMiddleware implements NestMiddleware {
+  private readonly measure = serverTiming(getConfig().api.corsOrigins);
+
+  use(request: Request, response: Response, next: NextFunction): void {
+    this.measure(request, response, next);
+  }
 }

@@ -12,6 +12,7 @@ import { prisma, withTenantContext } from '@openconferences/db';
 import type { AuthenticatedRequest } from './auth.guard';
 import { MFA_REQUIRED_KEY, REQUIRED_ROLES_KEY, REQUIRE_MEMBERSHIP_KEY } from './guard.constants';
 import { MFA_REQUIRED_ROLES } from '../../tenancy/role-hierarchy';
+import { rememberConference } from '../request-context';
 
 export type MembershipRequest = AuthenticatedRequest & {
   roleGrants?: RoleKind[];
@@ -71,33 +72,23 @@ export class MembershipGuard implements CanActivate {
     request.conferenceId = conferenceId;
     request.organizationId = organizationId;
 
-    let resolvedOrganizationId = organizationId;
-
-    if (conferenceId && !organizationId) {
-      const conference = await withTenantContext({ userId: user.id, conferenceId }, async (tx) =>
-        tx.conference.findFirst({
-          where: { id: conferenceId, deletedAt: null },
-          select: { organizationId: true },
-        }),
-      );
-      if (conference) {
-        resolvedOrganizationId = conference.organizationId;
-        request.organizationId = conference.organizationId;
-      }
-    }
-
-    const { memberships, orgLevelRoles } = await withTenantContext(
-      {
-        userId: user.id,
-        conferenceId,
-        organizationId: resolvedOrganizationId,
-      },
+    // One transaction: the conference (for its organisation), then the caller's
+    // memberships there. Neither rule on memberships or role grants looks at the
+    // organisation in context, so it need not be known before the transaction begins.
+    const { conference, memberships } = await withTenantContext(
+      { userId: user.id, conferenceId, organizationId },
       async (tx) => {
-        const scopedMemberships = await tx.membership.findMany({
+        const found =
+          conferenceId && !organizationId
+            ? await tx.conference.findFirst({ where: { id: conferenceId, deletedAt: null } })
+            : null;
+        const resolvedOrganizationId = organizationId ?? found?.organizationId;
+        const scoped = await tx.membership.findMany({
           where: {
             userId: user.id,
             ...(conferenceId
               ? {
+                  // Roles held in the conference, and those held across its organisation.
                   OR: [
                     { conferenceId, scope: 'CONFERENCE' },
                     ...(resolvedOrganizationId
@@ -111,29 +102,18 @@ export class MembershipGuard implements CanActivate {
           },
           include: { roles: true },
         });
-
-        let inheritedOrgRoles: RoleKind[] = [];
-        if (conferenceId && resolvedOrganizationId) {
-          const orgMemberships = await tx.membership.findMany({
-            where: {
-              userId: user.id,
-              organizationId: resolvedOrganizationId,
-              scope: 'ORGANIZATION',
-            },
-            include: { roles: true },
-          });
-          inheritedOrgRoles = orgMemberships.flatMap((m) => m.roles.map((g) => g.role));
-        }
-
-        return { memberships: scopedMemberships, orgLevelRoles: inheritedOrgRoles };
+        return { conference: found, memberships: scoped };
       },
     );
 
+    if (conference) {
+      request.organizationId = conference.organizationId;
+      // Services ask for the same row under the same context; they need not read it again.
+      rememberConference(user.id, conference);
+    }
+
     const roleGrants = [
-      ...new Set([
-        ...memberships.flatMap((membership) => membership.roles.map((grant) => grant.role)),
-        ...orgLevelRoles,
-      ]),
+      ...new Set(memberships.flatMap((membership) => membership.roles.map((grant) => grant.role))),
     ];
 
     request.roleGrants = roleGrants;
@@ -168,6 +148,7 @@ export class MembershipGuard implements CanActivate {
       mfaRequired || (requiredRoles?.some((role) => MFA_REQUIRED_ROLES.includes(role)) ?? false);
 
     if (privilegedAction) {
+      // Read from the database, not the session: a session can lag behind a change to this.
       const userRecord = await prisma.user.findUnique({
         where: { id: user.id },
         select: { twoFactorEnabled: true },

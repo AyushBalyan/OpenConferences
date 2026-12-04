@@ -1,13 +1,13 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
+import compression from 'compression';
 import helmet from 'helmet';
 import { getConfig } from '@openconferences/config/env';
 import { assertSafeDatabaseRole } from '@openconferences/db';
 import { AppModule } from './app.module';
 import { initSentry } from './common/sentry';
 import { apiCorsOptions } from './common/cors';
-import { serverTiming } from './common/server-timing';
 
 async function bootstrap(): Promise<void> {
   // Plain console before Nest logger exists — visible in Coolify docker logs during hangs.
@@ -35,9 +35,9 @@ async function bootstrap(): Promise<void> {
     .filter(Boolean);
   if (trustedProxies?.length) app.set('trust proxy', trustedProxies);
 
-  // First, so the time it reports covers everything else the request does.
-  app.use(serverTiming(config.api.corsOrigins));
   app.use(helmet());
+  // Lists are large and repetitive JSON; compressed they are a fraction of the size on the wire.
+  app.use(compression());
   app.enableCors(apiCorsOptions(config.api.corsOrigins));
 
   app.setGlobalPrefix(config.api.basePath.replace(/^\//, ''));
