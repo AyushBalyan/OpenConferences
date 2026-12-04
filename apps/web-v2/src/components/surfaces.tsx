@@ -163,14 +163,14 @@ const SHEET_LEAVES_MS = 200;
 export function SidePanel({
   kicker,
   title,
-  wide = false,
+  footer,
   onClose,
   children,
 }: {
   kicker?: string;
   title: string;
-  /** More room, for a sheet in which something is read and then decided. */
-  wide?: boolean;
+  /** Stays at the bottom of the sheet while its contents scroll: what to do next. */
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -221,12 +221,7 @@ export function SidePanel({
       <aside
         ref={sheet}
         tabIndex={-1}
-        className={cx(
-          styles.panel,
-          styles.sheet,
-          wide && styles.sheetWide,
-          leaving && styles.sheetLeaving,
-        )}
+        className={cx(styles.panel, styles.sheet, leaving && styles.sheetLeaving)}
         aria-labelledby={titleId}
       >
         <div className={styles.panelHead}>
@@ -241,6 +236,7 @@ export function SidePanel({
           </IconButton>
         </div>
         <div className={styles.panelBody}>{children}</div>
+        {footer ? <div className={styles.sheetFoot}>{footer}</div> : null}
       </aside>
     </>
   );

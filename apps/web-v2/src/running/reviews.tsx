@@ -763,6 +763,10 @@ export function Reviews() {
             timeZone={timeZone}
             onAdd={(item) => keep(addToDraft(draft, item))}
             onRemove={(item) => keep(removeFromDraft(draft, item))}
+            onConfirm={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
             onDone={done}
             onClose={() => go({ paper: null })}
           />
@@ -778,6 +782,10 @@ export function Reviews() {
             timeZone={timeZone}
             onAdd={(item) => keep(addToDraft(draft, item))}
             onRemove={(item) => keep(removeFromDraft(draft, item))}
+            onConfirm={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
             onDone={done}
             onRemind={
               conference.modules.reminderDigests === true ? () => setReminding(person) : undefined

@@ -677,7 +677,6 @@ export function Decisions() {
                 key={paper.paperId}
                 kicker={`${paper.submissionNumber ?? 'No number'} · Review cycle ${paper.roundNumber ?? 1}`}
                 title={paper.paperTitle}
-                wide
                 onClose={() => go({ paper: null })}
               >
                 <div className={styles.sheetBody}>
@@ -894,7 +893,6 @@ export function Decisions() {
                 key={chosen.decision.id}
                 kicker={`${chosen.decision.submissionNumber ?? 'No number'} · Review cycle ${chosen.decision.roundNumber ?? 1}`}
                 title={chosen.decision.paperTitle ?? 'A paper'}
-                wide
                 onClose={() => go({ decision: null })}
               >
                 <div className={styles.sheetBody}>

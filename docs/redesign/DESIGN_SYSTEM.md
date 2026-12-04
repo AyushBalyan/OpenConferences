@@ -235,7 +235,10 @@ An illustration beside text that says the same thing is hidden from screen reade
 - **A button that is not available says why,** in a line beside it.
 - **Labels sit above fields.** An error says what to do, under the field it belongs to.
 - **A badge says its state in words.** Colour only supports the words.
-- **A sheet in which something is read and then decided is wide and in two numbered parts:** what to read first, then the decision in its own tinted box with the main button at its end (`wide` on `SidePanel`). The Decisions screen is the model.
+- **A sheet in which something is read and then decided is wide and in two numbered parts:** what to read first, then the decision in its own tinted box with the main button at its end. The Decisions screen is the model.
+- **Every sheet is the same width** (720px, or the screen less a margin).
+- **What to do next can stay in view at the bottom of a sheet** (`footer` on `SidePanel`). The assignment sheets use it for the draft: how much is in it and the button that confirms it, so the sheet need not be closed to assign.
+- **A long list inside a sheet has a search box above it**, as the reviewers and the papers in the assignment sheets do.
 - **A sheet is divided into titled parts.** Each part starts with a `SheetHeading`; the status of the row and its main link come first, above the first heading.
 - **Details open in a sheet** that slides over the page from the right, with the page dimmed behind it (decision D25). Pressing the dimmed part, the close button or Escape closes it. A modal is only for a warning or a final confirmation.
 - **An empty screen** names the space, says what will appear there, and offers the next step.

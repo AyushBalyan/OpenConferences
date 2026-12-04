@@ -539,17 +539,31 @@
   right: var(--space-3);
   bottom: var(--space-3);
   z-index: 21;
-  width: min(480px, calc(100vw - 2 * var(--space-3)));
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 2 * var(--space-3)));
   overflow-y: auto;
   box-shadow:
     var(--card-shadow),
     0 34px 70px -26px var(--scrim);
 }
-.sheetWide {
-  width: min(720px, calc(100vw - 2 * var(--space-3)));
-}
 .sheet .panelBody {
+  flex: 1 0 auto;
   padding: var(--space-5);
+}
+/* What to do next, kept in view at the bottom of the sheet. */
+.sheetFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--attention);
+  color: var(--on-attention);
 }
 /* The title of a part of a sheet, with a line above it that sets the part off from the one before. */
 .sheetHeading {

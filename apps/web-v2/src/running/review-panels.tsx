@@ -392,6 +392,7 @@ export function PaperPanel({
   timeZone,
   onAdd,
   onRemove,
+  onConfirm,
   onDone,
   onClose,
 }: {
@@ -402,12 +403,15 @@ export function PaperPanel({
   timeZone: string | null;
   onAdd: (item: DraftItem) => void;
   onRemove: (item: Pick<DraftItem, 'paperId' | 'reviewerUserId'>) => void;
+  /** Opens the one confirmation for the whole draft. */
+  onConfirm: () => void;
   onDone: (note: Note) => void;
   onClose: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [wanted, setWanted] = useState('');
   const active = row.assignments.filter(isActive);
   const gone = row.assignments.filter((assignment) => !isActive(assignment));
   const inDraft = draft.filter((item) => item.paperId === row.paperId);
@@ -457,25 +461,38 @@ export function PaperPanel({
   };
 
   const open = row.paperStatus === 'SUBMITTED' || row.paperStatus === 'UNDER_REVIEW';
+  const everyone = (candidates.data ?? []).filter((person) => person.blocked?.code !== 'ON_PAPER');
+  const found = everyone.filter((person) =>
+    matchesWords(wanted, [person.name, person.email, ...person.researchFields]),
+  );
   return (
-    <SidePanel kicker={row.submissionNumber ?? undefined} title={row.paperTitle} onClose={onClose}>
+    <SidePanel
+      kicker={row.submissionNumber ?? undefined}
+      title={row.paperTitle}
+      footer={draft.length > 0 ? <DraftFoot draft={draft} onConfirm={onConfirm} /> : undefined}
+      onClose={onClose}
+    >
       <div className={flow.stack}>
+        <div className={flow.row}>
+          <Badge tone={active.length >= minimum ? 'good' : 'late'}>
+            {active.length} of the {minimum} {minimum === 1 ? 'reviewer' : 'reviewers'} it needs
+          </Badge>
+          {row.submittedReviewCount > 0 ? (
+            <Badge>
+              {row.submittedReviewCount} {row.submittedReviewCount === 1 ? 'review' : 'reviews'} in
+            </Badge>
+          ) : null}
+        </div>
         <p className={flow.small}>
           {row.trackName}
           {row.paperKeywords && row.paperKeywords.length > 0
             ? ` · ${row.paperKeywords.join(', ')}`
             : ''}
         </p>
-        <p className={flow.text}>
-          <span className={flow.strong}>
-            {active.length} of the {minimum} {minimum === 1 ? 'reviewer' : 'reviewers'} it needs
-          </span>
-          {row.submittedReviewCount > 0
-            ? `, ${row.submittedReviewCount} ${row.submittedReviewCount === 1 ? 'review' : 'reviews'} in`
-            : ''}
-          .
-        </p>
 
+        {active.length + gone.length > 0 ? (
+          <SheetHeading>Reviewers on this paper</SheetHeading>
+        ) : null}
         {active.length + gone.length > 0 ? (
           <ul className={styles.lines}>
             {[...active, ...gone.filter(isDeclined)].map((assignment) => (
@@ -494,7 +511,7 @@ export function PaperPanel({
 
         {inDraft.length > 0 ? (
           <div className={flow.box}>
-            <SheetHeading>In your draft</SheetHeading>
+            <span className={flow.strong}>In your draft for this paper</span>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
                 <span>{item.reviewerName}</span>
@@ -518,64 +535,78 @@ export function PaperPanel({
                 This conference has no reviewers yet. Invite some under People.
               </p>
             ) : null}
+            {everyone.length > 0 ? (
+              <TextField
+                label="Find a reviewer"
+                hint="By name, email or what they work on."
+                type="search"
+                value={wanted}
+                onChange={(event) => setWanted(event.target.value)}
+              />
+            ) : null}
+            {wanted.trim() ? (
+              <p className={flow.small} role="status">
+                {found.length === 0
+                  ? `No reviewer matches “${wanted.trim()}”.`
+                  : `${found.length} of ${everyone.length} reviewers.`}
+              </p>
+            ) : null}
             <ul className={styles.lines}>
-              {(candidates.data ?? [])
-                .filter((person) => person.blocked?.code !== 'ON_PAPER')
-                .map((person) => {
-                  const drafted = inDraft.some((item) => item.reviewerUserId === person.userId);
-                  return (
-                    <li key={person.userId} className={styles.line}>
-                      <div className={flow.spread}>
-                        <div>
-                          <span className={flow.strong}>{person.name}</span>
-                          <span className={styles.load}>{person.email}</span>
-                          <span className={styles.load}>
-                            {person.assigned} {person.assigned === 1 ? 'paper' : 'papers'},{' '}
-                            {person.outstanding} outstanding
-                            {person.overdue > 0 ? `, ${person.overdue} overdue` : ''}
+              {found.map((person) => {
+                const drafted = inDraft.some((item) => item.reviewerUserId === person.userId);
+                return (
+                  <li key={person.userId} className={styles.line}>
+                    <div className={flow.spread}>
+                      <div>
+                        <span className={flow.strong}>{person.name}</span>
+                        <span className={styles.load}>{person.email}</span>
+                        <span className={styles.load}>
+                          {person.assigned} {person.assigned === 1 ? 'paper' : 'papers'},{' '}
+                          {person.outstanding} outstanding
+                          {person.overdue > 0 ? `, ${person.overdue} overdue` : ''}
+                        </span>
+                        {person.researchFields.length > 0 ? (
+                          <div className={flow.row}>
+                            {person.researchFields.map((field) => (
+                              <Badge
+                                key={field}
+                                tone={person.matchedFields.includes(field) ? 'good' : 'neutral'}
+                              >
+                                {field}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : null}
+                        {person.blocked ? (
+                          <span className={flow.small}>{person.blocked.message}</span>
+                        ) : person.wasReleased ? (
+                          <span className={flow.small}>
+                            Was on this paper before and was taken off.
                           </span>
-                          {person.researchFields.length > 0 ? (
-                            <div className={flow.row}>
-                              {person.researchFields.map((field) => (
-                                <Badge
-                                  key={field}
-                                  tone={person.matchedFields.includes(field) ? 'good' : 'neutral'}
-                                >
-                                  {field}
-                                </Badge>
-                              ))}
-                            </div>
-                          ) : null}
-                          {person.blocked ? (
-                            <span className={flow.small}>{person.blocked.message}</span>
-                          ) : person.wasReleased ? (
-                            <span className={flow.small}>
-                              Was on this paper before and was taken off.
-                            </span>
-                          ) : null}
-                        </div>
-                        {person.blocked ? null : drafted ? (
-                          <Badge tone="attention">In your draft</Badge>
-                        ) : (
-                          <Button
-                            kind="second"
-                            onClick={() =>
-                              onAdd({
-                                paperId: row.paperId,
-                                paperTitle: row.paperTitle,
-                                submissionNumber: row.submissionNumber ?? null,
-                                reviewerUserId: person.userId,
-                                reviewerName: person.name,
-                              })
-                            }
-                          >
-                            Add to draft
-                          </Button>
-                        )}
+                        ) : null}
                       </div>
-                    </li>
-                  );
-                })}
+                      {person.blocked ? null : drafted ? (
+                        <Badge tone="attention">In your draft</Badge>
+                      ) : (
+                        <Button
+                          kind="second"
+                          onClick={() =>
+                            onAdd({
+                              paperId: row.paperId,
+                              paperTitle: row.paperTitle,
+                              submissionNumber: row.submissionNumber ?? null,
+                              reviewerUserId: person.userId,
+                              reviewerName: person.name,
+                            })
+                          }
+                        >
+                          Add to draft
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}
@@ -620,6 +651,42 @@ export function PaperPanel({
   );
 }
 
+/** Whether every word typed is found somewhere in the texts, whatever the case. */
+export function matchesWords(wanted: string, texts: ReadonlyArray<string>): boolean {
+  const hay = texts.join(' ').toLowerCase();
+  return wanted
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => hay.includes(word));
+}
+
+/**
+ * The draft, at the bottom of a sheet: how much is in it and the button that
+ * confirms it, so the sheet need not be closed to assign.
+ */
+function DraftFoot({
+  draft,
+  onConfirm,
+}: {
+  draft: ReadonlyArray<DraftItem>;
+  onConfirm: () => void;
+}) {
+  return (
+    <>
+      <span>
+        <span className={flow.strong}>
+          {draft.length} {draft.length === 1 ? 'assignment' : 'assignments'} in your draft
+        </span>
+        , across every paper. Nothing is saved yet.
+      </span>
+      <Button kind="main" onClick={onConfirm}>
+        Review and assign
+      </Button>
+    </>
+  );
+}
+
 /** A reviewer's panel: their fields and load, their outstanding papers, and papers to give them. */
 export function ReviewerPanel({
   conferenceId,
@@ -630,6 +697,7 @@ export function ReviewerPanel({
   timeZone,
   onAdd,
   onRemove,
+  onConfirm,
   onDone,
   onRemind,
   onClose,
@@ -643,6 +711,8 @@ export function ReviewerPanel({
   timeZone: string | null;
   onAdd: (item: DraftItem) => void;
   onRemove: (item: Pick<DraftItem, 'paperId' | 'reviewerUserId'>) => void;
+  /** Opens the one confirmation for the whole draft. */
+  onConfirm: () => void;
   onDone: (note: Note) => void;
   /** Opens the reminder flow, which sends one email listing their outstanding papers. */
   /** Absent when one email for several papers is switched off for this conference. */
@@ -650,6 +720,7 @@ export function ReviewerPanel({
   onClose: () => void;
 }) {
   const [assigning, setAssigning] = useState(false);
+  const [wanted, setWanted] = useState('');
   const outstanding = reviewer.assignments.filter(
     (assignment) => assignment.workState === 'NOT_STARTED' || assignment.workState === 'DRAFT',
   );
@@ -662,9 +733,21 @@ export function ReviewerPanel({
       row.assignments.filter(isActive).length < minimum,
   );
   const inDraft = draft.filter((item) => item.reviewerUserId === reviewer.userId);
+  const found = offered.filter((row) =>
+    matchesWords(wanted, [
+      row.paperTitle,
+      row.submissionNumber ?? '',
+      ...(row.paperKeywords ?? []),
+    ]),
+  );
 
   return (
-    <SidePanel kicker={reviewer.email} title={reviewer.name} onClose={onClose}>
+    <SidePanel
+      kicker={reviewer.email}
+      title={reviewer.name}
+      footer={draft.length > 0 ? <DraftFoot draft={draft} onConfirm={onConfirm} /> : undefined}
+      onClose={onClose}
+    >
       <div className={flow.stack}>
         {reviewer.researchFields && reviewer.researchFields.length > 0 ? (
           <div className={flow.row}>
@@ -716,7 +799,7 @@ export function ReviewerPanel({
 
         {inDraft.length > 0 ? (
           <div className={flow.box}>
-            <SheetHeading>In your draft</SheetHeading>
+            <span className={flow.strong}>In your draft for this reviewer</span>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
                 <span>{item.paperTitle}</span>
@@ -746,9 +829,24 @@ export function ReviewerPanel({
               <p className={flow.small}>
                 Every paper has the reviewers it needs, or this reviewer already holds it.
               </p>
+            ) : (
+              <TextField
+                label="Find a paper"
+                hint="By title, number or keyword."
+                type="search"
+                value={wanted}
+                onChange={(event) => setWanted(event.target.value)}
+              />
+            )}
+            {wanted.trim() ? (
+              <p className={flow.small} role="status">
+                {found.length === 0
+                  ? `No paper matches “${wanted.trim()}”.`
+                  : `${found.length} of ${offered.length} papers.`}
+              </p>
             ) : null}
             <ul className={styles.lines}>
-              {offered.map((row) => {
+              {found.map((row) => {
                 const drafted = inDraft.some((item) => item.paperId === row.paperId);
                 return (
                   <li key={row.paperId} className={styles.line}>
