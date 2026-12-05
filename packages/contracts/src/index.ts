@@ -178,7 +178,27 @@ export const authContract = c.router({
 
 export type AuthContract = typeof authContract;
 
-export const apiContract = c.router({
+/**
+ * The type is written out from its parts on purpose. Left to be inferred, the
+ * whole contract is expanded into one type, which is too long for TypeScript to
+ * write into the declaration file (error TS7056) once the contract grows.
+ */
+type ApiContractShape = {
+  health: typeof healthContract;
+  auth: typeof authContract;
+  organizations: typeof organizationsContract;
+  conferences: typeof conferencesContract;
+  submission: typeof submissionContract;
+  review: typeof reviewContract;
+  billing: typeof billingContract;
+  webhooks: typeof webhookContract;
+  messaging: typeof messagingContract;
+  analytics: typeof analyticsContract;
+  outreach: typeof outreachContract;
+  outreachWebhooks: typeof outreachWebhookContract;
+};
+
+export const apiContract: ApiContractShape = c.router({
   health: healthContract,
   auth: authContract,
   organizations: organizationsContract,
