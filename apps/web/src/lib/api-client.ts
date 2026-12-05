@@ -1683,6 +1683,13 @@ export async function fetchReviewCoordination(conferenceId: string) {
   throw new Error('Failed to load review coordination. Refresh and try again.');
 }
 
+/** The ledger's counts and deadlines without its rows: what the overview shows. */
+export async function fetchReviewCoordinationSummary(conferenceId: string) {
+  const result = await apiClient.review.getCoordinationSummary({ params: { conferenceId } });
+  if (result.status === 200) return result.body;
+  throw new Error('Failed to load review coordination. Refresh and try again.');
+}
+
 export async function interveneReviewerAssignment(
   conferenceId: string,
   assignmentId: string,

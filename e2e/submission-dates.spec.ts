@@ -152,7 +152,7 @@ async function mockDates(page: Page, role = 'ORGANIZER') {
       ]);
     else if (endpoint.endsWith('/student-verifications'))
       body = list([{ ...related, id: id(13), status: 'PENDING', note: null }]);
-    else if (endpoint.endsWith('/review-coordination'))
+    else if (/\/review-coordination(\/summary)?$/.test(endpoint))
       body = {
         observedAt: submittedAt,
         minimumReviews: 2,

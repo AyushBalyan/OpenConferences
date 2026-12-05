@@ -21,13 +21,16 @@ import {
   fetchAnalyticsOverview,
   fetchPapers,
   transitionConferenceStatus,
-  fetchReviewCoordination,
+  fetchReviewCoordinationSummary,
 } from '@/lib/api-client';
 import type { Conference } from '@/lib/conference-types';
 import { paperStatusLabel, paperStatusTone } from '@/lib/paper-status-styles';
 import { countActiveSubmissions, type PaperDto } from '@/lib/submission-types';
 import { canCoordinateReview, canManageConference } from '@/lib/roles';
-import type { ConferenceAnalyticsOverview, ReviewCoordinationDto } from '@openconferences/schemas';
+import type {
+  ConferenceAnalyticsOverview,
+  ReviewCoordinationSummaryDto,
+} from '@openconferences/schemas';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthorSubmitLinkCard } from '@/components/dashboard/author-submit-link-card';
 
@@ -44,7 +47,7 @@ export function OrganizerDashboard({
   roles,
   onRefresh,
 }: OrganizerDashboardProps) {
-  const [coordination, setCoordination] = useState<ReviewCoordinationDto | null>(null);
+  const [coordination, setCoordination] = useState<ReviewCoordinationSummaryDto | null>(null);
   const [coordinationError, setCoordinationError] = useState<string | null>(null);
   const [papers, setPapers] = useState<PaperDto[]>([]);
   const [analytics, setAnalytics] = useState<ConferenceAnalyticsOverview | null>(null);
@@ -84,7 +87,7 @@ export function OrganizerDashboard({
     setCoordination(null);
     setCoordinationError(null);
     if (canCoordinateReview(roles)) {
-      fetchReviewCoordination(conferenceId)
+      fetchReviewCoordinationSummary(conferenceId)
         .then((next) => {
           if (alive) setCoordination(next);
         })

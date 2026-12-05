@@ -184,6 +184,7 @@ describe('remembered routes', () => {
       'conferences.listTracks',
       'messaging.listNotificationTemplates',
       'review.getCoordination',
+      'review.getCoordinationSummary',
       'review.listBids',
       'review.listDecisions',
       'review.listReviewProgress',

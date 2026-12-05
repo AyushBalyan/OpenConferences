@@ -139,7 +139,7 @@ What the server's own figures show, now that every answer carries them:
 
 ### Stage 5, data remembered for 30 seconds
 
-The old web app fetched everything again on every tab entry. It now keeps the answers to thirteen read requests for 30 seconds: the conference and the conference list, tracks, members, papers and paper summaries, rounds, decisions, bids, review progress, review coordination, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
+The old web app fetched everything again on every tab entry. It now keeps the answers to fourteen read requests for 30 seconds: the conference and the conference list, tracks, members, papers and paper summaries, rounds, decisions, bids, review progress, review coordination and its summary, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
 
 Any save forgets everything, so your own change shows at once; so do signing in or out and the Refresh buttons. Another person's change to one of those lists can take up to 30 seconds to appear in a tab that is already open. The session, a single paper, registrations and payments, student proof, the inbox and its unread count, email logs, reviews and download links are never remembered.
 
@@ -176,3 +176,19 @@ Still open after this run:
 - **Calls in a batch still slow each other down.** On Decisions › Pending, rounds and review progress took 0.67s and 0.70s on the server together and 0.12–0.25s apart. The connection pool is unchanged.
 - **Review coordination is 49 KB** and is asked for by the overview, Rounds and Decisions: 0.17–0.33s on the server, 0.57s to arrive on a steady connection.
 - **A tab that makes no API call still settles at about 0.6s** by this measure. Something that is neither an API call nor a page is requested after each tab change. The snippet now records those requests so the next run names it.
+
+### Why calls in a batch slow each other down
+
+It is not the connection pool. The API runs on a server with two burstable processors, which gives it five database connections by default. Run locally against the production-sized database, the five calls of Decisions › Pending took 72 ms together with three connections, 72 ms with five and 70 ms with ten. The pool is left as it is.
+
+It is processor time in the API. Each call builds a large answer, and together they compete for the two processors. Locally, per call:
+
+| Answer              | Size before compression | Processor time |
+| ------------------- | ----------------------- | -------------- |
+| Review coordination | 713 KB                  | 50–61 ms       |
+| Rounds              | 131 KB                  | 21 ms          |
+| Review progress     | 121 KB                  | 25 ms          |
+
+The same work takes several times longer on the server. Making these answers smaller reduces load on the server as well as waiting time; nothing here adds load.
+
+**The overview's coordination summary.** The overview shows five counts and two deadlines and fetched the whole coordination ledger to get them. It now asks for `review-coordination/summary`, which reads each paper's status and its current cycle's assignments and nothing else. The ledger and the summary work out their flags through one shared function, and tests compare the two. Locally: 713 KB to 0.2 KB, and 61 ms of processor time to 26 ms. Rounds and Decisions still use the full ledger, because they show its rows.
