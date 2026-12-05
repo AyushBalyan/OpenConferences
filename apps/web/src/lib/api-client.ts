@@ -1,5 +1,6 @@
 import { initClient } from '@ts-rest/core';
 import { apiContract } from '@openconferences/contracts';
+import { memoApi } from '@/lib/api-memo';
 import { paperHasCleanDownload } from '@/lib/submission-types';
 import { MFA_REQUIRED_DETAIL, MfaRequiredError } from '@/lib/mfa-errors';
 
@@ -48,6 +49,8 @@ export const apiClient = initClient(apiContract, {
   baseUrl,
   baseHeaders: {},
   credentials: 'include',
+  // Remembers a short list of read requests for 30 seconds; see api-memo.ts.
+  api: memoApi,
 });
 
 export async function fetchHealthz() {
