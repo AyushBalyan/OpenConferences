@@ -247,6 +247,9 @@ describe.skipIf(!url)('review coordination transactions in PostgreSQL with appli
     );
     const ledger = await coordinator().snapshot(chairId, conferenceId, ['CHAIR']);
     expect(ledger.data[0]?.assignments.find((item) => item.id === saved.id)?.dueAt).toBe(dueAt);
+    expect((await coordinator().summary(chairId, conferenceId, ['CHAIR'])).summary).toEqual(
+      ledger.summary,
+    );
   });
   it('preserves the draft and prevents the old reviewer from saving or submitting after replacement', async () => {
     const result = await replace();
@@ -271,6 +274,10 @@ describe.skipIf(!url)('review coordination transactions in PostgreSQL with appli
     ).rejects.toMatchObject({ status: 403 });
     const ledger = await coordinator().snapshot(chairId, conferenceId, ['CHAIR']);
     expect(ledger.data[0]).toMatchObject({ assignmentCount: 1, submittedReviewCount: 0 });
+    // The overview's summary runs its own query against the same rows.
+    const summary = await coordinator().summary(chairId, conferenceId, ['CHAIR']);
+    expect(summary.summary).toEqual(ledger.summary);
+    expect(summary.deadlines).toEqual(ledger.deadlines);
     expect(ledger.data[0]?.assignments).toHaveLength(2);
   });
   it('allows only one of two concurrent stale-version extensions', async () => {
