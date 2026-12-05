@@ -31,6 +31,15 @@ export class SubmissionController {
     });
   }
 
+  @TsRestHandler(submissionContract.listPaperSummaries)
+  @RequireMembership()
+  listPaperSummaries(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(submissionContract.listPaperSummaries, async ({ params, query }) => {
+      const result = await this.papers.listSummaries(user.id, params.conferenceId, roles, query);
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(submissionContract.createPaper)
   @RequireRole('AUTHOR')
   @RequireMembership()
