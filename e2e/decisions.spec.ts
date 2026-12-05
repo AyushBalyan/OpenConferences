@@ -306,7 +306,7 @@ async function mockApi(
         nextCursor: null,
       };
       if (options.failLogs) status = 500;
-    } else if (endpoint.endsWith('/papers')) {
+    } else if (endpoint.endsWith('/papers') || endpoint.endsWith('/paper-summaries')) {
       const offset = Number(url.searchParams.get('cursor') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 100);
       body = {

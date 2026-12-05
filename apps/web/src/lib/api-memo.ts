@@ -32,6 +32,7 @@ export const REMEMBERED_ROUTES: ReadonlySet<string> = new Set([
   '/conferences/:id/members',
   '/conferences/:id/notification-templates',
   '/conferences/:conferenceId/papers',
+  '/conferences/:conferenceId/paper-summaries',
   '/conferences/:conferenceId/rounds',
   '/conferences/:conferenceId/decisions',
   '/conferences/:conferenceId/bids',

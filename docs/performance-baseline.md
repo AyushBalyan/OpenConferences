@@ -139,8 +139,18 @@ What the server's own figures show, now that every answer carries them:
 
 ### Stage 5, data remembered for 30 seconds
 
-The old web app fetched everything again on every tab entry. It now keeps the answers to twelve read requests for 30 seconds: the conference and the conference list, tracks, members, papers, rounds, decisions, bids, review progress, review coordination, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
+The old web app fetched everything again on every tab entry. It now keeps the answers to thirteen read requests for 30 seconds: the conference and the conference list, tracks, members, papers and paper summaries, rounds, decisions, bids, review progress, review coordination, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
 
 Any save forgets everything, so your own change shows at once; so do signing in or out and the Refresh buttons. Another person's change to one of those lists can take up to 30 seconds to appear in a tab that is already open. The session, a single paper, registrations and payments, student proof, the inbox and its unread count, email logs, reviews and download links are never remembered.
 
 Two requests for the same address at the same moment now share one request, which removes the repeated conference fetches several screens made.
+
+### After the 5 December measurement
+
+Two fixes the measurement pointed at.
+
+**Paper summaries.** Assignments and Decisions list every paper but use only its id, title, number, status and version. They asked for the full list, which carries each paper's abstract, authors, versions and files: 250 KB compressed, 1.4s to arrive. They now ask for `paper-summaries`, which returns the same papers in the same order with those fields only, from one query.
+
+**Email logs.** The list read the full HTML of every email from the database and then dropped it. Locally a page of a hundred logs went from 1,291 KB out of the database to 28 KB. The answer is unchanged.
+
+Not changed yet: the size of the database connection pool. In a batch of five calls, waits for a connection reach 60–240 ms, which points at a pool of about three. The right size depends on how many processors the server has and on the connection limit of the database's pooler, neither of which the repository records.

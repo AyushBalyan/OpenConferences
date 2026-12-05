@@ -243,6 +243,21 @@ export async function fetchAllPapers(
   });
 }
 
+/**
+ * Every paper of a conference with only its id, title, number, status and
+ * version. For screens that list every paper; the full list is many times larger.
+ */
+export async function fetchAllPaperSummaries(conferenceId: string) {
+  return fetchAllPages(async (page) => {
+    const result = await apiClient.submission.listPaperSummaries({
+      params: { conferenceId },
+      query: page,
+    });
+    if (result.status !== 200) throw new Error('Failed to load submissions');
+    return result.body;
+  });
+}
+
 export async function grantRole(
   conferenceId: string,
   body: {
