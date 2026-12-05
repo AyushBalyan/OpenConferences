@@ -37,7 +37,31 @@ export type EnqueueNotificationInput = {
   relatedEntityId?: string;
 };
 
-function mapLog(row: NotificationLog): NotificationLogDto {
+/**
+ * The columns a list of email logs shows. The body of each email is left in
+ * the database: a page of a hundred bodies is over a megabyte that the list
+ * never displays.
+ */
+const LOG_LIST_COLUMNS = {
+  id: true,
+  organizationId: true,
+  conferenceId: true,
+  templateKey: true,
+  templateVersion: true,
+  toEmail: true,
+  subject: true,
+  status: true,
+  providerMessageId: true,
+  error: true,
+  idempotencyKey: true,
+  queuedAt: true,
+  sentAt: true,
+  relatedEntity: true,
+  relatedEntityId: true,
+  createdAt: true,
+} as const;
+
+function mapLog(row: Omit<NotificationLog, 'renderedHtml'>): NotificationLogDto {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -253,6 +277,7 @@ export class NotificationService {
             : {}),
           ...(query.cursor ? { id: { lt: query.cursor } } : {}),
         },
+        select: LOG_LIST_COLUMNS,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit + 1,
       }),
