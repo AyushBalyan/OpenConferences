@@ -81,6 +81,8 @@
         .slice(0, 1)
         .map((r) => `${r.d} ${r.u}`)[0] || '';
     v.api = api.map((r) => `${r.s}+${r.d} ${r.u}${r.kb ? ' ' + r.kb + 'kb' : ''}${r.srv}`);
+    // Anything that is not an API call, a page or code: images, fonts, beacons.
+    v.other = of('other').map((r) => `${r.s}+${r.d} ${r.u}`);
   };
 
   const close = () => {

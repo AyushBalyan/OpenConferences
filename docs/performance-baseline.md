@@ -154,3 +154,25 @@ Two fixes the measurement pointed at.
 **Email logs.** The list read the full HTML of every email from the database and then dropped it. Locally a page of a hundred logs went from 1,291 KB out of the database to 28 KB. The answer is unchanged.
 
 Not changed yet: the size of the database connection pool. In a batch of five calls, waits for a connection reach 60–240 ms, which points at a pool of about three. The right size depends on how many processors the server has and on the connection limit of the database's pooler, neither of which the repository records.
+
+### 5 December 2026, evening, with everything above live
+
+The network between the browser and both hosts was unsteady during this run: single requests took seconds while the server reported a fraction of a second (review coordination, 5.0s against 0.17s on the server; a cached page from the web host, 2.2s). Times to settle are therefore not comparable with the morning. The server's own figures and the request counts are.
+
+| What                                   | Morning                     | Evening                                  |
+| -------------------------------------- | --------------------------- | ---------------------------------------- |
+| Papers for Assignments and Decisions   | 250 KB, 0.34s on the server | 18 KB, 0.07–0.10s on the server          |
+| Assignments, data on screen at         | 1.87s                       | 0.33–0.40s, three to six calls           |
+| Decisions › Pending, data on screen at | 1.03s                       | 0.80s on a steady connection             |
+| Going back to a tab within 30 seconds  | every call again            | no call for the remembered lists         |
+| Overview, second visit                 | 8 calls                     | 1 call                                   |
+| Paper detail                           | 6 calls                     | 5 calls; the conference is remembered    |
+| Email logs on Decisions › Recorded     | 0.31–0.42s in the database  | 0.32–0.45s in the database: not improved |
+
+Leaving the email body out of the email-log list did not make it faster. The list is filtered by template and read newest first, and the table had no index that includes the template, so Postgres read every log of the conference to find the few of one template. Locally, with 40,000 logs of which 250 match, that is 1,740 pages read; with an index on conference, template and time it is 23. Migration `20261205160000_notification_logs_template_index` adds it.
+
+Still open after this run:
+
+- **Calls in a batch still slow each other down.** On Decisions › Pending, rounds and review progress took 0.67s and 0.70s on the server together and 0.12–0.25s apart. The connection pool is unchanged.
+- **Review coordination is 49 KB** and is asked for by the overview, Rounds and Decisions: 0.17–0.33s on the server, 0.57s to arrive on a steady connection.
+- **A tab that makes no API call still settles at about 0.6s** by this measure. Something that is neither an API call nor a page is requested after each tab change. The snippet now records those requests so the next run names it.
