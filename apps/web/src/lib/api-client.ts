@@ -10,7 +10,9 @@ export type PaginatedResult<T> = {
   nextCursor: string | null;
 };
 
-export const PAGE_SIZE = 100;
+// The API accepts pages of up to 500 rows (MAX_PAGE_LIMIT in the schemas package), so
+// almost every list arrives in one request. Larger lists still follow the cursor.
+export const PAGE_SIZE = 500;
 const MAX_PAGES = 50;
 
 export class ApiProblemError extends Error {
