@@ -21,6 +21,7 @@ import {
   DataTableHeader,
   DataTableRow,
 } from '@/components/dashboard/data-table';
+import { clearApiMemo } from '@/lib/api-memo';
 import {
   fetchReviewCoordination,
   fetchMembers,
@@ -328,6 +329,8 @@ export function ReviewLedger({ conferenceId }: { conferenceId: string }) {
             disabled={busy || loading}
             onClick={async () => {
               setLoading(true);
+              // Refresh means fresh: nothing remembered is reused.
+              clearApiMemo();
               try {
                 await load();
                 setSelected(new Set());

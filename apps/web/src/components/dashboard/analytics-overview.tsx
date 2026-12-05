@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ClipboardCheck, FileText, RefreshCw, Users, Wallet } from 'lucide-react';
 import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
 import { Button } from '@/components/ui/button';
+import { clearApiMemo } from '@/lib/api-memo';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchAnalyticsOverview } from '@/lib/api-client';
 import { activitySeries, formatAnalyticsMoney, formatAnalyticsNumber } from '@/lib/analytics';
@@ -178,11 +179,15 @@ export function AnalyticsOverview({
           size="sm"
           className="bg-white"
           disabled={loading}
-          onClick={() =>
-            preview
-              ? setSnapshot({ ...preview, computedAt: new Date().toISOString() })
-              : setRevision((n) => n + 1)
-          }
+          onClick={() => {
+            if (preview) {
+              setSnapshot({ ...preview, computedAt: new Date().toISOString() });
+              return;
+            }
+            // Refresh means fresh: nothing remembered is reused.
+            clearApiMemo();
+            setRevision((n) => n + 1);
+          }}
         >
           <RefreshCw
             className={`mr-2 h-3.5 w-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`}

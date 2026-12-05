@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { clearApiMemo } from '@/lib/api-memo';
 import {
   fetchConference,
   fetchPaper,
@@ -780,9 +781,10 @@ function SubmissionDetail() {
               size="sm"
               variant="outline"
               disabled={rebuttalDirty || busy}
-              onClick={() =>
-                void load().catch(() => setActionError('Refresh failed. Please try again.'))
-              }
+              onClick={() => {
+                clearApiMemo();
+                void load().catch(() => setActionError('Refresh failed. Please try again.'));
+              }}
             >
               Retry loading
             </Button>

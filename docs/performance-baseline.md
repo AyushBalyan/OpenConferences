@@ -112,3 +112,11 @@ Lists are fetched whole. The API accepted at most 100 rows per request, so a lon
 The paper page sent five requests one after another (the paper, its reviews, the authors' response, the decision, the conference); they now go out together, so the page waits for the slowest one and not for the sum. The review dossier on Decisions does the same with its three.
 
 A test in the web app checks that every list it fetches whole accepts a full page, so a list with its own lower limit cannot be asked for 500 by mistake. Production figures are added after it is deployed and measured.
+
+### Stage 5, data remembered for 30 seconds
+
+The old web app fetched everything again on every tab entry. It now keeps the answers to twelve read requests for 30 seconds: the conference and the conference list, tracks, members, papers, rounds, decisions, bids, review progress, review coordination, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
+
+Any save forgets everything, so your own change shows at once; so do signing in or out and the Refresh buttons. Another person's change to one of those lists can take up to 30 seconds to appear in a tab that is already open. The session, a single paper, registrations and payments, student proof, the inbox and its unread count, email logs, reviews and download links are never remembered.
+
+Two requests for the same address at the same moment now share one request, which removes the repeated conference fetches several screens made.

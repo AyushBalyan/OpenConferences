@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const review = vi.hoisted(() => ({ listRounds: vi.fn(), listDecisions: vi.fn() }));
-vi.mock('@ts-rest/core', () => ({ initClient: () => ({ review }) }));
+vi.mock('@ts-rest/core', () => ({ initClient: () => ({ review }), tsRestFetchApi: vi.fn() }));
 vi.mock('@openconferences/contracts', () => ({ apiContract: {} }));
 
 import { PAGE_SIZE, fetchAllPages, fetchDecisions, fetchReviewRounds } from './api-client';
