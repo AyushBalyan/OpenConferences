@@ -3,6 +3,7 @@ import {
   invitationOperationSchema,
   reviewerInvitationSchema,
   reviewCoordinationSchema,
+  reviewCoordinationSummarySchema,
   reviewerOverviewQuerySchema,
   reviewerOverviewSchema,
   reviewerDigestPreviewInputSchema,
@@ -167,6 +168,18 @@ export const reviewContract = c.router({
       404: problemEnvelopeSchema,
     },
     summary: 'Current-cycle review ledger and actionable chair overview',
+  },
+  getCoordinationSummary: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/review-coordination/summary',
+    pathParams: conferenceParams,
+    responses: {
+      200: reviewCoordinationSummarySchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Counts and deadlines of the review ledger, without its rows',
   },
   interveneAssignment: {
     method: 'POST',
