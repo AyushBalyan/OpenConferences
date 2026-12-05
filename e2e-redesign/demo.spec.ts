@@ -50,3 +50,41 @@ test('someone with two roles is told both', async ({ page }) => {
   await expect(card.getByText('You are a reviewer and an author.')).toBeVisible();
   await expect(card.getByText('1 paper', { exact: true })).toBeVisible();
 });
+
+test('a pressed menu entry opens at once and shows a skeleton until its screen arrives', async ({
+  page,
+}) => {
+  await signIn(page, 'reviewer4@example.org');
+  const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
+  await card.getByRole('link', { name: 'Open' }).click();
+  const menu = page.getByRole('navigation', { name: 'Conference' });
+  await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // Hold the request for the next screen, as a slow server would.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname.endsWith('/papers') && url.searchParams.has('_rsc'),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+
+  await menu.getByRole('link', { name: 'My papers' }).click();
+  // The old screen is gone, the entry is marked and a skeleton stands in.
+  await expect(page.getByRole('status', { name: 'Opening this screen' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'My papers' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toHaveCount(0);
+
+  release();
+  await expect(page.getByRole('heading', { name: 'My papers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Opening this screen' })).toHaveCount(0);
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
 import { EmptyState, ButtonLink, Message, NavMenu, SectionCard, Loading } from '@/components';
@@ -10,6 +10,7 @@ import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { RUNS_REVIEWS, landingPath, navFor, rolesInWords, type Role } from './nav';
+import { ScreenLoading } from './screen-loading';
 import { SignedIn } from './session';
 import { TopBar, UpdatesBell } from './top-bar';
 import { Overview } from '@/running/overview';
@@ -72,6 +73,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     });
     return result.status === 200 ? result.body.unreadCount : 0;
   }, [conferenceId, pathname, counts]);
+
+  // The menu entry that was just pressed. Its screen is shown as loading and
+  // the entry is marked at once, without waiting for the server to answer:
+  // otherwise the old screen stays up and the press looks as if it did nothing.
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => setOpening(null), [pathname]);
 
   const bar = (switcher: ReactNode) => (
     <TopBar
@@ -185,12 +192,15 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
                   <NavMenu
                     label={group.title ?? 'Conference'}
                     entries={group.entries}
-                    currentHref={current ?? ''}
+                    currentHref={opening ?? current ?? ''}
+                    onNavigate={(href) => {
+                      if (href !== pathname) setOpening(href);
+                    }}
                   />
                 </div>
               ))}
             </aside>
-            <main className={shell.main}>{children}</main>
+            <main className={shell.main}>{opening ? <ScreenLoading /> : children}</main>
           </div>
         </div>
       </ConferenceContext.Provider>
