@@ -284,7 +284,7 @@ async function mockApi(
       }
     } else if (endpoint === `/conferences/${conferenceId}`) body = conference;
     else if (endpoint === '/conferences') body = { data: [conference], nextCursor: null };
-    else if (endpoint.endsWith('/papers'))
+    else if (endpoint.endsWith('/papers') || endpoint.endsWith('/paper-summaries'))
       body = {
         data: [
           {

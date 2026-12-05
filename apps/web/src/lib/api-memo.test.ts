@@ -188,6 +188,7 @@ describe('remembered routes', () => {
       'review.listDecisions',
       'review.listReviewProgress',
       'review.listRounds',
+      'submission.listPaperSummaries',
       'submission.listPapers',
     ]);
   });

@@ -6,7 +6,7 @@ import {
   fetchBids,
   fetchConference,
   fetchMembers,
-  fetchAllPapers,
+  fetchAllPaperSummaries,
   fetchReviewRounds,
 } from '@/lib/api-client';
 import { resolveActiveReviewRound } from '@/lib/review-rounds';
@@ -147,7 +147,7 @@ export function AssignmentsWorkspaceProvider({
     const [conference, roundList, paperList, members, bidList] = await Promise.all([
       fetchConference(conferenceId),
       fetchReviewRounds(conferenceId),
-      fetchAllPapers(conferenceId),
+      fetchAllPaperSummaries(conferenceId),
       fetchMembers(conferenceId, 'REVIEWER'),
       fetchBids(conferenceId),
     ]);

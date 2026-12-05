@@ -12,6 +12,7 @@ describe('page size', () => {
     ['conferences', 'listTracks'],
     ['conferences', 'listMembers'],
     ['submission', 'listPapers'],
+    ['submission', 'listPaperSummaries'],
     ['messaging', 'listNotificationTemplates'],
     ['review', 'listRounds'],
     ['review', 'listInvitations'],
