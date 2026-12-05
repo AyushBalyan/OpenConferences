@@ -321,10 +321,13 @@ export function NavMenu({
   label,
   entries,
   currentHref,
+  onNavigate,
 }: {
   label: string;
   entries: ReadonlyArray<NavEntry>;
   currentHref: string;
+  /** Called with an entry's address the moment it is pressed, before its screen has loaded. */
+  onNavigate?: (href: string) => void;
 }) {
   // One highlight for the whole menu, which slides to the current item
   // instead of jumping. Until it has been measured, the item colours itself.
@@ -350,6 +353,7 @@ export function NavMenu({
           href={entry.href}
           className={styles.navItem}
           aria-current={entry.href === currentHref ? 'page' : undefined}
+          onNavigate={onNavigate ? () => onNavigate(entry.href) : undefined}
         >
           <span
             className={styles.navDot}
