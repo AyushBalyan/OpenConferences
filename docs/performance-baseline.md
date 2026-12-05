@@ -98,3 +98,17 @@ That access is unchanged was checked by comparing each of the 89 rewritten rule 
 | Stand-in rows for the tables with no rows locally, 315 contexts | 5,985       | 0           |
 
 The scripts are in `infra/perf/rls-rewrite`. A shorter form of the same comparison runs with the tests (`rls-once-per-statement.test.ts`). Production figures are added after it is deployed.
+
+### Stage 4, fewer requests per screen
+
+Lists are fetched whole. The API accepted at most 100 rows per request, so a longer list came as several requests one after another; it now accepts 500, and the web app asks for 500. The bot API keeps its limit of 100.
+
+| List (4 December figures) | Before                           | After     |
+| ------------------------- | -------------------------------- | --------- |
+| Papers                    | 3 requests in a row, 2.7s in all | 1 request |
+| Members                   | 5 requests in a row              | 1 request |
+| Rounds, decisions         | 3 requests in a row each         | 1 request |
+
+The paper page sent five requests one after another (the paper, its reviews, the authors' response, the decision, the conference); they now go out together, so the page waits for the slowest one and not for the sum. The review dossier on Decisions does the same with its three.
+
+A test in the web app checks that every list it fetches whole accepts a full page, so a list with its own lower limit cannot be asked for 500 by mistake. Production figures are added after it is deployed and measured.
