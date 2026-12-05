@@ -75,3 +75,26 @@ The first request for a route after a deployment builds it once (0.3–1.7s seen
 ### Stage 2, less fixed work per call
 
 A simple conference list (`GET /conferences/:id/tracks`) opened four transactions; it now opens two, and each transaction sends one setup statement where it sent three. A test holds it at two. Production figures are added after it is deployed and measured.
+
+### Stage 3, permission checked once per statement
+
+Measured locally with the migration applied, as the API's database role.
+
+| Statement                     | Before   | After   |
+| ----------------------------- | -------- | ------- |
+| Unread count                  | 1,835 ms | 10.7 ms |
+| Every paper of the conference | 65 ms    | 0.5 ms  |
+| Every assignment              | 177 ms   | 0.6 ms  |
+| Every review                  | 178 ms   | 0.6 ms  |
+
+Permission-function calls for the five statements together fell from about 23,000 to 13.
+
+That access is unchanged was checked by comparing each of the 89 rewritten rule expressions with its original, row by row, as people in every role, a stranger, nobody and a nonsense id, with the right conference and organisation in context, a wrong one, none and a malformed one:
+
+| Check                                                           | Comparisons | Differences |
+| --------------------------------------------------------------- | ----------- | ----------- |
+| Every row of the production-sized database, 315 contexts        | 28,035      | 0           |
+| Sampled rows of the larger local test database, 210 contexts    | 18,690      | 0           |
+| Stand-in rows for the tables with no rows locally, 315 contexts | 5,985       | 0           |
+
+The scripts are in `infra/perf/rls-rewrite`. A shorter form of the same comparison runs with the tests (`rls-once-per-statement.test.ts`). Production figures are added after it is deployed.

@@ -1,0 +1,536 @@
+[
+  {
+    "table": "audit_logs",
+    "policy": "audit_logs_api_select",
+    "part": "using",
+    "original": "(public.app_is_platform_admin() OR ((\"organizationId\" IS NOT NULL) AND public.app_user_in_org(\"organizationId\")) OR ((\"conferenceId\" IS NOT NULL) AND public.app_user_in_conference(\"conferenceId\")))"
+  },
+  {
+    "table": "authorships",
+    "policy": "authorships_api_delete",
+    "part": "using",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = authorships.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\"))))"
+  },
+  {
+    "table": "authorships",
+    "policy": "authorships_api_insert",
+    "part": "check",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = authorships.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "authorships",
+    "policy": "authorships_api_select",
+    "part": "using",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = authorships.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "authorships",
+    "policy": "authorships_api_update",
+    "part": "using",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = authorships.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "authorships",
+    "policy": "authorships_api_update",
+    "part": "check",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = authorships.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "bids",
+    "policy": "bids_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "bids",
+    "policy": "bids_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "conference_updates",
+    "policy": "conference_update_reader",
+    "part": "using",
+    "original": "public.app_can_read_conference_updates(\"conferenceId\", \"organizationId\")"
+  },
+  {
+    "table": "conferences",
+    "policy": "conferences_api_delete",
+    "part": "using",
+    "original": "public.app_is_platform_admin()"
+  },
+  {
+    "table": "conferences",
+    "policy": "conferences_api_insert",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "conferences",
+    "policy": "conferences_api_select",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "conferences",
+    "policy": "conferences_api_update",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "conferences",
+    "policy": "conferences_api_update",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "conflicts_of_interest",
+    "policy": "conflicts_of_interest_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "conflicts_of_interest",
+    "policy": "conflicts_of_interest_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "decisions",
+    "policy": "decisions_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "decisions",
+    "policy": "decisions_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "file_assets",
+    "policy": "file_assets_api_delete",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "file_assets",
+    "policy": "file_assets_api_insert",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "file_assets",
+    "policy": "file_assets_api_select",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "file_assets",
+    "policy": "file_assets_api_update",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "file_assets",
+    "policy": "file_assets_api_update",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "inbox_read_states",
+    "policy": "inbox_recipient",
+    "part": "using",
+    "original": "(((\"userId\")::text = public.app_current_user_id()) AND public.app_conference_context_matches(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\") AND public.app_user_in_conference(\"conferenceId\") AND ((kind <> 'CONFERENCE'::text) OR public.app_can_read_conference_updates(\"conferenceId\", \"organizationId\")))"
+  },
+  {
+    "table": "inbox_read_states",
+    "policy": "inbox_recipient",
+    "part": "check",
+    "original": "(((\"userId\")::text = public.app_current_user_id()) AND public.app_conference_context_matches(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\") AND public.app_user_in_conference(\"conferenceId\") AND ((kind <> 'CONFERENCE'::text) OR public.app_can_read_conference_updates(\"conferenceId\", \"organizationId\")))"
+  },
+  {
+    "table": "invoice_daily_counters",
+    "policy": "invoice_daily_counters_runtime",
+    "part": "using",
+    "original": "(public.app_org_context_matches(\"organizationId\") AND public.app_conference_context_matches(\"conferenceId\"))"
+  },
+  {
+    "table": "invoice_daily_counters",
+    "policy": "invoice_daily_counters_runtime",
+    "part": "check",
+    "original": "(public.app_org_context_matches(\"organizationId\") AND public.app_conference_context_matches(\"conferenceId\"))"
+  },
+  {
+    "table": "invoices",
+    "policy": "invoices_api_all",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "invoices",
+    "policy": "invoices_api_all",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "memberships",
+    "policy": "memberships_api_delete",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") OR public.app_is_platform_admin())"
+  },
+  {
+    "table": "memberships",
+    "policy": "memberships_api_insert",
+    "part": "check",
+    "original": "(public.app_is_platform_admin() OR public.app_user_in_org(\"organizationId\") OR ((\"userId\")::text = public.app_current_user_id()))"
+  },
+  {
+    "table": "memberships",
+    "policy": "memberships_api_select",
+    "part": "using",
+    "original": "(public.app_is_platform_admin() OR ((\"userId\")::text = public.app_current_user_id()) OR public.app_user_in_org(\"organizationId\"))"
+  },
+  {
+    "table": "memberships",
+    "policy": "memberships_api_update",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") OR public.app_is_platform_admin())"
+  },
+  {
+    "table": "memberships",
+    "policy": "memberships_api_update",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") OR public.app_is_platform_admin())"
+  },
+  {
+    "table": "organizations",
+    "policy": "organizations_api_delete",
+    "part": "using",
+    "original": "public.app_is_platform_admin()"
+  },
+  {
+    "table": "organizations",
+    "policy": "organizations_api_insert",
+    "part": "check",
+    "original": "((public.app_current_user_id() IS NOT NULL) AND public.app_org_context_matches(id))"
+  },
+  {
+    "table": "organizations",
+    "policy": "organizations_api_select",
+    "part": "using",
+    "original": "(public.app_user_in_org(id) AND public.app_org_context_matches(id))"
+  },
+  {
+    "table": "organizations",
+    "policy": "organizations_api_update",
+    "part": "using",
+    "original": "(public.app_user_in_org(id) AND public.app_org_context_matches(id))"
+  },
+  {
+    "table": "organizations",
+    "policy": "organizations_api_update",
+    "part": "check",
+    "original": "(public.app_user_in_org(id) AND public.app_org_context_matches(id))"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_insert",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_select",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_update",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_update",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_webhook_select",
+    "part": "using",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_webhook_update",
+    "part": "using",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "outreach_campaigns",
+    "policy": "outreach_campaigns_api_webhook_update",
+    "part": "check",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_delete",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_insert",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_select",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_update",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_update",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_webhook_select",
+    "part": "using",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_webhook_update",
+    "part": "using",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "outreach_recipients",
+    "policy": "outreach_recipients_api_webhook_update",
+    "part": "check",
+    "original": "(public.app_current_user_id() IS NULL)"
+  },
+  {
+    "table": "paper_versions",
+    "policy": "paper_versions_api_insert",
+    "part": "check",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = paper_versions.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "paper_versions",
+    "policy": "paper_versions_api_select",
+    "part": "using",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = paper_versions.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "paper_versions",
+    "policy": "paper_versions_api_update",
+    "part": "using",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = paper_versions.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "paper_versions",
+    "policy": "paper_versions_api_update",
+    "part": "check",
+    "original": "(EXISTS ( SELECT 1 FROM papers p WHERE ((p.id = paper_versions.\"paperId\") AND public.app_conference_context_matches(p.\"conferenceId\") AND public.app_user_in_conference(p.\"conferenceId\") AND public.app_org_context_matches(p.\"organizationId\"))))"
+  },
+  {
+    "table": "papers",
+    "policy": "papers_api_delete",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "papers",
+    "policy": "papers_api_insert",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "papers",
+    "policy": "papers_api_select",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "papers",
+    "policy": "papers_api_update",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "papers",
+    "policy": "papers_api_update",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "rebuttals",
+    "policy": "rebuttals_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "rebuttals",
+    "policy": "rebuttals_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "review_rounds",
+    "policy": "review_rounds_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "review_rounds",
+    "policy": "review_rounds_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_assignments",
+    "policy": "reviewer_assignments_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_assignments",
+    "policy": "reviewer_assignments_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_invitation_batches",
+    "policy": "invitation_batches_api",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_invitation_batches",
+    "policy": "invitation_batches_api",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_invitation_changes",
+    "policy": "invitation_changes_api",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviewer_invitation_changes",
+    "policy": "invitation_changes_api",
+    "part": "check",
+    "original": "public.app_conference_context_matches(\"conferenceId\")"
+  },
+  {
+    "table": "reviewer_reminder_digests",
+    "policy": "reviewer_digest_api",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND (EXISTS ( SELECT 1 FROM ((conferences c JOIN memberships m ON ((m.\"organizationId\" = c.\"organizationId\"))) JOIN role_grants g ON ((g.\"membershipId\" = m.id))) WHERE ((c.id = reviewer_reminder_digests.\"conferenceId\") AND (c.\"organizationId\" = reviewer_reminder_digests.\"organizationId\") AND ((m.\"userId\")::text = public.app_current_user_id()) AND (((m.scope = 'CONFERENCE'::\"MembershipScope\") AND (m.\"conferenceId\" = c.id) AND (g.role = ANY (ARRAY['ORGANIZER'::\"RoleKind\", 'CHAIR'::\"RoleKind\"]))) OR ((m.scope = 'ORGANIZATION'::\"MembershipScope\") AND (g.role = 'ORG_ADMIN'::\"RoleKind\")))))))"
+  },
+  {
+    "table": "reviewer_reminder_digests",
+    "policy": "reviewer_digest_api",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND (EXISTS ( SELECT 1 FROM ((conferences c JOIN memberships m ON ((m.\"organizationId\" = c.\"organizationId\"))) JOIN role_grants g ON ((g.\"membershipId\" = m.id))) WHERE ((c.id = reviewer_reminder_digests.\"conferenceId\") AND (c.\"organizationId\" = reviewer_reminder_digests.\"organizationId\") AND ((m.\"userId\")::text = public.app_current_user_id()) AND (((m.scope = 'CONFERENCE'::\"MembershipScope\") AND (m.\"conferenceId\" = c.id) AND (g.role = ANY (ARRAY['ORGANIZER'::\"RoleKind\", 'CHAIR'::\"RoleKind\"]))) OR ((m.scope = 'ORGANIZATION'::\"MembershipScope\") AND (g.role = 'ORG_ADMIN'::\"RoleKind\")))))))"
+  },
+  {
+    "table": "reviewer_reminder_digests",
+    "policy": "reviewer_digest_platform",
+    "part": "using",
+    "original": "(public.app_is_platform_admin() AND public.app_conference_context_matches(\"conferenceId\") AND (EXISTS ( SELECT 1 FROM conferences c WHERE ((c.id = reviewer_reminder_digests.\"conferenceId\") AND (c.\"organizationId\" = reviewer_reminder_digests.\"organizationId\")))))"
+  },
+  {
+    "table": "reviewer_reminder_digests",
+    "policy": "reviewer_digest_platform",
+    "part": "check",
+    "original": "(public.app_is_platform_admin() AND public.app_conference_context_matches(\"conferenceId\") AND (EXISTS ( SELECT 1 FROM conferences c WHERE ((c.id = reviewer_reminder_digests.\"conferenceId\") AND (c.\"organizationId\" = reviewer_reminder_digests.\"organizationId\")))))"
+  },
+  {
+    "table": "reviews",
+    "policy": "reviews_api_all",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "reviews",
+    "policy": "reviews_api_all",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "role_grants",
+    "policy": "role_grants_api_delete",
+    "part": "using",
+    "original": "(public.app_is_platform_admin() OR (EXISTS ( SELECT 1 FROM memberships m WHERE ((m.id = role_grants.\"membershipId\") AND public.app_user_in_org(m.\"organizationId\")))))"
+  },
+  {
+    "table": "role_grants",
+    "policy": "role_grants_api_insert",
+    "part": "check",
+    "original": "(public.app_is_platform_admin() OR (EXISTS ( SELECT 1 FROM memberships m WHERE ((m.id = role_grants.\"membershipId\") AND public.app_user_in_org(m.\"organizationId\")))))"
+  },
+  {
+    "table": "role_grants",
+    "policy": "role_grants_api_select",
+    "part": "using",
+    "original": "(public.app_is_platform_admin() OR (EXISTS ( SELECT 1 FROM memberships m WHERE ((m.id = role_grants.\"membershipId\") AND (((m.\"userId\")::text = public.app_current_user_id()) OR public.app_user_in_org(m.\"organizationId\"))))))"
+  },
+  {
+    "table": "student_verifications",
+    "policy": "student_verifications_api_all",
+    "part": "using",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "student_verifications",
+    "policy": "student_verifications_api_all",
+    "part": "check",
+    "original": "(public.app_user_in_org(\"organizationId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "tracks",
+    "policy": "tracks_api_delete",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\"))"
+  },
+  {
+    "table": "tracks",
+    "policy": "tracks_api_insert",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "tracks",
+    "policy": "tracks_api_select",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "tracks",
+    "policy": "tracks_api_update",
+    "part": "using",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  },
+  {
+    "table": "tracks",
+    "policy": "tracks_api_update",
+    "part": "check",
+    "original": "(public.app_conference_context_matches(\"conferenceId\") AND public.app_user_in_conference(\"conferenceId\") AND public.app_org_context_matches(\"organizationId\"))"
+  }
+]
