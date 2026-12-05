@@ -1,54 +1,17 @@
 import { PrivacyAnalytics } from '@/components/layout/privacy-analytics';
 import type { Metadata } from 'next';
-import {
-  Atkinson_Hyperlegible,
-  Barlow_Condensed,
-  IBM_Plex_Sans,
-  Inter,
-  Literata,
-  Manrope,
-} from 'next/font/google';
 import Script from 'next/script';
 import { ConditionalAppHeader } from '@/components/layout/conditional-header';
 import { AppProviders } from '@/components/ui/app-providers';
+import {
+  atkinsonHyperlegible,
+  barlowCondensed,
+  ibmPlexSans,
+  inter,
+  literata,
+  manrope,
+} from './fonts';
 import './globals.css';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-
-const literata = Literata({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-literata',
-  display: 'swap',
-});
-
-const manrope = Manrope({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-manrope',
-  display: 'swap',
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['500'],
-  variable: '--font-ibm-plex-sans',
-  display: 'swap',
-});
-
-const atkinsonHyperlegible = Atkinson_Hyperlegible({
-  subsets: ['latin'],
-  weight: ['400', '700'],
-  variable: '--font-atkinson',
-  display: 'swap',
-});
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800', '900'],
-  variable: '--font-barlow-condensed',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'FresiCMT',
