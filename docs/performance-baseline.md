@@ -113,6 +113,30 @@ The paper page sent five requests one after another (the paper, its reviews, the
 
 A test in the web app checks that every list it fetches whole accepts a full page, so a list with its own lower limit cannot be asked for 500 by mistake. Production figures are added after it is deployed and measured.
 
+### 5 December 2026, in production with stages 1 to 4 live
+
+Measured the same way, from the browser, before stage 5.
+
+| Tab                                | 4 December | 5 December | Data on screen at | What is left                                                     |
+| ---------------------------------- | ---------- | ---------- | ----------------- | ---------------------------------------------------------------- |
+| Reviews › Bidding, first click     | 10.5s      | 0.66s      | 0.47s             | One call of 0.43s, most of it the 47 KB answer travelling        |
+| Decisions › Pending                | 4.4s       | 1.04s      | 1.03s             | Five calls together, each slowed to 0.7s; then three for a paper |
+| Assignments                        | 3.5s       | 1.87s      | 1.87s             | The papers list: 1.4s for a 250 KB answer, then assignments      |
+| Decisions › Recorded               | 2.9s       | 1.14s      | 0.74s             | Email logs, 0.3–0.4s in the database                             |
+| Paper detail                       | 2.0s       | 0.80s      | 0.64s             | Five calls together in 0.2s, then the registration               |
+| Analytics                          | 1.6s       | 0.76s      | 0.28s             | One call of 0.24s                                                |
+| Submissions, Registrations, Tracks | 1.0–1.3s   | 0.63–0.76s | 0.17–0.25s        | One or two calls                                                 |
+
+"Time to settle" runs until the last request of any kind ends, so it includes requests that draw nothing. "Data on screen at" is when the last API answer arrived.
+
+Single calls: the simplest take 110–130 ms, of which about 80 ms is network; the server's share is 22–40 ms. The unread count takes 130–170 ms alone (it took 1.5–2.0s) and 380 ms when seven other calls run with it. No route request waited on a cold start.
+
+What the server's own figures show, now that every answer carries them:
+
+- **Calls slow each other down.** Alone, a call waits 3–8 ms for a database connection. In a batch of five or more, waits of 60–240 ms appear and time in the database triples (the papers list: 134 ms alone, 473 ms in a batch), while one call in the same batch can still get through in 113 ms. That is queueing for connections.
+- **Large answers cost more to send than to make.** The papers list on Assignments is 250 KB compressed: the server finished in 0.34s and the browser had it after 1.4s. Answers of 47–49 KB (the paper pool, review coordination, the reviewer overview) add about 0.3s the same way.
+- **Email logs are slow in the database:** 0.3–0.4s for a query that returns a handful of rows.
+
 ### Stage 5, data remembered for 30 seconds
 
 The old web app fetched everything again on every tab entry. It now keeps the answers to twelve read requests for 30 seconds: the conference and the conference list, tracks, members, papers, rounds, decisions, bids, review progress, review coordination, the analytics overview and the email templates. Going back to a tab inside that time makes no request for them.
