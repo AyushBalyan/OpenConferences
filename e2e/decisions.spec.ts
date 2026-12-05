@@ -262,7 +262,7 @@ async function mockApi(
       };
     else if (endpoint === '/conferences') body = { data: [conference], nextCursor: null };
     else if (endpoint === `/conferences/${conferenceId}`) body = conference;
-    else if (endpoint.endsWith('/review-coordination')) {
+    else if (/\/review-coordination(\/summary)?$/.test(endpoint)) {
       if (options.failReleaseStatus) status = 500;
       body = {
         data: rounds.map((round, index) => ({

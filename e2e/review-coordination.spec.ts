@@ -265,7 +265,7 @@ async function mockApi(
         assignment: { ...data.data[0]!.assignments[0]!, ...input },
         message: 'Reviewer assigned successfully',
       };
-    } else if (endpoint.endsWith('/review-coordination')) {
+    } else if (/\/review-coordination(\/summary)?$/.test(endpoint)) {
       if (options.ledgerFails) {
         status = 500;
         body = { detail: 'Unavailable' };
