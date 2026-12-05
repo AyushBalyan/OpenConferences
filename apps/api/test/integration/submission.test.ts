@@ -759,6 +759,98 @@ describe('Paper submission integration', () => {
     expect(res.body.data.length).toBeGreaterThan(0);
   });
 
+  it('lists paper summaries: the same papers in the same order, with only what a list needs', async () => {
+    const [full, summaries] = await Promise.all(
+      ['papers', 'paper-summaries'].map((name) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/conferences/${confId}/${name}`)
+          .query({ limit: 500 })
+          .set('Cookie', organizerCookie),
+      ),
+    );
+    expect(full!.status).toBe(200);
+    expect(summaries!.status).toBe(200);
+    expect(summaries!.body.data.length).toBeGreaterThan(1);
+    expect(summaries!.body.nextCursor).toBe(full!.body.nextCursor);
+
+    type Row = Record<string, unknown> & { id: string };
+    const fullRows = full!.body.data as Row[];
+    const rows = summaries!.body.data as Row[];
+    expect(rows.map((row) => row.id)).toEqual(fullRows.map((row) => row.id));
+    for (const [index, row] of rows.entries()) {
+      expect(Object.keys(row).sort()).toEqual([
+        'id',
+        'status',
+        'submissionNumber',
+        'submittedAt',
+        'title',
+        'trackId',
+        'version',
+      ]);
+      const paper = fullRows[index]!;
+      expect(row).toEqual({
+        id: paper.id,
+        trackId: paper.trackId,
+        title: paper.title,
+        status: paper.status,
+        submissionNumber: paper.submissionNumber ?? null,
+        submittedAt: paper.submittedAt ?? null,
+        version: paper.version,
+      });
+    }
+  });
+
+  it('shows an author only their own paper summaries, and applies the list filters', async () => {
+    const [mineFull, mine, outsider] = await Promise.all([
+      request(app.getHttpServer())
+        .get(`/api/v1/conferences/${confId}/papers`)
+        .query({ limit: 500 })
+        .set('Cookie', authorCookie),
+      request(app.getHttpServer())
+        .get(`/api/v1/conferences/${confId}/paper-summaries`)
+        .query({ limit: 500 })
+        .set('Cookie', authorCookie),
+      request(app.getHttpServer())
+        .get(`/api/v1/conferences/${confId}/paper-summaries`)
+        .query({ limit: 500, mine: false })
+        .set('Cookie', outsiderCookie),
+    ]);
+    expect(mine.status).toBe(200);
+    expect(mine.body.data.map((row: { id: string }) => row.id)).toEqual(
+      mineFull.body.data.map((row: { id: string }) => row.id),
+    );
+    // Someone who is not in the conference is refused, whatever they ask for.
+    expect([403, 404]).toContain(outsider.status);
+
+    // An author who asks for everyone's papers gets exactly what the full list gives them.
+    const [everyoneFull, everyone] = await Promise.all(
+      ['papers', 'paper-summaries'].map((name) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/conferences/${confId}/${name}`)
+          .query({ limit: 500, mine: false })
+          .set('Cookie', authorCookie),
+      ),
+    );
+    expect(everyone!.status).toBe(everyoneFull!.status);
+    expect((everyone!.body.data ?? []).map((row: { id: string }) => row.id)).toEqual(
+      (everyoneFull!.body.data ?? []).map((row: { id: string }) => row.id),
+    );
+
+    const drafts = await request(app.getHttpServer())
+      .get(`/api/v1/conferences/${confId}/paper-summaries`)
+      .query({ limit: 500, status: 'DRAFT' })
+      .set('Cookie', organizerCookie);
+    expect(drafts.status).toBe(200);
+    expect(drafts.body.data.every((row: { status: string }) => row.status === 'DRAFT')).toBe(true);
+
+    const paged = await request(app.getHttpServer())
+      .get(`/api/v1/conferences/${confId}/paper-summaries`)
+      .query({ limit: 1 })
+      .set('Cookie', organizerCookie);
+    expect(paged.body.data).toHaveLength(1);
+    expect(paged.body.nextCursor).toBe(paged.body.data[0].id);
+  });
+
   it('allows organisation admin to download a CLEAN paper version', async () => {
     const paperId = generateId();
     const fileAssetId = generateId();

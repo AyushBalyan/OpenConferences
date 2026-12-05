@@ -17,6 +17,7 @@ import {
 } from '@openconferences/db';
 import type {
   CreatePaperInput,
+  PaperSummaryListDto,
   UpdatePaperInput,
   WithdrawPaperInput,
 } from '@openconferences/schemas';
@@ -54,6 +55,13 @@ type LoadedPaper = Paper & {
   currentVersion: (PaperVersion & { fileAsset: FileAsset }) | null;
   versions?: (PaperVersion & { fileAsset: FileAsset })[];
   reviewRounds?: { id: string; revisionDueAt: Date | null }[];
+};
+
+type PaperListOptions = CursorPaginationOptions & {
+  mine?: boolean;
+  status?: LoadedPaper['status'];
+  trackId?: string;
+  q?: string;
 };
 
 function formatAuthorList(authorships: Authorship[]): string {
@@ -172,24 +180,82 @@ export class PapersService {
     return mapPaper(paper);
   }
 
-  async list(
+  async list(userId: string, conferenceId: string, roles: RoleKind[], options: PaperListOptions) {
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const limit = resolveLimit(options.limit);
+
+    const rows = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) =>
+        tx.paper.findMany({
+          where: this.listWhere(userId, conferenceId, roles, options),
+          include: paperInclude,
+          orderBy: { createdAt: 'desc' },
+          ...prismaCursorArgs(options, limit),
+        }),
+    );
+
+    const page = paginateItems(rows, limit, (row) => row.id);
+
+    return {
+      data: page.data.map(mapPaper),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /**
+   * The same papers as `list`, in the same order, with only what a list of
+   * every paper needs: one query, and no abstract, authors, versions or files.
+   */
+  async listSummaries(
     userId: string,
     conferenceId: string,
     roles: RoleKind[],
-    options: CursorPaginationOptions & {
-      mine?: boolean;
-      status?: LoadedPaper['status'];
-      trackId?: string;
-      q?: string;
-    },
-  ) {
+    options: PaperListOptions,
+  ): Promise<PaperSummaryListDto> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
     const limit = resolveLimit(options.limit);
-    const privileged = isPrivilegedReader(roles);
-    const mineOnly = options.mine ?? !privileged;
 
+    const rows = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) =>
+        tx.paper.findMany({
+          where: this.listWhere(userId, conferenceId, roles, options),
+          select: {
+            id: true,
+            trackId: true,
+            title: true,
+            status: true,
+            submissionNumber: true,
+            submittedAt: true,
+            version: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          ...prismaCursorArgs(options, limit),
+        }),
+    );
+
+    const page = paginateItems(rows, limit, (row) => row.id);
+
+    return {
+      data: page.data.map((row) => ({
+        ...row,
+        submittedAt: row.submittedAt?.toISOString() ?? null,
+      })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** Which papers a list shows: every paper for those who run reviews, their own for everyone else. */
+  private listWhere(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+    options: PaperListOptions,
+  ): Prisma.PaperWhereInput {
+    const mineOnly = options.mine ?? !isPrivilegedReader(roles);
     const search = options.q?.trim();
-    const filters = [
+    const filters: Prisma.PaperWhereInput[] = [
       ...(mineOnly
         ? [{ OR: [{ submittedById: userId }, { authorships: { some: { userId } } }] }]
         : []),
@@ -212,28 +278,11 @@ export class PapersService {
           ]
         : []),
     ];
-
-    const rows = await withTenantContext(
-      { userId, conferenceId, organizationId: conference.organizationId },
-      async (tx) =>
-        tx.paper.findMany({
-          where: {
-            conferenceId,
-            ...(options.status ? { status: options.status } : {}),
-            ...(options.trackId ? { trackId: options.trackId } : {}),
-            ...(filters.length > 0 ? { AND: filters } : {}),
-          },
-          include: paperInclude,
-          orderBy: { createdAt: 'desc' },
-          ...prismaCursorArgs(options, limit),
-        }),
-    );
-
-    const page = paginateItems(rows, limit, (row) => row.id);
-
     return {
-      data: page.data.map(mapPaper),
-      nextCursor: page.nextCursor,
+      conferenceId,
+      ...(options.status ? { status: options.status } : {}),
+      ...(options.trackId ? { trackId: options.trackId } : {}),
+      ...(filters.length > 0 ? { AND: filters } : {}),
     };
   }
 

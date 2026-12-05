@@ -5,6 +5,7 @@ import {
   paperSchema,
   paperListSchema,
   paperListQuerySchema,
+  paperSummaryListSchema,
   authorshipInputSchema,
   authorshipSchema,
   updateAuthorshipSchema,
@@ -55,6 +56,18 @@ export const submissionContract = c.router({
       404: problemEnvelopeSchema,
     },
     summary: 'List papers for a conference',
+  },
+  listPaperSummaries: {
+    method: 'GET',
+    path: '/conferences/:conferenceId/paper-summaries',
+    pathParams: conferencePaperParams,
+    query: paperListQuerySchema,
+    responses: {
+      200: paperSummaryListSchema,
+      401: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'List the papers of a conference with only the fields a list needs',
   },
   createPaper: {
     method: 'POST',
