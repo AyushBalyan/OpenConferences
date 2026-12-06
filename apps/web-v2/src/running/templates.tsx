@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Badge, DataList, Message, QueueChips, TextField, type Column } from '@/components';
-import { api, expectStatus } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE } from '@/lib/browser-api';
 import { emailName, inUse, wordings, type EmailWording, type Template } from '@/lib/templates';
 import { useLoad } from '@/lib/use-load';
 import flow from '@/flow/flow.module.css';
@@ -27,23 +27,27 @@ export function Templates({
   const [whose, setWhose] = useState<Whose>('all');
   const [typed, setTyped] = useState('');
 
-  const loaded = useLoad(async () => {
-    const rows: Template[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = expectStatus(
-        await api.messaging.listNotificationTemplates({
-          params: { id: conferenceId },
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
-        }),
-        200,
-        "We couldn't load the email templates.",
-      );
-      rows.push(...page.data);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
-    return wordings(rows);
-  }, [conferenceId]);
+  const loaded = useLoad(
+    async () => {
+      const rows: Template[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = expectStatus(
+          await api.messaging.listNotificationTemplates({
+            params: { id: conferenceId },
+            query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load the email templates.",
+        );
+        rows.push(...page.data);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return wordings(rows);
+    },
+    [conferenceId],
+    { remember: 'templates' },
+  );
   const all = loaded.data ?? [];
 
   if (openKey) {

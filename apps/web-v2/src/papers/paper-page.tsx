@@ -18,7 +18,7 @@ import {
   type BadgeTone,
   Loading,
 } from '@/components';
-import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, ApiProblem, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import {
   isAccepted,
   isWithdrawn,
@@ -131,7 +131,7 @@ function usePaperPage(
       for (let page = 0; page < 20; page += 1) {
         const listed = await api.review.listPaperReviews({
           params,
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
         });
         if (listed.status !== 200) break;
         reviews.push(...listed.body.data);

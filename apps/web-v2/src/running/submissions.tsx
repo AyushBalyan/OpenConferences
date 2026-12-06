@@ -15,7 +15,7 @@ import {
   type Column,
   SheetHeading,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
@@ -58,30 +58,34 @@ export function Submissions() {
     return () => clearTimeout(timer);
   }, [typed]);
 
-  const loaded = useLoad(async () => {
-    const all: Paper[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const listed = expectStatus(
-        await api.submission.listPapers({
-          params: { conferenceId: conference.id },
-          query: {
-            mine: false,
-            limit: 100,
-            ...(search ? { q: search } : {}),
-            ...(cursor ? { cursor } : {}),
-          },
-        }),
-        200,
-        "We couldn't load the submissions.",
-      );
-      all.push(...listed.data);
-      if (!listed.nextCursor) break;
-      cursor = listed.nextCursor;
-    }
-    // Drafts belong to their authors until they are submitted.
-    return all.filter((paper) => paper.status !== 'DRAFT');
-  }, [conference.id, search]);
+  const loaded = useLoad(
+    async () => {
+      const all: Paper[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 50; page += 1) {
+        const listed = expectStatus(
+          await api.submission.listPapers({
+            params: { conferenceId: conference.id },
+            query: {
+              mine: false,
+              limit: PAGE_SIZE,
+              ...(search ? { q: search } : {}),
+              ...(cursor ? { cursor } : {}),
+            },
+          }),
+          200,
+          "We couldn't load the submissions.",
+        );
+        all.push(...listed.data);
+        if (!listed.nextCursor) break;
+        cursor = listed.nextCursor;
+      }
+      // Drafts belong to their authors until they are submitted.
+      return all.filter((paper) => paper.status !== 'DRAFT');
+    },
+    [conference.id, search],
+    { remember: 'submissions' },
+  );
 
   const all = loaded.data ?? [];
   const rows = all.filter(QUEUES[queue].has);

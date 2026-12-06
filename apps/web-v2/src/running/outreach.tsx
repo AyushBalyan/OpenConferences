@@ -27,7 +27,7 @@ import {
   type Column,
   SheetHeading,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { OUTREACH_FILE_MAX_BYTES, readOutreachList } from '@/lib/outreach-csv';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
@@ -102,7 +102,7 @@ function CampaignPanel({
       const page = expectStatus(
         await api.outreach.listRecipients({
           params,
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
         }),
         200,
         "We couldn't load the people.",
@@ -399,23 +399,27 @@ export function Outreach({
   const [note, setNote] = useState<Note>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const loaded = useLoad(async () => {
-    const rows: Campaign[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = expectStatus(
-        await api.outreach.listCampaigns({
-          params: { conferenceId },
-          query: { limit: 50, ...(cursor ? { cursor } : {}) },
-        }),
-        200,
-        "We couldn't load the campaigns.",
-      );
-      rows.push(...page.data);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
-    return rows;
-  }, [conferenceId]);
+  const loaded = useLoad(
+    async () => {
+      const rows: Campaign[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = expectStatus(
+          await api.outreach.listCampaigns({
+            params: { conferenceId },
+            query: { limit: 50, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load the campaigns.",
+        );
+        rows.push(...page.data);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return rows;
+    },
+    [conferenceId],
+    { remember: 'outreach-campaigns' },
+  );
   const rows = loaded.data ?? [];
   const chosen = rows.find((row) => row.id === openId) ?? null;
 

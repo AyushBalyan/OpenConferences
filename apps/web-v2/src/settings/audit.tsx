@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import type { auditLogEntrySchema } from '@openconferences/schemas';
 import { DataList, EmptyState, Message, SidePanel, type Column, SheetHeading } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { actionInWords, diffLines } from '@/lib/integrations';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
@@ -45,22 +45,26 @@ export function AuditLog() {
       200,
       "We couldn't load the audit log.",
     );
-  const loaded = useLoad(async () => {
-    const [first, members] = await Promise.all([
-      page(),
-      // Names for the people who acted. The log is readable without them.
-      api.conferences
-        .listMembers({ params: { id }, query: { limit: 100 } })
-        .then((answer) => (answer.status === 200 ? answer.body.data : []))
-        .catch(() => []),
-    ]);
-    setMore([]);
-    setCursor(first.nextCursor);
-    return {
-      entries: first.data,
-      names: new Map(members.map((member) => [member.userId, member.name])),
-    };
-  }, [id]);
+  const loaded = useLoad(
+    async () => {
+      const [first, members] = await Promise.all([
+        page(),
+        // Names for the people who acted. The log is readable without them.
+        api.conferences
+          .listMembers({ params: { id }, query: { limit: PAGE_SIZE } })
+          .then((answer) => (answer.status === 200 ? answer.body.data : []))
+          .catch(() => []),
+      ]);
+      setMore([]);
+      setCursor(first.nextCursor);
+      return {
+        entries: first.data,
+        names: new Map(members.map((member) => [member.userId, member.name])),
+      };
+    },
+    [id],
+    { remember: 'settings-audit' },
+  );
 
   const rows = [...(loaded.data?.entries ?? []), ...more];
   const who = (entry: Entry) =>

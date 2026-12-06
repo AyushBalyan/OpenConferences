@@ -74,6 +74,7 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
         "We couldn't load who this would go to.",
       ).data,
     [conferenceId, audience],
+    { remember: 'message-recipients' },
   );
   const all: ReadonlyArray<Recipient> = loaded.data ?? [];
   const chosen = everyone ? all : all.filter((person) => ticked.has(person.email));
@@ -285,12 +286,16 @@ function EmailLog({
       200,
       "We couldn't load the email log.",
     );
-  const loaded = useLoad(async () => {
-    const first = await page();
-    setMore([]);
-    setCursor(first.nextCursor);
-    return first.data;
-  }, [conferenceId, status, search]);
+  const loaded = useLoad(
+    async () => {
+      const first = await page();
+      setMore([]);
+      setCursor(first.nextCursor);
+      return first.data;
+    },
+    [conferenceId, status, search],
+    { remember: 'message-log' },
+  );
 
   const rows = [...(loaded.data ?? []), ...more];
   const chosen = rows.find((row) => row.id === openId) ?? null;

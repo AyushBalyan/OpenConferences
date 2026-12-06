@@ -21,7 +21,7 @@ import {
   SheetHeading,
   Loading,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { countryName, money, netPaid } from '@/lib/registration';
 import {
   REGISTRATION_ORDERS,
@@ -692,7 +692,7 @@ function Proof({
       const page = expectStatus(
         await api.billing.listStudentVerifications({
           params: { conferenceId },
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
         }),
         200,
         "We couldn't load the student proof.",

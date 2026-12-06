@@ -33,6 +33,9 @@ export function useConference(): Conference {
   return conference;
 }
 
+/** How long a pressed menu entry's screen may take before a skeleton stands in for it. */
+const SKELETON_AFTER_MS = 150;
+
 interface Choice {
   id: string;
   name: string;
@@ -42,23 +45,31 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
   const router = useRouter();
   const pathname = usePathname();
 
-  const loaded = useLoad(async () => {
-    const result = await api.conferences.get({ params: { id: conferenceId } });
-    if (result.status === 404) return null;
-    const conference = expectStatus(result, 200, "We couldn't open this conference.");
-    // The other conferences, for the switcher. The screen works without them.
-    const dashboard = await api.auth.dashboard().catch(() => null);
-    const choices = new Map<string, Choice>([[conference.id, conference]]);
-    if (dashboard?.status === 200) {
-      for (const item of [
+  const loaded = useLoad(
+    async () => {
+      const result = await api.conferences.get({ params: { id: conferenceId } });
+      if (result.status === 404) return null;
+      return { conference: expectStatus(result, 200, "We couldn't open this conference.") };
+    },
+    [conferenceId],
+    { remember: 'conference' },
+  );
+
+  // The other conferences, for the switcher. Asked for alongside the
+  // conference, not after it: no screen waits for this list.
+  const others = useLoad(
+    async (): Promise<Choice[]> => {
+      const dashboard = await api.auth.dashboard().catch(() => null);
+      if (dashboard?.status !== 200) return [];
+      return [
         ...dashboard.body.organizerConferences,
         ...dashboard.body.reviewerConferences,
         ...dashboard.body.authorConferences,
-      ])
-        choices.set(item.id, { id: item.id, name: item.name });
-    }
-    return { conference, choices: [...choices.values()] };
-  }, [conferenceId]);
+      ].map((item) => ({ id: item.id, name: item.name }));
+    },
+    [],
+    { remember: 'conference-switcher' },
+  );
 
   // The bell's count. The API counts updates only for the people who run
   // reviews; for everyone else the bell opens Updates without a number. It is
@@ -74,11 +85,22 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     return result.status === 200 ? result.body.unreadCount : 0;
   }, [conferenceId, pathname, counts]);
 
-  // The menu entry that was just pressed. Its screen is shown as loading and
-  // the entry is marked at once, without waiting for the server to answer:
-  // otherwise the old screen stays up and the press looks as if it did nothing.
-  const [opening, setOpening] = useState<string | null>(null);
-  useEffect(() => setOpening(null), [pathname]);
+  // The menu entry that was just pressed, and the address it was pressed on.
+  // The entry is marked at once, so the press is seen to register. If its
+  // screen has not arrived a moment later, a skeleton takes the old screen's
+  // place; a screen that arrives sooner simply appears, with no skeleton in
+  // between. (A skeleton shown through React's own loading boundary would stay
+  // up for at least 300 ms once shown, which made every quick screen slow.)
+  const [pressed, setPressed] = useState<{ href: string; from: string } | null>(null);
+  const [slow, setSlow] = useState(false);
+  // It counts only until the address changes, which is when its screen is in.
+  const opening = pressed && pressed.from === pathname ? pressed.href : null;
+  useEffect(() => {
+    setSlow(false);
+    if (!opening) return;
+    const timer = window.setTimeout(() => setSlow(true), SKELETON_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
 
   const bar = (switcher: ReactNode) => (
     <TopBar
@@ -127,7 +149,13 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
     );
   }
 
-  const { conference, choices } = loaded.data;
+  const { conference } = loaded.data;
+  const choices = [
+    ...new Map<string, Choice>([
+      [conference.id, conference],
+      ...(others.data ?? []).map((choice): [string, Choice] => [choice.id, choice]),
+    ]).values(),
+  ];
   const look = conferenceLook(conference.appearance);
   // "Submit a paper" is offered only while submissions are open.
   const submitHref = `/c/${conference.id}/submit`;
@@ -194,13 +222,13 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
                     entries={group.entries}
                     currentHref={opening ?? current ?? ''}
                     onNavigate={(href) => {
-                      if (href !== pathname) setOpening(href);
+                      if (href !== pathname) setPressed({ href, from: pathname });
                     }}
                   />
                 </div>
               ))}
             </aside>
-            <main className={shell.main}>{opening ? <ScreenLoading /> : children}</main>
+            <main className={shell.main}>{opening && slow ? <ScreenLoading /> : children}</main>
           </div>
         </div>
       </ConferenceContext.Provider>

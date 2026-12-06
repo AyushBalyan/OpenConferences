@@ -13,7 +13,7 @@ import {
   PageHeader,
   type Column,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
@@ -39,24 +39,28 @@ export function MyPapers() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const papers = useLoad(async () => {
-    const all: Paper[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 20; page += 1) {
-      const listed = expectStatus(
-        await api.submission.listPapers({
-          params: { conferenceId: conference.id },
-          query: { mine: true, limit: 100, ...(cursor ? { cursor } : {}) },
-        }),
-        200,
-        "We couldn't load your papers.",
-      );
-      all.push(...listed.data);
-      if (!listed.nextCursor) break;
-      cursor = listed.nextCursor;
-    }
-    return all;
-  }, [conference.id]);
+  const papers = useLoad(
+    async () => {
+      const all: Paper[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const listed = expectStatus(
+          await api.submission.listPapers({
+            params: { conferenceId: conference.id },
+            query: { mine: true, limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load your papers.",
+        );
+        all.push(...listed.data);
+        if (!listed.nextCursor) break;
+        cursor = listed.nextCursor;
+      }
+      return all;
+    },
+    [conference.id],
+    { remember: 'my-papers' },
+  );
 
   const remove = async () => {
     if (!removing || busy) return;

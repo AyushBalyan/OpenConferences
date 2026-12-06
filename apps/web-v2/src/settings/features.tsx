@@ -70,6 +70,7 @@ export function Features() {
         "We couldn't load the features.",
       ),
     [id],
+    { remember: 'settings-features' },
   );
   // What the server answered to the last save is newer than what was loaded, so a
   // second change made straight after the first carries the right version.

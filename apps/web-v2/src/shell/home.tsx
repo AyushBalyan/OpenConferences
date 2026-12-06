@@ -29,40 +29,44 @@ interface Card {
 function Conferences() {
   const me = useMe();
   const [admin, setAdmin] = useState(false);
-  const loaded = useLoad(async (): Promise<Card[]> => {
-    const dashboard = expectStatus(
-      await api.auth.dashboard(),
-      200,
-      "We couldn't load your conferences.",
-    );
-    // An admin of an organisation creates its conferences and keeps its profile.
-    setAdmin(dashboard.canCreateConference);
-    const cards = new Map<string, Card>();
-    for (const item of [
-      ...dashboard.organizerConferences,
-      ...dashboard.reviewerConferences,
-      ...dashboard.authorConferences,
-    ]) {
-      const card = cards.get(item.id) ?? {
-        id: item.id,
-        name: item.name,
-        roles: [],
-        papers: 0,
-        reviewsDue: 0,
-      };
-      card.roles = [...new Set([...card.roles, ...item.myRoles])];
-      cards.set(item.id, card);
-    }
-    for (const paper of dashboard.authoredPapers) {
-      const card = cards.get(paper.conferenceId);
-      if (card) card.papers += 1;
-    }
-    for (const assignment of dashboard.reviewerAssignments) {
-      const card = cards.get(assignment.conferenceId);
-      if (card && assignment.status !== 'COMPLETED') card.reviewsDue += 1;
-    }
-    return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, []);
+  const loaded = useLoad(
+    async (): Promise<Card[]> => {
+      const dashboard = expectStatus(
+        await api.auth.dashboard(),
+        200,
+        "We couldn't load your conferences.",
+      );
+      // An admin of an organisation creates its conferences and keeps its profile.
+      setAdmin(dashboard.canCreateConference);
+      const cards = new Map<string, Card>();
+      for (const item of [
+        ...dashboard.organizerConferences,
+        ...dashboard.reviewerConferences,
+        ...dashboard.authorConferences,
+      ]) {
+        const card = cards.get(item.id) ?? {
+          id: item.id,
+          name: item.name,
+          roles: [],
+          papers: 0,
+          reviewsDue: 0,
+        };
+        card.roles = [...new Set([...card.roles, ...item.myRoles])];
+        cards.set(item.id, card);
+      }
+      for (const paper of dashboard.authoredPapers) {
+        const card = cards.get(paper.conferenceId);
+        if (card) card.papers += 1;
+      }
+      for (const assignment of dashboard.reviewerAssignments) {
+        const card = cards.get(assignment.conferenceId);
+        if (card && assignment.status !== 'COMPLETED') card.reviewsDue += 1;
+      }
+      return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
+    },
+    [],
+    { remember: 'home' },
+  );
 
   return (
     <div className={shell.frame}>

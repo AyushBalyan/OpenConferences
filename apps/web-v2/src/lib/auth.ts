@@ -1,6 +1,7 @@
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, twoFactorClient } from 'better-auth/client/plugins';
 import { apiBaseUrl } from './api';
+import { forgetEverything } from './remembered';
 
 /**
  * Sign-up, the emailed code and sign-in go straight to the API's own
@@ -9,7 +10,15 @@ import { apiBaseUrl } from './api';
  */
 export const authClient = createAuthClient({
   baseURL: `${apiBaseUrl}/auth`,
-  fetchOptions: { credentials: 'include' },
+  fetchOptions: {
+    credentials: 'include',
+    // Signing in, signing out and every other change to the account: what
+    // screens remember may belong to someone else, so it is forgotten.
+    customFetchImpl: (input, init) => {
+      if ((init?.method ?? 'GET').toUpperCase() !== 'GET') forgetEverything();
+      return fetch(input, init);
+    },
+  },
   plugins: [emailOTPClient(), twoFactorClient()],
 });
 

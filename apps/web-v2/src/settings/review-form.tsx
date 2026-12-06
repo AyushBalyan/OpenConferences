@@ -54,36 +54,40 @@ export function ReviewForm() {
   // The form is locked until a pencil is pressed, and locks again on Save or Cancel.
   const [editing, setEditing] = useState(false);
 
-  const loaded = useLoad(async () => {
-    const form = expectStatus(
-      await api.review.getReviewForm({ params: { conferenceId } }),
-      200,
-      "We couldn't load the review form.",
-    );
-    const { definition } = form;
-    setCriteria(
-      definition.criteria.map((criterion) => ({
-        id: criterion.key,
-        key: criterion.key,
-        label: criterion.label,
-        min: String(criterion.min),
-        max: String(criterion.max),
-        required: criterion.required,
-      })),
-    );
-    setRequired({
-      recommendation: definition.recommendation.required,
-      confidence: definition.confidence.required,
-      commentsToAuthors: definition.commentsToAuthors.required,
-      commentsToChairs: definition.commentsToChairs.required,
-    });
-    setConfidence({
-      min: String(definition.confidence.min),
-      max: String(definition.confidence.max),
-    });
-    setChanged(false);
-    return form.version;
-  }, [conferenceId]);
+  const loaded = useLoad(
+    async () => {
+      const form = expectStatus(
+        await api.review.getReviewForm({ params: { conferenceId } }),
+        200,
+        "We couldn't load the review form.",
+      );
+      const { definition } = form;
+      setCriteria(
+        definition.criteria.map((criterion) => ({
+          id: criterion.key,
+          key: criterion.key,
+          label: criterion.label,
+          min: String(criterion.min),
+          max: String(criterion.max),
+          required: criterion.required,
+        })),
+      );
+      setRequired({
+        recommendation: definition.recommendation.required,
+        confidence: definition.confidence.required,
+        commentsToAuthors: definition.commentsToAuthors.required,
+        commentsToChairs: definition.commentsToChairs.required,
+      });
+      setConfidence({
+        min: String(definition.confidence.min),
+        max: String(definition.confidence.max),
+      });
+      setChanged(false);
+      return form.version;
+    },
+    [conferenceId],
+    { remember: 'settings-review-form' },
+  );
 
   const edit = (id: string, change: Partial<CriterionDraft>) => {
     setCriteria(criteria.map((item) => (item.id === id ? { ...item, ...change } : item)));

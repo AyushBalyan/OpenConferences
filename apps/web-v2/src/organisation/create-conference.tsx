@@ -11,7 +11,7 @@ import {
   SelectField,
   TextField,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn } from '@/shell/session';
@@ -24,7 +24,7 @@ async function myOrganisations() {
   let cursor: string | undefined;
   do {
     const page = expectStatus(
-      await api.organizations.list({ query: { limit: 100, ...(cursor ? { cursor } : {}) } }),
+      await api.organizations.list({ query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } }),
       200,
       "We couldn't load your organisations.",
     );
@@ -36,7 +36,7 @@ async function myOrganisations() {
 
 function Form() {
   const router = useRouter();
-  const loaded = useLoad(myOrganisations, []);
+  const loaded = useLoad(myOrganisations, [], { remember: 'organisations' });
   const organisations = loaded.data ?? [];
   const [organisation, setOrganisation] = useState('');
   const [name, setName] = useState('');

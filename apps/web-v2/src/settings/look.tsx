@@ -53,6 +53,7 @@ export function LookSettings() {
         "We couldn't load the appearance.",
       ).version,
     [id],
+    { remember: 'settings-look' },
   );
 
   // The version the server answered with after a save, which is newer than what was loaded.

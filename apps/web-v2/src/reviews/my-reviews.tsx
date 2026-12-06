@@ -17,7 +17,7 @@ import {
   type BadgeTone,
   type Column,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import {
   dueIn,
   inOrder,
@@ -59,24 +59,28 @@ export function MyReviews() {
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loaded = useLoad(async () => {
-    const all: Assignment[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 20; page += 1) {
-      const listed = expectStatus(
-        await api.review.listMyAssignments({
-          params: { conferenceId: conference.id },
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
-        }),
-        200,
-        "We couldn't load your reviews.",
-      );
-      all.push(...listed.data);
-      if (!listed.nextCursor) break;
-      cursor = listed.nextCursor;
-    }
-    return inOrder(all);
-  }, [conference.id]);
+  const loaded = useLoad(
+    async () => {
+      const all: Assignment[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const listed = expectStatus(
+          await api.review.listMyAssignments({
+            params: { conferenceId: conference.id },
+            query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load your reviews.",
+        );
+        all.push(...listed.data);
+        if (!listed.nextCursor) break;
+        cursor = listed.nextCursor;
+      }
+      return inOrder(all);
+    },
+    [conference.id],
+    { remember: 'my-reviews' },
+  );
 
   const all = loaded.data ?? [];
   const todo = all.filter(isToDo);

@@ -19,7 +19,7 @@ import {
   TextArea,
   Loading,
 } from '@/components';
-import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, ApiProblem, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import {
   RECOMMENDATIONS,
   answersOf,
@@ -142,7 +142,7 @@ export function ReviewForm({
       let dueAt: string | null = null;
       const mine = await api.review.listMyAssignments({
         params: { conferenceId },
-        query: { limit: 100 },
+        query: { limit: PAGE_SIZE },
       });
       if (mine.status === 200)
         dueAt = mine.body.data.find((item) => item.id === assignmentId)?.dueAt ?? null;

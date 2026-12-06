@@ -13,7 +13,7 @@ import {
   TextField,
   Loading,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
@@ -38,23 +38,27 @@ export function Tracks() {
   const [unlocked, setUnlocked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const loaded = useLoad(async () => {
-    const tracks: Track[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = expectStatus(
-        await api.conferences.listTracks({
-          params: { id },
-          query: { limit: 100, ...(cursor ? { cursor } : {}) },
-        }),
-        200,
-        "We couldn't load the tracks.",
-      );
-      tracks.push(...page.data);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
-    return tracks;
-  }, [id]);
+  const loaded = useLoad(
+    async () => {
+      const tracks: Track[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = expectStatus(
+          await api.conferences.listTracks({
+            params: { id },
+            query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+          }),
+          200,
+          "We couldn't load the tracks.",
+        );
+        tracks.push(...page.data);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return tracks;
+    },
+    [id],
+    { remember: 'settings-tracks' },
+  );
   const tracks = loaded.data ?? [];
 
   const run = async (work: () => Promise<Note>, fallback: string) => {

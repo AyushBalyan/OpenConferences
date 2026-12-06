@@ -10,6 +10,22 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D26. Screens remember what they loaded
+
+**Date:** 2026-12-06
+
+**Decision:** Asked for by the owner as part of making the app fast ("full caching in the new rebuild"). A screen keeps what it loaded for the life of the browser tab. Seen again within 30 seconds, it shows that and asks for nothing. Seen again later, it shows it at once and asks again in the background, redrawing only if the answer changed. After ten minutes it is forgotten.
+
+Everything is forgotten when the person saves anything, signs in or out, or is found to be signed out.
+
+Never remembered: who is signed in, the profile, registrations and payments, a single paper's page (its file check is polled), integration keys, and the choices inside a panel that depend on what was just changed.
+
+**Why:** Every visit to a tab fetched everything again, so going back to a screen cost as much as opening it the first time.
+
+**Rejected:** Remembering the answers of individual requests, as the old app does: it needs a list of which requests are safe, and a screen cannot tell an old answer from a new one. Adding a data-fetching library: the app's loads already go through one hook, which is all this needs.
+
+**Consequence:** Something another person changes can take up to 30 seconds to appear on a screen that was already loaded, or a moment longer on one loaded earlier. A person's own change shows at once. A load is remembered only if it is given a name, and each name is used by one load; a test checks both.
+
 ## D25. Details open in a sheet over a dimmed page
 
 **Date:** 2026-12-04
