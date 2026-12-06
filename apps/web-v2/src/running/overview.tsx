@@ -67,20 +67,24 @@ export function Overview() {
   const conference = useConference();
   const timeZone = conference.timeZone ?? null;
   const base = `/c/${conference.id}`;
-  const loaded = useLoad(async () => {
-    const params = { conferenceId: conference.id };
-    const [phases, workspace, figures] = await Promise.all([
-      api.conferences.getPhases({ params: { id: conference.id } }),
-      // The counts only: the ledger itself is read by Reviews and Decisions.
-      api.review.getCoordinationSummary({ params }),
-      api.analytics.getReviewFigures({ params }),
-    ]);
-    return {
-      phases: expectStatus(phases, 200, "We couldn't load the conference's dates.").phases,
-      summary: expectStatus(workspace, 200, "We couldn't load the reviews.").summary,
-      figures: expectStatus(figures, 200, "We couldn't load the figures."),
-    };
-  }, [conference.id]);
+  const loaded = useLoad(
+    async () => {
+      const params = { conferenceId: conference.id };
+      const [phases, workspace, figures] = await Promise.all([
+        api.conferences.getPhases({ params: { id: conference.id } }),
+        // The counts only: the ledger itself is read by Reviews and Decisions.
+        api.review.getCoordinationSummary({ params }),
+        api.analytics.getReviewFigures({ params }),
+      ]);
+      return {
+        phases: expectStatus(phases, 200, "We couldn't load the conference's dates.").phases,
+        summary: expectStatus(workspace, 200, "We couldn't load the reviews.").summary,
+        figures: expectStatus(figures, 200, "We couldn't load the figures."),
+      };
+    },
+    [conference.id],
+    { remember: 'overview' },
+  );
 
   if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
   if (loaded.state === 'loading') {
@@ -366,6 +370,7 @@ function Money({ conferenceId, base }: { conferenceId: string; base: string }) {
         "We couldn't load the registration figures.",
       ),
     [conferenceId],
+    { remember: 'overview-analytics' },
   );
   if (loaded.state === 'loading') {
     return <Loading label="Loading the registration figures" shape="card" count={4} />;

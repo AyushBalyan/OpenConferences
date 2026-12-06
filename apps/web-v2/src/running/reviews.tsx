@@ -376,22 +376,26 @@ export function Reviews() {
     }
   };
 
-  const loaded = useLoad(async () => {
-    const [papers, people] = await Promise.all([
-      api.review.getCoordination({
-        params: { conferenceId: conference.id },
-        query: { currentOnly: 'true' },
-      }),
-      api.review.getReviewerOverview({
-        params: { conferenceId: conference.id },
-        query: { history: 'CURRENT' },
-      }),
-    ]);
-    return {
-      papers: expectStatus(papers, 200, "We couldn't load the reviews."),
-      people: expectStatus(people, 200, "We couldn't load the reviewers."),
-    };
-  }, [conference.id]);
+  const loaded = useLoad(
+    async () => {
+      const [papers, people] = await Promise.all([
+        api.review.getCoordination({
+          params: { conferenceId: conference.id },
+          query: { currentOnly: 'true' },
+        }),
+        api.review.getReviewerOverview({
+          params: { conferenceId: conference.id },
+          query: { history: 'CURRENT' },
+        }),
+      ]);
+      return {
+        papers: expectStatus(papers, 200, "We couldn't load the reviews."),
+        people: expectStatus(people, 200, "We couldn't load the reviewers."),
+      };
+    },
+    [conference.id],
+    { remember: 'reviews' },
+  );
 
   const go = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());

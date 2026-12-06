@@ -74,17 +74,21 @@ export function TemplateMaker({
     end: Number.MAX_SAFE_INTEGER,
   });
 
-  const loaded = useLoad(async (): Promise<EmailWordingDto> => {
-    const wording = expectStatus(
-      await api.messaging.getEmailWording({ params }),
-      200,
-      "We couldn't load this email.",
-    );
-    const start = toDraft(wording.own ?? wording.standard);
-    setDraft(start);
-    setSaved(start);
-    return wording;
-  }, [conferenceId, emailKey]);
+  const loaded = useLoad(
+    async (): Promise<EmailWordingDto> => {
+      const wording = expectStatus(
+        await api.messaging.getEmailWording({ params }),
+        200,
+        "We couldn't load this email.",
+      );
+      const start = toDraft(wording.own ?? wording.standard);
+      setDraft(start);
+      setSaved(start);
+      return wording;
+    },
+    [conferenceId, emailKey],
+    { remember: 'email-wording' },
+  );
   const wording = loaded.data;
   const hasButton = wording?.fixed.hasButton ?? false;
   const allowed = wording?.variables ?? [];

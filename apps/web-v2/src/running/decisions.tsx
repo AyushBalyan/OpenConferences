@@ -21,7 +21,7 @@ import {
   type BadgeTone,
   type Column,
 } from '@/components';
-import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, ApiProblem, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import {
   EMAIL_STATES,
   OUTCOMES,
@@ -77,7 +77,7 @@ async function everyDecision(conferenceId: string): Promise<Decision[]> {
     const page = expectStatus(
       await api.review.listDecisions({
         params: { conferenceId },
-        query: { limit: 100, ...(cursor ? { cursor } : {}) },
+        query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
       }),
       200,
       "We couldn't load the decisions.",
@@ -160,30 +160,34 @@ export function Decisions() {
   const [editing, setEditing] = useState<string | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
 
-  const loaded = useLoad(async () => {
-    const [progress, decisions, coordination, logs, members] = await Promise.all([
-      api.review.listReviewProgress({ params: { conferenceId } }),
-      everyDecision(conferenceId),
-      api.review
-        .getCoordination({ params: { conferenceId }, query: {} })
-        .then((answer) => (answer.status === 200 ? answer.body.data : null))
-        .catch(() => null),
-      decisionEmails(conferenceId),
-      api.conferences
-        .listMembers({ params: { id: conferenceId }, query: { limit: 100 } })
-        .then((answer) => (answer.status === 200 ? answer.body.data : []))
-        .catch(() => []),
-    ]);
-    const body = expectStatus(progress, 200, "We couldn't load the papers.");
-    return {
-      progress: body.data,
-      minimum: body.minimumReviews,
-      decisions,
-      coordination,
-      logs,
-      members,
-    };
-  }, [conferenceId]);
+  const loaded = useLoad(
+    async () => {
+      const [progress, decisions, coordination, logs, members] = await Promise.all([
+        api.review.listReviewProgress({ params: { conferenceId } }),
+        everyDecision(conferenceId),
+        api.review
+          .getCoordination({ params: { conferenceId }, query: {} })
+          .then((answer) => (answer.status === 200 ? answer.body.data : null))
+          .catch(() => null),
+        decisionEmails(conferenceId),
+        api.conferences
+          .listMembers({ params: { id: conferenceId }, query: { limit: PAGE_SIZE } })
+          .then((answer) => (answer.status === 200 ? answer.body.data : []))
+          .catch(() => []),
+      ]);
+      const body = expectStatus(progress, 200, "We couldn't load the papers.");
+      return {
+        progress: body.data,
+        minimum: body.minimumReviews,
+        decisions,
+        coordination,
+        logs,
+        members,
+      };
+    },
+    [conferenceId],
+    { remember: 'decisions' },
+  );
 
   // Drafts live in this browser tab until they are recorded.
   const storageKey = `oc:decision-drafts:${me.id}:${conferenceId}`;

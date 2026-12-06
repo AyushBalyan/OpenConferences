@@ -3,6 +3,14 @@ import { createApiClient } from './api';
 /** The API client used from the browser. Uploads can be slow, so they go around its timeout. */
 export const api = createApiClient();
 
+/**
+ * How many rows a list asks for at once. The API gives up to 500 for most
+ * lists (MAX_PAGE_LIMIT in the schemas package), so nearly every list arrives
+ * in one request; a longer one still follows the cursor. Email logs keep
+ * their own, smaller limit.
+ */
+export const PAGE_SIZE = 500;
+
 /** A failed request, with the sentence the API gave for it. */
 export class ApiProblem extends Error {
   constructor(

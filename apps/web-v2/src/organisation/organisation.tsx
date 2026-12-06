@@ -180,7 +180,7 @@ function ProfileForm({
 }
 
 function Page() {
-  const loaded = useLoad(myOrganisations, []);
+  const loaded = useLoad(myOrganisations, [], { remember: 'organisations' });
   const [chosen, setChosen] = useState('');
   const organisations = loaded.data ?? [];
   const organisation = organisations.find((item) => item.id === chosen) ?? organisations[0] ?? null;

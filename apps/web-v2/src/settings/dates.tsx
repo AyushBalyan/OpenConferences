@@ -56,25 +56,29 @@ export function Dates() {
   const [blinding, setBlinding] = useState(conference.blindingMode);
   const [lifetime, setLifetime] = useState(String(conference.invitationLifetimeDays ?? 14));
 
-  const loaded = useLoad(async () => {
-    const [phases, link] = await Promise.all([
-      api.conferences.getPhases({ params: { id } }),
-      api.conferences
-        .getAuthorJoinLink({ params: { id } })
-        .then((answer) => (answer.status === 200 ? answer.body : null))
-        .catch(() => null),
-    ]);
-    const body = expectStatus(phases, 200, "We couldn't load the dates.");
-    const next: Dates = {};
-    for (const phase of body.phases)
-      next[phase.kind] = {
-        opensAt: toLocalInput(phase.opensAt, zone),
-        closesAt: toLocalInput(phase.closesAt, zone),
-      };
-    setDates(next);
-    setChanged(false);
-    return { version: body.version, link };
-  }, [id, zone]);
+  const loaded = useLoad(
+    async () => {
+      const [phases, link] = await Promise.all([
+        api.conferences.getPhases({ params: { id } }),
+        api.conferences
+          .getAuthorJoinLink({ params: { id } })
+          .then((answer) => (answer.status === 200 ? answer.body : null))
+          .catch(() => null),
+      ]);
+      const body = expectStatus(phases, 200, "We couldn't load the dates.");
+      const next: Dates = {};
+      for (const phase of body.phases)
+        next[phase.kind] = {
+          opensAt: toLocalInput(phase.opensAt, zone),
+          closesAt: toLocalInput(phase.closesAt, zone),
+        };
+      setDates(next);
+      setChanged(false);
+      return { version: body.version, link };
+    },
+    [id, zone],
+    { remember: 'settings-dates' },
+  );
 
   // Only the phases this conference uses: one that belongs to a feature shows while it is on.
   const kinds = (Object.keys(CONFERENCE_PHASES) as ConferencePhaseKind[]).filter((kind) => {

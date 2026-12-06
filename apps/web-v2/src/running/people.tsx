@@ -23,7 +23,7 @@ import {
   type BadgeTone,
   type Column,
 } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
@@ -244,13 +244,14 @@ function Invitations({
         expectStatus(
           await api.review.listInvitations({
             params: { conferenceId },
-            query: { includeHistory: 'true', limit: 100, ...(cursor ? { cursor } : {}) },
+            query: { includeHistory: 'true', limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
           }),
           200,
           "We couldn't load the invitations.",
         ),
       ),
     [conferenceId],
+    { remember: 'people-invitations' },
   );
   const all = loaded.data ?? [];
   const wanted = typed.trim().toLowerCase();
@@ -713,32 +714,36 @@ function Members({
     { kind: 'give'; role: StaffRoleKey } | { kind: 'remove' } | null
   >(null);
 
-  const loaded = useLoad(async () => {
-    const [members, invited] = await Promise.all([
-      everyPage<Member>(async (cursor) =>
-        expectStatus(
-          await api.conferences.listMembers({
-            params: { id: conferenceId },
-            query: { limit: 100, ...(cursor ? { cursor } : {}) },
-          }),
-          200,
-          "We couldn't load the members.",
+  const loaded = useLoad(
+    async () => {
+      const [members, invited] = await Promise.all([
+        everyPage<Member>(async (cursor) =>
+          expectStatus(
+            await api.conferences.listMembers({
+              params: { id: conferenceId },
+              query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+            }),
+            200,
+            "We couldn't load the members.",
+          ),
         ),
-      ),
-      // People who were invited and have not answered yet are shown too.
-      everyPage<Invitation>(async (cursor) =>
-        expectStatus(
-          await api.review.listInvitations({
-            params: { conferenceId },
-            query: { limit: 100, ...(cursor ? { cursor } : {}) },
-          }),
-          200,
-          "We couldn't load the invitations.",
-        ),
-      ).catch(() => [] as Invitation[]),
-    ]);
-    return { members, invited: invited.filter((row) => invitationState(row) === 'WAITING') };
-  }, [conferenceId]);
+        // People who were invited and have not answered yet are shown too.
+        everyPage<Invitation>(async (cursor) =>
+          expectStatus(
+            await api.review.listInvitations({
+              params: { conferenceId },
+              query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+            }),
+            200,
+            "We couldn't load the invitations.",
+          ),
+        ).catch(() => [] as Invitation[]),
+      ]);
+      return { members, invited: invited.filter((row) => invitationState(row) === 'WAITING') };
+    },
+    [conferenceId],
+    { remember: 'people-members' },
+  );
 
   type Row =
     | { key: string; kind: 'member'; member: Member; name: string; email: string; roles: string[] }
