@@ -28,6 +28,8 @@ The ports differ from the main checkout (web on 3000, API on 3001, Postgres on 5
 
 Stop with `Ctrl+C`. The database keeps running; stop it with `pnpm redesign:db stop`.
 
+The web app runs under Turbopack (`next dev --turbopack`). A screen is compiled the first time it is opened after a start, which takes about a second; after that it opens at once. A production build (`pnpm --filter @openconferences/web-v2 build`) lists every screen inside a conference as static: each is built once per address and served from the cache, not rendered on the server for every click.
+
 ### What you need installed
 
 - Node 22 and pnpm 9 (`corepack enable`).
