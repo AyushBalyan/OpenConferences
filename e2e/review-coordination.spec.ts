@@ -265,7 +265,7 @@ async function mockApi(
         assignment: { ...data.data[0]!.assignments[0]!, ...input },
         message: 'Reviewer assigned successfully',
       };
-    } else if (endpoint.endsWith('/review-coordination')) {
+    } else if (/\/review-coordination(\/summary)?$/.test(endpoint)) {
       if (options.ledgerFails) {
         status = 500;
         body = { detail: 'Unavailable' };
@@ -284,7 +284,7 @@ async function mockApi(
       }
     } else if (endpoint === `/conferences/${conferenceId}`) body = conference;
     else if (endpoint === '/conferences') body = { data: [conference], nextCursor: null };
-    else if (endpoint.endsWith('/papers'))
+    else if (endpoint.endsWith('/papers') || endpoint.endsWith('/paper-summaries'))
       body = {
         data: [
           {

@@ -3,6 +3,9 @@ export function apiCorsOptions(origins: string[]) {
   return {
     origin: origins,
     credentials: true,
+    // Browsers may remember the answer to a permission check for ten minutes,
+    // so a save does not ask again each time.
+    maxAge: 600,
     allowedHeaders: [
       'Content-Type',
       'Authorization',

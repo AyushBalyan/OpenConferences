@@ -111,6 +111,16 @@ export class ReviewController {
     }));
   }
 
+  @TsRestHandler(reviewContract.getCoordinationSummary)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  getCoordinationSummary(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.getCoordinationSummary, async ({ params }) => ({
+      status: 200 as const,
+      body: await this.coordination.summary(user.id, params.conferenceId, roles),
+    }));
+  }
+
   @TsRestHandler(reviewContract.interveneAssignment)
   @RequireReviewCoordination()
   @RequireMembership()

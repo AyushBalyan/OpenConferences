@@ -71,7 +71,8 @@ export function Overview() {
     const params = { conferenceId: conference.id };
     const [phases, workspace, figures] = await Promise.all([
       api.conferences.getPhases({ params: { id: conference.id } }),
-      api.review.getCoordination({ params, query: { limit: 1 } }),
+      // The counts only: the ledger itself is read by Reviews and Decisions.
+      api.review.getCoordinationSummary({ params }),
       api.analytics.getReviewFigures({ params }),
     ]);
     return {

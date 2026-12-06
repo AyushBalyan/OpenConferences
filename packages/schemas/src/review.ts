@@ -900,6 +900,16 @@ export const reviewCoordinationSchema = z.object({
   }),
 });
 export type ReviewCoordinationDto = z.infer<typeof reviewCoordinationSchema>;
+/**
+ * The counts and deadlines of the coordination ledger without its rows. The
+ * overview shows only these; the ledger itself is several hundred kilobytes.
+ */
+export const reviewCoordinationSummarySchema = reviewCoordinationSchema.pick({
+  observedAt: true,
+  summary: true,
+  deadlines: true,
+});
+export type ReviewCoordinationSummaryDto = z.infer<typeof reviewCoordinationSummarySchema>;
 
 /**
  * The one meaning of "overdue" for a review: past its date, not sent, and its

@@ -13,8 +13,15 @@ export const queryBooleanSchema = z
     return Boolean(value);
   });
 
+/**
+ * The most rows one page of a list may hold. A screen that needs a whole list
+ * asks for it in pages of this size, so a conference of a few hundred papers
+ * comes in one request and not several in a row.
+ */
+export const MAX_PAGE_LIMIT = 500;
+
 export const cursorPaginationQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).optional(),
   cursor: z.string().uuid().optional(),
 });
 

@@ -317,7 +317,10 @@ export const botAnalyticsOverviewSchema = conferenceAnalyticsOverviewSchema.part
   revenueByAudience: true,
   currencyReports: true,
 });
-export const botRegistrationQuerySchema = registrationListQuerySchema.strict();
+// The bot API keeps its own page limit; the larger pages are for the web app's own lists.
+export const botRegistrationQuerySchema = registrationListQuerySchema
+  .extend({ limit: z.coerce.number().int().min(1).max(100).optional() })
+  .strict();
 export const botRegistrationListSchema = registrationListSchema;
 export type BotAnalyticsOverview = z.infer<typeof botAnalyticsOverviewSchema>;
 export type BotRegistrationQuery = z.infer<typeof botRegistrationQuerySchema>;

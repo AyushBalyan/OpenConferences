@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { clearApiMemo } from '@/lib/api-memo';
 import {
   fetchConference,
   fetchPaper,
@@ -261,45 +262,50 @@ function SubmissionDetail() {
 
   const load = useCallback(async () => {
     const warnings: string[] = [];
-    const submission = await fetchPaper(conferenceId, paperId);
-    setPaper(submission);
+    // The five requests do not depend on each other, so they go out together.
+    const [submission, reviewData, rebuttal, paperDecision, conference] = await Promise.allSettled([
+      fetchPaper(conferenceId, paperId),
+      fetchAllPaperReviews(conferenceId, paperId, selectedRound),
+      fetchRebuttal(conferenceId, paperId, selectedRound),
+      fetchPaperDecision(conferenceId, paperId),
+      fetchConference(conferenceId),
+    ]);
+    // Without the paper there is no page to show, so nothing else is applied.
+    if (submission.status === 'rejected') throw submission.reason;
+    setPaper(submission.value);
 
-    try {
-      const reviewData = await fetchAllPaperReviews(conferenceId, paperId, selectedRound);
-      setReviews(reviewData.data);
-      setReviewStage(reviewData.reviewStage);
-    } catch {
+    if (reviewData.status === 'fulfilled') {
+      setReviews(reviewData.value.data);
+      setReviewStage(reviewData.value.reviewStage);
+    } else {
       warnings.push('Reviews could not be loaded.');
       setReviews([]);
       setReviewStage(undefined);
     }
 
-    try {
-      const rebuttal = await fetchRebuttal(conferenceId, paperId, selectedRound);
-      if (rebuttal && !rebuttalDirtyRef.current) {
-        setRebuttalBody(rebuttal.body);
-        setRebuttalVersion(rebuttal.version);
+    if (rebuttal.status === 'fulfilled') {
+      if (rebuttal.value && !rebuttalDirtyRef.current) {
+        setRebuttalBody(rebuttal.value.body);
+        setRebuttalVersion(rebuttal.value.version);
         setHasRebuttal(true);
       } else if (!rebuttalDirtyRef.current) {
         setHasRebuttal(false);
       }
-    } catch {
-      warnings.push('Your rebuttal could not be loaded. Editing is unavailable until it loads.');
+    } else {
       // Keep the local response intact when a refresh fails.
+      warnings.push('Your rebuttal could not be loaded. Editing is unavailable until it loads.');
     }
 
-    try {
-      const paperDecision = await fetchPaperDecision(conferenceId, paperId);
-      setDecision(paperDecision);
-    } catch {
+    if (paperDecision.status === 'fulfilled') {
+      setDecision(paperDecision.value);
+    } else {
       warnings.push('The decision could not be loaded.');
       setDecision(null);
     }
 
-    try {
-      const conference = await fetchConference(conferenceId);
-      setCameraReadyDueAt(conference.cameraReadyDueAt ?? null);
-    } catch {
+    if (conference.status === 'fulfilled') {
+      setCameraReadyDueAt(conference.value.cameraReadyDueAt ?? null);
+    } else {
       warnings.push('Conference deadlines could not be loaded.');
       setCameraReadyDueAt(null);
     }
@@ -775,9 +781,10 @@ function SubmissionDetail() {
               size="sm"
               variant="outline"
               disabled={rebuttalDirty || busy}
-              onClick={() =>
-                void load().catch(() => setActionError('Refresh failed. Please try again.'))
-              }
+              onClick={() => {
+                clearApiMemo();
+                void load().catch(() => setActionError('Refresh failed. Please try again.'));
+              }}
             >
               Retry loading
             </Button>

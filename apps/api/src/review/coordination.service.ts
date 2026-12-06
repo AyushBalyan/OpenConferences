@@ -21,6 +21,7 @@ import {
   type CoordinationQuery,
   type AssignmentInterventionInput,
   type ReviewCoordinationDto,
+  type ReviewCoordinationSummaryDto,
 } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
@@ -42,6 +43,91 @@ type InterventionOutcome = {
   newAssignment: ReviewerAssignment | null;
   newReviewer: { name: string; email: string } | null;
 };
+
+/** What the coordination queues need to know about one review cycle of one paper. */
+type CycleFactsInput = {
+  paperStatus: string;
+  isCurrentCycle: boolean;
+  /** Undefined for a paper that has no review cycle yet. */
+  cycle:
+    | {
+        reviewDueAt: Date | null;
+        reviewsReleasedAt: Date | null;
+        decisions: unknown[];
+        assignments: {
+          status: string;
+          createdAt: Date;
+          dueAt?: Date | null;
+          declinedAt?: Date | null;
+          review: { submittedAt: Date | null } | null;
+        }[];
+      }
+    | undefined;
+  /** When the conference's review phase closes. */
+  conferenceReviewDueAt: Date | null | undefined;
+  minimumReviews: number;
+  now: Date;
+};
+
+/**
+ * The rules behind the ledger's flags and the overview's counts, in one place
+ * so that both are always worked out the same way. `assignments` is in the
+ * order of `cycle.assignments`.
+ */
+export function cycleFacts({
+  paperStatus,
+  isCurrentCycle,
+  cycle,
+  conferenceReviewDueAt,
+  minimumReviews,
+  now,
+}: CycleFactsInput) {
+  const underReview = paperStatus === 'SUBMITTED' || paperStatus === 'UNDER_REVIEW';
+  const canIntervene =
+    isCurrentCycle && underReview && !cycle?.reviewsReleasedAt && !cycle?.decisions.length;
+  const assignments = (cycle?.assignments ?? []).map((a) => {
+    const dueAt = effectiveReviewDeadline(a, cycle?.reviewDueAt, conferenceReviewDueAt);
+    const reviewProgress = a.review?.submittedAt
+      ? ('SUBMITTED' as const)
+      : a.review
+        ? ('DRAFT' as const)
+        : ('NOT_STARTED' as const);
+    return {
+      status: a.status,
+      dueAt,
+      reviewProgress,
+      overdue: isReviewOverdue(
+        {
+          active: ['ASSIGNED', 'ACCEPTED'].includes(a.status),
+          submitted: reviewProgress === 'SUBMITTED',
+          cycleOpen: canIntervene,
+          dueAt,
+        },
+        now,
+      ),
+      // A reviewer's own "I cannot review this", not a paper's withdrawal.
+      declined: a.status === 'DECLINED' && Boolean(a.declinedAt),
+    };
+  });
+  const active = assignments.filter((a) => !['DECLINED', 'REPLACED'].includes(a.status));
+  const submittedReviewCount = active.filter((a) => a.reviewProgress === 'SUBMITTED').length;
+  return {
+    canIntervene,
+    assignments,
+    activeAssignmentCount: active.length,
+    submittedReviewCount,
+    readyForDecision: Boolean(
+      isCurrentCycle &&
+      cycle &&
+      !cycle.decisions.length &&
+      submittedReviewCount >= minimumReviews &&
+      underReview,
+    ),
+    needsReviewers: canIntervene && active.length < minimumReviews,
+    overdueReviewCount: assignments.filter((a) => a.overdue).length,
+    declinedCount: isCurrentCycle ? assignments.filter((a) => a.declined).length : 0,
+  };
+}
 
 @Injectable()
 export class ReviewCoordinationService {
@@ -118,22 +204,17 @@ export class ReviewCoordinationService {
               hasNewerCycle: false,
             })
           : ('SUBMITTED' as const);
-        const canIntervene =
-          isCurrentCycle &&
-          (paper.status === 'SUBMITTED' || paper.status === 'UNDER_REVIEW') &&
-          !cycle?.reviewsReleasedAt &&
-          !cycle?.decisions.length;
-        const assignments = (cycle?.assignments ?? []).map((a) => {
-          const dueAt = effectiveReviewDeadline(
-            a,
-            cycle?.reviewDueAt,
-            phaseClosesAt(conference, 'REVIEW'),
-          );
-          const reviewProgress = a.review?.submittedAt
-            ? ('SUBMITTED' as const)
-            : a.review
-              ? ('DRAFT' as const)
-              : ('NOT_STARTED' as const);
+        const facts = cycleFacts({
+          paperStatus: paper.status,
+          isCurrentCycle,
+          cycle,
+          conferenceReviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+          minimumReviews,
+          now,
+        });
+        const { canIntervene, submittedReviewCount, readyForDecision } = facts;
+        const assignments = (cycle?.assignments ?? []).map((a, index) => {
+          const { dueAt, reviewProgress, overdue } = facts.assignments[index]!;
           return {
             id: a.id,
             organizationId: a.organizationId,
@@ -152,30 +233,9 @@ export class ReviewCoordinationService {
             reviewerName: a.reviewer.name,
             reviewerEmail: a.reviewer.email,
             reviewProgress,
-            overdue: isReviewOverdue(
-              {
-                active: ['ASSIGNED', 'ACCEPTED'].includes(a.status),
-                submitted: reviewProgress === 'SUBMITTED',
-                cycleOpen: canIntervene,
-                dueAt,
-              },
-              now,
-            ),
+            overdue,
           };
         });
-        const activeAssignments = assignments.filter(
-          (a) => !['DECLINED', 'REPLACED'].includes(a.status),
-        );
-        const submittedReviewCount = activeAssignments.filter(
-          (a) => a.reviewProgress === 'SUBMITTED',
-        ).length;
-        const readyForDecision = Boolean(
-          isCurrentCycle &&
-          cycle &&
-          !cycle.decisions.length &&
-          submittedReviewCount >= minimumReviews &&
-          (paper.status === 'SUBMITTED' || paper.status === 'UNDER_REVIEW'),
-        );
         return {
           isCurrentCycle,
           paperId: paper.id,
@@ -190,7 +250,7 @@ export class ReviewCoordinationService {
           cycleVersion: cycle?.version ?? null,
           roundNumber: cycle?.roundNumber ?? null,
           reviewStage,
-          assignmentCount: activeAssignments.length,
+          assignmentCount: facts.activeAssignmentCount,
           submittedReviewCount,
           reviewsReleasedAt: cycle?.reviewsReleasedAt?.toISOString() ?? null,
           reviewDueAt:
@@ -204,13 +264,11 @@ export class ReviewCoordinationService {
             ),
           ),
           readyForDecision,
-          needsReviewers: canIntervene && activeAssignments.length < minimumReviews,
-          overdueReviewCount: assignments.filter((a) => a.overdue).length,
+          needsReviewers: facts.needsReviewers,
+          overdueReviewCount: facts.overdueReviewCount,
           paperKeywords: paper.keywords,
           // A reviewer's own "I cannot review this", not a paper's withdrawal.
-          declinedCount: isCurrentCycle
-            ? assignments.filter((a) => a.status === 'DECLINED' && a.declinedAt).length
-            : 0,
+          declinedCount: facts.declinedCount,
         };
       }),
     );
@@ -253,6 +311,86 @@ export class ReviewCoordinationService {
         readyForDecision: data.filter((p) => p.readyForDecision).length,
         pendingInvitations,
         declinedPapers: data.filter((p) => p.declinedCount > 0).length,
+      },
+      deadlines: {
+        reviewDueAt: phaseClosesAt(conference, 'REVIEW')?.toISOString() ?? null,
+        rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE')?.toISOString() ?? null,
+      },
+    };
+  }
+
+  /**
+   * The ledger's counts and deadlines without its rows, for an overview. It
+   * reads only what the counts depend on (each paper's status and its current
+   * cycle's assignments) and applies the same rules as the ledger, through
+   * `cycleFacts`, so the two cannot disagree.
+   */
+  async summary(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+  ): Promise<ReviewCoordinationSummaryDto> {
+    this.assertChair(roles);
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const now = new Date();
+    const minimumReviews = minimumReviewsFor(conference);
+    const tenant = { userId, conferenceId, organizationId: conference.organizationId };
+    const { papers, pendingInvitations } = await withTenantContext(tenant, async (tx) => {
+      const papers = await tx.paper.findMany({
+        where: {
+          conferenceId,
+          status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'DECISION_MADE', 'CAMERA_READY'] },
+        },
+        select: {
+          status: true,
+          reviewRounds: {
+            orderBy: { roundNumber: 'desc' },
+            // Only the current cycle counts towards any of the queues.
+            take: 1,
+            select: {
+              reviewDueAt: true,
+              reviewsReleasedAt: true,
+              decisions: { select: { outcome: true }, take: 1 },
+              assignments: {
+                select: {
+                  status: true,
+                  createdAt: true,
+                  dueAt: true,
+                  declinedAt: true,
+                  review: { select: { submittedAt: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      // Everyone who runs reviews may invite reviewers (decision D22).
+      const pendingInvitations = canCoordinateReview(roles)
+        ? await tx.reviewerInvitation.count({
+            where: { conferenceId, status: 'PENDING', revokedAt: null, expiresAt: { gt: now } },
+          })
+        : null;
+      return { papers, pendingInvitations };
+    });
+    const current = papers.map((paper) =>
+      cycleFacts({
+        paperStatus: paper.status,
+        isCurrentCycle: true,
+        cycle: paper.reviewRounds[0],
+        conferenceReviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+        minimumReviews,
+        now,
+      }),
+    );
+    return {
+      observedAt: now.toISOString(),
+      summary: {
+        needsReviewers: current.filter((p) => p.needsReviewers).length,
+        overdueReviews: current.reduce((sum, p) => sum + p.overdueReviewCount, 0),
+        overduePapers: current.filter((p) => p.overdueReviewCount > 0).length,
+        readyForDecision: current.filter((p) => p.readyForDecision).length,
+        pendingInvitations,
+        declinedPapers: current.filter((p) => p.declinedCount > 0).length,
       },
       deadlines: {
         reviewDueAt: phaseClosesAt(conference, 'REVIEW')?.toISOString() ?? null,

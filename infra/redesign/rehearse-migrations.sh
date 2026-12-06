@@ -18,8 +18,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HERE="$ROOT/infra/redesign/rehearsal"
-# The last migration that exists on `main`. Everything after it is redesign work.
+# The last migration `main` had when the redesign branched. Everything after it
+# is redesign work, except the migrations listed next.
 BASELINE=20261123090000_bot_registration_finance_scopes
+# Migrations added on `main` since, and merged in. Production already has them,
+# although their names sort after the redesign's own, so at cutover the
+# redesign's migrations are applied on top of them. Add each new one here when
+# `main` is merged into `redesign`.
+ALSO_ON_MAIN=" 20261205090000_rls_checked_once_per_statement 20261205160000_notification_logs_template_index "
 DB=migration_rehearsal
 
 if [ -z "${REHEARSAL_SERVER:-}" ]; then
@@ -79,7 +85,7 @@ cp "$ROOT/packages/db/prisma/migrations/migration_lock.toml" "$WORK/migrations/"
 after=0
 for dir in "$ROOT"/packages/db/prisma/migrations/*/; do
   name="$(basename "$dir")"
-  if [[ "$name" < "$BASELINE" || "$name" == "$BASELINE" ]]; then
+  if [[ "$name" < "$BASELINE" || "$name" == "$BASELINE" || "$ALSO_ON_MAIN" == *" $name "* ]]; then
     cp -R "$dir" "$WORK/migrations/$name"
   else
     after=$((after + 1))

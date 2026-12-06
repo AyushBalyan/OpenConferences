@@ -150,6 +150,30 @@ export const paperListSchema = z.object({
   nextCursor: z.string().uuid().nullable(),
 });
 
+/**
+ * The few fields a list of every paper needs. The full paper carries its
+ * abstract, authors, versions and files, which made a list of a few hundred
+ * papers a quarter of a megabyte even when compressed.
+ */
+export const paperSummarySchema = z.object({
+  id: z.string().uuid(),
+  trackId: z.string().uuid(),
+  title: z.string(),
+  status: paperStatusSchema,
+  submissionNumber: z.string().nullable(),
+  submittedAt: z.string().datetime().nullable(),
+  version: z.number().int(),
+});
+
+export type PaperSummaryDto = z.infer<typeof paperSummarySchema>;
+
+export const paperSummaryListSchema = z.object({
+  data: z.array(paperSummarySchema),
+  nextCursor: z.string().uuid().nullable(),
+});
+
+export type PaperSummaryListDto = z.infer<typeof paperSummaryListSchema>;
+
 export const paperListQuerySchema = cursorPaginationQuerySchema.extend({
   mine: queryBooleanSchema,
   status: paperStatusSchema.optional(),

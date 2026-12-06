@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { fetchPaper, fetchPaperReviews, fetchRebuttal } from '@/lib/api-client';
+import { fetchAllPaperReviews, fetchPaper, fetchRebuttal } from '@/lib/api-client';
 import { useConferenceWorkspace } from '@/components/dashboard/conference-workspace';
 import { RECOMMENDATION_OPTIONS, recommendationLabel, type ReviewDto } from '@/lib/review-types';
 
@@ -195,16 +195,12 @@ export function ReviewDossier({
     setResponse(null);
     setRevisionResponse(null);
     async function load() {
-      const rows: ReviewDto[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await fetchPaperReviews(conferenceId, paperId, roundId, cursor);
-        if (cancelled) return;
-        rows.push(...page.data);
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor);
-      const rebuttal = await fetchRebuttal(conferenceId, paperId, roundId);
-      const paper = await fetchPaper(conferenceId, paperId).catch(() => null);
+      const [reviewList, rebuttal, paper] = await Promise.all([
+        fetchAllPaperReviews(conferenceId, paperId, roundId),
+        fetchRebuttal(conferenceId, paperId, roundId),
+        fetchPaper(conferenceId, paperId).catch(() => null),
+      ]);
+      const rows: ReviewDto[] = reviewList.data;
       if (!cancelled) {
         setReviews(rows);
         setResponse(rebuttal?.body ?? null);
