@@ -1088,6 +1088,7 @@ model NotificationLog {
   organization Organization? @relation(fields: [organizationId], references: [id])
 
   @@index([conferenceId, createdAt])
+  @@index([conferenceId, templateKey, createdAt, id])
   @@index([status])
   @@index([toEmail])
   @@map("notification_logs")

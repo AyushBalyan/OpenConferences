@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import {
   fetchDecisions,
   fetchReviewCoordination,
-  fetchAllPapers,
+  fetchAllPaperSummaries,
   fetchReviewProgress,
   fetchReviewRounds,
 } from '@/lib/api-client';
@@ -156,7 +156,7 @@ export function DecisionsWorkspaceProvider({
   const refresh = useCallback(async () => {
     const [roundList, paperList, progress, decisionList, coordination] = await Promise.all([
       fetchReviewRounds(conferenceId),
-      fetchAllPapers(conferenceId),
+      fetchAllPaperSummaries(conferenceId),
       fetchReviewProgress(conferenceId),
       fetchDecisions(conferenceId),
       fetchReviewCoordination(conferenceId).catch(() => null),

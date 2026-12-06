@@ -36,6 +36,7 @@ import type {
   RoleKind as SchemaRoleKind,
 } from '@openconferences/schemas';
 import { assertScope } from '../common/scope/assert-scope';
+import { rememberedConference } from '../common/request-context';
 import { AuditService } from '../audit/audit.service';
 import { LifecycleService } from './lifecycle.service';
 import { mapConference, mapConferenceConfiguration, parseOptionalDate } from './tenancy.mapper';
@@ -177,6 +178,10 @@ export class ConferenceService {
     conferenceId: string,
     _userRoles: RoleKind[],
   ): Promise<Conference & Pick<ConferenceRecord, 'phases'>> {
+    // The permission guard has usually just read this row, phases included, under this same context.
+    const remembered = rememberedConference(userId, conferenceId);
+    if (remembered) return remembered;
+
     const conference = await withTenantContext(
       {
         userId,

@@ -1,5 +1,6 @@
 import { initClient } from '@ts-rest/core';
 import { apiContract } from '@openconferences/contracts';
+import { memoApi } from '@/lib/api-memo';
 import { paperHasCleanDownload } from '@/lib/submission-types';
 import { MFA_REQUIRED_DETAIL, MfaRequiredError } from '@/lib/mfa-errors';
 
@@ -10,7 +11,9 @@ export type PaginatedResult<T> = {
   nextCursor: string | null;
 };
 
-export const PAGE_SIZE = 100;
+// The API accepts pages of up to 500 rows (MAX_PAGE_LIMIT in the schemas package), so
+// almost every list arrives in one request. Larger lists still follow the cursor.
+export const PAGE_SIZE = 500;
 const MAX_PAGES = 50;
 
 export class ApiProblemError extends Error {
@@ -46,6 +49,8 @@ export const apiClient = initClient(apiContract, {
   baseUrl,
   baseHeaders: {},
   credentials: 'include',
+  // Remembers a short list of read requests for 30 seconds; see api-memo.ts.
+  api: memoApi,
 });
 
 export async function fetchHealthz() {
@@ -232,6 +237,21 @@ export async function fetchAllPapers(
     const result = await apiClient.submission.listPapers({
       params: { conferenceId },
       query: { ...page, ...query },
+    });
+    if (result.status !== 200) throw new Error('Failed to load submissions');
+    return result.body;
+  });
+}
+
+/**
+ * Every paper of a conference with only its id, title, number, status and
+ * version. For screens that list every paper; the full list is many times larger.
+ */
+export async function fetchAllPaperSummaries(conferenceId: string) {
+  return fetchAllPages(async (page) => {
+    const result = await apiClient.submission.listPaperSummaries({
+      params: { conferenceId },
+      query: page,
     });
     if (result.status !== 200) throw new Error('Failed to load submissions');
     return result.body;
@@ -1659,6 +1679,13 @@ export async function fetchOutreachSender(conferenceId: string) {
 
 export async function fetchReviewCoordination(conferenceId: string) {
   const result = await apiClient.review.getCoordination({ params: { conferenceId } });
+  if (result.status === 200) return result.body;
+  throw new Error('Failed to load review coordination. Refresh and try again.');
+}
+
+/** The ledger's counts and deadlines without its rows: what the overview shows. */
+export async function fetchReviewCoordinationSummary(conferenceId: string) {
+  const result = await apiClient.review.getCoordinationSummary({ params: { conferenceId } });
   if (result.status === 200) return result.body;
   throw new Error('Failed to load review coordination. Refresh and try again.');
 }

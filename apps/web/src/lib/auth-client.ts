@@ -2,6 +2,7 @@
 
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, twoFactorClient } from 'better-auth/client/plugins';
+import { clearApiMemo } from '@/lib/api-memo';
 
 const apiOrigin =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ?? 'http://localhost:3001';
@@ -34,6 +35,9 @@ const dedupedFetch: typeof fetch = (input, init) => {
   const isGetSession = method === 'GET' && url.includes('/get-session');
 
   if (!isGetSession) {
+    // Signing in, signing out and every other change to the account: what was
+    // remembered may belong to someone else or to an older set of permissions.
+    if (method !== 'GET') clearApiMemo();
     return fetch(input, init);
   }
 

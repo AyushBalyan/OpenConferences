@@ -262,7 +262,7 @@ async function mockApi(
       };
     else if (endpoint === '/conferences') body = { data: [conference], nextCursor: null };
     else if (endpoint === `/conferences/${conferenceId}`) body = conference;
-    else if (endpoint.endsWith('/review-coordination')) {
+    else if (/\/review-coordination(\/summary)?$/.test(endpoint)) {
       if (options.failReleaseStatus) status = 500;
       body = {
         data: rounds.map((round, index) => ({
@@ -306,7 +306,7 @@ async function mockApi(
         nextCursor: null,
       };
       if (options.failLogs) status = 500;
-    } else if (endpoint.endsWith('/papers')) {
+    } else if (endpoint.endsWith('/papers') || endpoint.endsWith('/paper-summaries')) {
       const offset = Number(url.searchParams.get('cursor') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 100);
       body = {
@@ -819,6 +819,8 @@ test('recorded decisions allow releasing feedback and warn before sending', asyn
   await mockApi(page);
   await page.goto(`${path}/recorded`);
   await expect(page.getByRole('button', { name: 'Release reviews', exact: true })).toHaveCount(0);
+  // The rows arrive after the page does; `.all()` does not wait for them.
+  await expect(page.getByRole('button', { name: /^Details for/ }).first()).toBeVisible();
   for (const button of await page.getByRole('button', { name: /^Details for/ }).all())
     await button.click();
   await expect(page.getByRole('button', { name: 'Release reviews', exact: true })).toHaveCount(2);

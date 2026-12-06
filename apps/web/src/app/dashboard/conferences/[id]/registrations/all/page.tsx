@@ -25,6 +25,7 @@ import { useToast } from '@/components/ui/toast';
 import { useCursorList } from '@/hooks/dashboard/use-cursor-list';
 import { useIsDesktop } from '@/hooks/dashboard/use-is-desktop';
 import {
+  PAGE_SIZE,
   extendEarlyBird,
   fetchRegistrations,
   type RegistrationListStatusFilter,
@@ -231,7 +232,7 @@ export default function RegistrationsAllPage() {
       let cursor: string | undefined;
       do {
         const page = await fetchRegistrations(conferenceId, {
-          limit: 100,
+          limit: PAGE_SIZE,
           ...filters(),
           ...(cursor ? { cursor } : {}),
         });

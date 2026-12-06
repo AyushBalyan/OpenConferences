@@ -24,6 +24,7 @@ import {
   DataTableHeader,
   DataTableRow,
 } from '@/components/dashboard/data-table';
+import { clearApiMemo } from '@/lib/api-memo';
 import {
   fetchReviewerOverview,
   previewReviewerDigest,
@@ -345,7 +346,11 @@ export function ReviewerOverviewTab({ conferenceId }: { conferenceId: string }) 
           <Button
             variant="outline"
             disabled={busy || loading}
-            onClick={() => setRevision((r) => r + 1)}
+            onClick={() => {
+              // Refresh means fresh: nothing remembered is reused.
+              clearApiMemo();
+              setRevision((r) => r + 1);
+            }}
           >
             Refresh
           </Button>

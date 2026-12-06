@@ -4,6 +4,7 @@ import { assertLocalDatabaseUrlIfSet } from '@openconferences/config/local-only'
 // Redesign guard: nothing that loads the database client (API, worker, seed,
 // one-off scripts) may be pointed at a non-local database.
 assertLocalDatabaseUrlIfSet(process.env.DATABASE_URL);
+import { currentRequestMetrics } from './request-metrics.js';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -35,21 +36,12 @@ type TransactionClient = Omit<
 async function applyTenantGucs(tx: TransactionClient, ctx: TenantContext): Promise<void> {
   // Transaction-local context only — no app.bypass_rls escape hatch.
   // Policies bind membership plus optional/required route tenant IDs.
-  const statements: Prisma.Sql[] = [
-    ctx.userId
-      ? Prisma.sql`SELECT set_config('app.current_user_id', ${ctx.userId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_user_id', '', true)`,
-    ctx.organizationId
-      ? Prisma.sql`SELECT set_config('app.current_org_id', ${ctx.organizationId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_org_id', '', true)`,
-    ctx.conferenceId
-      ? Prisma.sql`SELECT set_config('app.current_conference_id', ${ctx.conferenceId}, true)`
-      : Prisma.sql`SELECT set_config('app.current_conference_id', '', true)`,
-  ];
-
-  for (const statement of statements) {
-    await tx.$executeRaw(statement);
-  }
+  // One statement, so the three settings cost one round trip, not three.
+  await tx.$executeRaw(Prisma.sql`
+    SELECT set_config('app.current_user_id', ${ctx.userId ?? ''}, true),
+           set_config('app.current_org_id', ${ctx.organizationId ?? ''}, true),
+           set_config('app.current_conference_id', ${ctx.conferenceId ?? ''}, true)
+  `);
 }
 
 /**
@@ -105,17 +97,32 @@ export async function withTenantContext<T>(
     readOnly?: boolean;
   },
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    if (options?.readOnly) {
-      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      await tx.$executeRaw`SET LOCAL statement_timeout = '3s'`;
-    }
-    await applyTenantGucs(tx, ctx);
-    return fn(tx);
-  }, options);
+  // Timings for the request's Server-Timing header. Nothing about the queries is recorded.
+  const metrics = currentRequestMetrics();
+  const asked = metrics ? performance.now() : 0;
+  let began = 0;
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (metrics) {
+        began = performance.now();
+        metrics.transactions += 1;
+        metrics.waitMs += began - asked;
+      }
+      if (options?.readOnly) {
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+        await tx.$executeRaw`SET LOCAL statement_timeout = '3s'`;
+      }
+      await applyTenantGucs(tx, ctx);
+      return fn(tx);
+    }, options);
+  } finally {
+    if (metrics && began) metrics.dbMs += performance.now() - began;
+  }
 }
 
 export { PrismaClient, Prisma };
+export { currentRequestMetrics, runWithRequestMetrics } from './request-metrics.js';
+export type { RequestMetrics } from './request-metrics.js';
 export { generateId } from './id.js';
 export {
   conferenceRuntimeFrom,

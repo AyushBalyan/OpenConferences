@@ -291,6 +291,28 @@ describe('chair review interventions', () => {
 });
 
 describe('conference coordination snapshot', () => {
+  /** The overview's summary is worked out by its own query; it must give the ledger's numbers. */
+  async function expectSummaryToMatch(
+    ledger: Awaited<ReturnType<ReturnType<typeof service>['snapshot']>>,
+    userId: string,
+    roles: Parameters<ReturnType<typeof service>['summary']>[2],
+  ) {
+    const summary = await service().summary(userId, 'conf', roles);
+    expect(Object.keys(summary).sort()).toEqual(['deadlines', 'observedAt', 'summary']);
+    expect(summary.summary).toEqual(ledger.summary);
+    expect(summary.deadlines).toEqual(ledger.deadlines);
+  }
+
+  it('refuses the summary to reviewers and authors before reading anything', async () => {
+    await expect(service().summary('reviewer', 'conf', ['REVIEWER'])).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(service().summary('author', 'conf', ['AUTHOR'])).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(mocks.papers).not.toHaveBeenCalled();
+  });
+
   it.each(['MINOR_REVISION', 'MAJOR_REVISION', 'ACCEPT', 'REJECT'])(
     'allows release of hidden submitted feedback in current and historical %s cycles',
     async (outcome) => {
@@ -333,6 +355,7 @@ describe('conference coordination snapshot', () => {
       ]);
       const result = await service().snapshot('chair', 'conf', ['CHAIR']);
       expect(result.data.map((row) => row.canReleaseReviews)).toEqual([true, true, false, false]);
+      await expectSummaryToMatch(result, 'chair', ['CHAIR']);
       expect(result.data.every((row) => !row.canIntervene)).toBe(true);
       expect(result.data.every((row) => !row.readyForDecision)).toBe(true);
     },
@@ -388,6 +411,7 @@ describe('conference coordination snapshot', () => {
     ]);
     const result = await service().snapshot('chair', 'conf', ['CHAIR']);
     expect(result.data).toHaveLength(3);
+    await expectSummaryToMatch(result, 'chair', ['CHAIR']);
     expect(result.summary).toEqual({
       needsReviewers: 2,
       overdueReviews: 1,
@@ -450,6 +474,7 @@ describe('conference coordination snapshot', () => {
       },
     ]);
     const result = await service().snapshot('organizer', 'conf', ['ORGANIZER']);
+    await expectSummaryToMatch(result, 'organizer', ['ORGANIZER']);
     expect(result.summary).toMatchObject({
       readyForDecision: 1,
       needsReviewers: 0,

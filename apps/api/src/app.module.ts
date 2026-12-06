@@ -23,6 +23,8 @@ import { MessagingModule } from './messaging/messaging.module';
 import { OutreachModule } from './outreach/outreach.module';
 import { TurnstileModule } from './turnstile/turnstile.module';
 import { PayloadComplexityMiddleware } from './common/middleware/payload-complexity.middleware';
+import { RequestContextMiddleware } from './common/request-context';
+import { ServerTimingMiddleware } from './common/server-timing';
 import { AuthRateLimitMiddleware } from './common/middleware/auth-rate-limit.middleware';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from './common/filters/problem-exception.filter';
@@ -82,6 +84,14 @@ const config = getConfig();
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(PayloadComplexityMiddleware, AuthRateLimitMiddleware).forRoutes('*');
+    consumer
+      // Timing first, so what it reports covers the rest of the request.
+      .apply(
+        ServerTimingMiddleware,
+        RequestContextMiddleware,
+        PayloadComplexityMiddleware,
+        AuthRateLimitMiddleware,
+      )
+      .forRoutes('*');
   }
 }
