@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Conference, ConferenceStatus, RoleKind } from '@openconferences/db';
+import type { Conference, ConferenceStatus, Prisma, RoleKind } from '@openconferences/db';
 import { generateId, withTenantContext } from '@openconferences/db';
 import type {
   CreateConferenceInput,
@@ -15,6 +15,7 @@ import type {
 } from '@openconferences/schemas';
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
+import { conferenceRegistrationDeadline } from '../billing/fee-resolver';
 import { LifecycleService } from './lifecycle.service';
 import { mapConference, parseOptionalDate } from './tenancy.mapper';
 import { maxRoleRank } from './role-hierarchy';
@@ -314,14 +315,15 @@ export class ConferenceService {
     if (opens && closes && opens >= closes)
       throw new ConflictException('CFP opens must be before CFP closes');
 
+    let syncedRegistrations = 0;
     const updated = await withTenantContext(
       {
         userId: actorUserId,
         organizationId: conference.organizationId,
         conferenceId,
       },
-      async (tx) =>
-        tx.conference.update({
+      async (tx) => {
+        const next = await tx.conference.update({
           where: { id: conferenceId },
           data: {
             ...(input.invitationLifetimeDays !== undefined
@@ -359,8 +361,31 @@ export class ConferenceService {
               : {}),
             version: { increment: 1 },
           },
-        }),
+        });
+        if (input.registrationDueAt !== undefined || input.feeSchedule !== undefined) {
+          syncedRegistrations = await this.syncOpenRegistrationDeadlines(tx, conference, next);
+        }
+        return next;
+      },
     );
+
+    if (syncedRegistrations > 0) {
+      await this.audit.log({
+        actorUserId,
+        organizationId: conference.organizationId,
+        conferenceId,
+        action: 'registration.deadlines_synced',
+        entity: 'conference',
+        entityId: conferenceId,
+        diff: {
+          deadlineAt: conferenceRegistrationDeadline(
+            updated.feeSchedule,
+            updated.registrationDueAt,
+          )?.toISOString(),
+          registrations: syncedRegistrations,
+        },
+      });
+    }
 
     const derivedStatus = this.lifecycle.deriveStatus(updated);
     if (derivedStatus !== updated.status) {
@@ -385,6 +410,33 @@ export class ConferenceService {
     });
 
     return mapConference(updated, toSchemaRoles(userRoles));
+  }
+
+  /**
+   * Registrations copy the conference deadline when they open, so a later change
+   * to it has to be carried onto the ones still waiting for payment. Rows on the
+   * old default move to the new one; rows earlier than the new default (including
+   * ones opened under an even older default) are brought up to it. A per-paper
+   * extension later than the new default is left alone.
+   */
+  private async syncOpenRegistrationDeadlines(
+    tx: Prisma.TransactionClient,
+    before: Conference,
+    after: Conference,
+  ): Promise<number> {
+    const next = conferenceRegistrationDeadline(after.feeSchedule, after.registrationDueAt);
+    if (!next) return 0;
+    const previous = conferenceRegistrationDeadline(before.feeSchedule, before.registrationDueAt);
+    const { count } = await tx.registration.updateMany({
+      where: {
+        conferenceId: after.id,
+        status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
+        deadlineAt: { not: next },
+        OR: [{ deadlineAt: { lt: next } }, ...(previous ? [{ deadlineAt: previous }] : [])],
+      },
+      data: { deadlineAt: next, version: { increment: 1 } },
+    });
+    return count;
   }
 
   async transitionStatus(

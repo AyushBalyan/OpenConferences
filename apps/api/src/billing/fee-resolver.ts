@@ -73,6 +73,20 @@ export function getRegistrationDeadline(
   throw new Error('Registration deadline is not configured');
 }
 
+/**
+ * The conference-wide registration deadline, or null when none is configured.
+ * Unlike getRegistrationDeadline this tolerates a missing or invalid fee schedule.
+ */
+export function conferenceRegistrationDeadline(
+  rawFeeSchedule: unknown,
+  conferenceRegistrationDueAt: Date | null,
+): Date | null {
+  const parsed = billingFeeScheduleSchema.safeParse(rawFeeSchedule);
+  const override = parsed.success ? parsed.data.registrationDeadlineAt : null;
+  if (override) return new Date(override);
+  return conferenceRegistrationDueAt;
+}
+
 export function estimateProvisionalAmount(
   feeSchedule: BillingFeeSchedule,
   audience: FeeAudience,
