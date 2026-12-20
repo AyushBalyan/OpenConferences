@@ -13,7 +13,7 @@ import {
 } from '@/components/dashboard/data-table';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { DashboardConferenceCards } from '@/components/dashboard/dashboard-conference-cards';
-import { ManuscriptTemplateButton } from '@/components/dashboard/manuscript-template-button';
+import { ManuscriptTemplateButtons } from '@/components/dashboard/manuscript-template-button';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { WorkflowBadge } from '@/components/dashboard/workflow-badge';
 import { Button } from '@/components/ui/button';
@@ -65,7 +65,7 @@ export default function MeDashboardPage() {
         actions={
           dashboard &&
           (dashboard.authorConferences.length > 0 || dashboard.authoredPapers.length > 0) ? (
-            <ManuscriptTemplateButton />
+            <ManuscriptTemplateButtons />
           ) : undefined
         }
       />
