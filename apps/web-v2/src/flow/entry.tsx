@@ -1,0 +1,20 @@
+import type { ReactNode } from 'react';
+import { Glyph } from '@/components/glyph';
+import flow from './flow.module.css';
+import ui from './participant.module.css';
+
+export function ParticipantEntry({ children }: { children: ReactNode }) {
+  return (
+    <main data-workspace="" data-theme="classic" className={flow.page + ' ' + ui.landing}>
+      <div className={flow.narrow}>
+        <div className={ui.brand}>
+          <span>
+            <Glyph name="Logo" size={21} />
+          </span>
+          OpenConferences
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}

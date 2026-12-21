@@ -16,6 +16,7 @@ import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { fromLocalInput, toLocalInput, workingZone } from '@/lib/zoned';
 import { useConference, useRefreshConference } from '@/shell/conference-shell';
+import s from './settings.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from '@/running/running.module.css';
 
@@ -198,65 +199,67 @@ export function Dates() {
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
 
-      <SectionCard title="Submissions">
-        <div className={flow.stack}>
-          <div className={flow.row}>
-            <Badge tone={status === 'CFP_OPEN' ? 'good' : 'neutral'}>
-              {STATUS_WORDS[status] ?? status}
-            </Badge>
+      <div className={s.submission}>
+        <SectionCard title="Submissions">
+          <div className={flow.stack}>
+            <div className={flow.row}>
+              <Badge tone={status === 'CFP_OPEN' ? 'good' : 'neutral'}>
+                {STATUS_WORDS[status] ?? status}
+              </Badge>
+            </div>
+            {status === 'DRAFT' || status === 'CFP_CLOSED' ? (
+              <>
+                <p className={flow.small}>
+                  {status === 'DRAFT'
+                    ? 'Authors cannot submit yet. Set the submission dates below, then open submissions.'
+                    : 'Authors can no longer submit. To take more papers, move the closing date below into the future and open submissions again.'}
+                </p>
+                <div>
+                  <Button
+                    kind="main"
+                    busy={busy === 'status'}
+                    onClick={() => void moveTo('CFP_OPEN', 'Submissions are open.')}
+                  >
+                    {status === 'DRAFT' ? 'Open submissions' : 'Open submissions again'}
+                  </Button>
+                </div>
+              </>
+            ) : status === 'CFP_OPEN' ? (
+              <>
+                <p className={flow.small}>
+                  Authors can submit until the closing date below. You can also close submissions
+                  now.
+                </p>
+                <div>
+                  <Button kind="second" onClick={() => setClosing(true)}>
+                    Close submissions now
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className={flow.small}>
+                Submissions closed earlier, and the conference has moved on.
+              </p>
+            )}
           </div>
-          {status === 'DRAFT' || status === 'CFP_CLOSED' ? (
-            <>
-              <p className={flow.small}>
-                {status === 'DRAFT'
-                  ? 'Authors cannot submit yet. Set the submission dates below, then open submissions.'
-                  : 'Authors can no longer submit. To take more papers, move the closing date below into the future and open submissions again.'}
-              </p>
-              <div>
-                <Button
-                  kind="main"
-                  busy={busy === 'status'}
-                  onClick={() => void moveTo('CFP_OPEN', 'Submissions are open.')}
-                >
-                  {status === 'DRAFT' ? 'Open submissions' : 'Open submissions again'}
-                </Button>
-              </div>
-            </>
-          ) : status === 'CFP_OPEN' ? (
-            <>
-              <p className={flow.small}>
-                Authors can submit until the closing date below. You can also close submissions now.
-              </p>
-              <div>
-                <Button kind="second" onClick={() => setClosing(true)}>
-                  Close submissions now
-                </Button>
-              </div>
-            </>
-          ) : (
+        </SectionCard>
+        {link ? (
+          <SectionCard title="The submit link">
             <p className={flow.small}>
-              Submissions closed earlier, and the conference has moved on.
+              Put this on the conference&apos;s website. Authors start a submission from it.
             </p>
-          )}
-          {link ? (
-            <>
-              <span className={flow.strong}>The submit link</span>
-              <p className={flow.small}>
-                Put this on the conference&apos;s website. Authors start a submission from it.
-              </p>
-              <p className={styles.prose}>{link}</p>
-              <div className={flow.row}>
-                <Button kind="second" onClick={() => void navigator.clipboard?.writeText(link)}>
-                  Copy the link
-                </Button>
-                <Button kind="quiet" onClick={() => setRotating(true)}>
-                  Make a new link
-                </Button>
-              </div>
-            </>
-          ) : null}
-        </div>
-      </SectionCard>
+            <p className={s.link}>{link}</p>
+            <div className={flow.row}>
+              <Button kind="second" onClick={() => void navigator.clipboard?.writeText(link)}>
+                Copy the link
+              </Button>
+              <Button kind="quiet" onClick={() => setRotating(true)}>
+                Make a new link
+              </Button>
+            </div>
+          </SectionCard>
+        ) : null}
+      </div>
 
       <LockedSection title="Dates" editing={editing === 'dates'} onEdit={() => setEditing('dates')}>
         <form className={flow.stack} onSubmit={saveDates}>
@@ -265,16 +268,13 @@ export function Dates() {
             that belongs to a feature shows here while that feature is on.
           </p>
           {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-          <div className={styles.phases}>
+          <div className={s.schedule}>
             {kinds.map((kind) => {
               const phase = CONFERENCE_PHASES[kind];
               return (
-                <fieldset
-                  key={kind}
-                  className={`${styles.phase} ${phase.hasOpening ? styles.phaseWide : ''}`}
-                >
+                <fieldset key={kind} className={s.phase} data-range={phase.hasOpening}>
                   <legend className={styles.phaseTitle}>{phase.label}</legend>
-                  <div className={styles.phaseFields}>
+                  <div className={s.phaseFields}>
                     {phase.hasOpening ? (
                       <TextField
                         label={`${phase.label} opens`}

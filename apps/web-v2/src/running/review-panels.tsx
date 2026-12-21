@@ -1,5 +1,7 @@
 'use client';
 
+import { Initials } from './work-list';
+import work from './work-list.module.css';
 import { useState } from 'react';
 import {
   Badge,
@@ -511,7 +513,7 @@ export function PaperPanel({
         ) : null}
 
         {inDraft.length > 0 ? (
-          <div className={flow.box}>
+          <div className={work.plan}>
             <span className={flow.strong}>In your draft for this paper</span>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
@@ -557,9 +559,13 @@ export function PaperPanel({
             <ul className={styles.lines}>
               {found.map((person) => {
                 const drafted = inDraft.some((item) => item.reviewerUserId === person.userId);
+                const planned = draft.filter(
+                  (item) => item.reviewerUserId === person.userId,
+                ).length;
                 return (
-                  <li key={person.userId} className={styles.line}>
-                    <div className={flow.spread}>
+                  <li key={person.userId} className={work.candidate} data-drafted={drafted}>
+                    <div className={work.offer}>
+                      <Initials name={person.name} />
                       <div>
                         <span className={flow.strong}>{person.name}</span>
                         <span className={styles.load}>{person.email}</span>
@@ -567,6 +573,7 @@ export function PaperPanel({
                           {person.assigned} {person.assigned === 1 ? 'paper' : 'papers'},{' '}
                           {person.outstanding} outstanding
                           {person.overdue > 0 ? `, ${person.overdue} overdue` : ''}
+                          {planned > 0 ? ` · +${planned} in draft` : ''}
                         </span>
                         {person.researchFields.length > 0 ? (
                           <div className={flow.row}>
@@ -581,7 +588,7 @@ export function PaperPanel({
                           </div>
                         ) : null}
                         {person.blocked ? (
-                          <span className={flow.small}>{person.blocked.message}</span>
+                          <span className={work.blocked}>{person.blocked.message}</span>
                         ) : person.wasReleased ? (
                           <span className={flow.small}>
                             Was on this paper before and was taken off.
@@ -592,7 +599,7 @@ export function PaperPanel({
                         <Badge tone="attention">In your draft</Badge>
                       ) : (
                         <Button
-                          kind="second"
+                          kind="main"
                           onClick={() =>
                             onAdd({
                               paperId: row.paperId,
@@ -761,7 +768,7 @@ export function ReviewerPanel({
         ) : (
           <p className={flow.small}>They have not said what they work on.</p>
         )}
-        <dl className={flow.facts}>
+        <dl className={work.workload}>
           {[
             ['Assigned', reviewer.assigned],
             ['Submitted', reviewer.submitted],
@@ -801,7 +808,7 @@ export function ReviewerPanel({
         )}
 
         {inDraft.length > 0 ? (
-          <div className={flow.box}>
+          <div className={work.plan}>
             <span className={flow.strong}>In your draft for this reviewer</span>
             {inDraft.map((item) => (
               <div key={draftKey(item)} className={flow.spread}>
@@ -820,8 +827,12 @@ export function ReviewerPanel({
               Send reminder
             </Button>
           ) : null}
-          <Button kind="second" onClick={() => setAssigning((value) => !value)}>
-            Assign papers
+          <Button
+            kind="main"
+            aria-expanded={assigning}
+            onClick={() => setAssigning((value) => !value)}
+          >
+            {assigning ? 'Hide papers' : 'Assign papers'}
           </Button>
         </div>
 
@@ -851,13 +862,15 @@ export function ReviewerPanel({
             <ul className={styles.lines}>
               {found.map((row) => {
                 const drafted = inDraft.some((item) => item.paperId === row.paperId);
+                const planned = draft.filter((item) => item.paperId === row.paperId).length;
                 return (
-                  <li key={row.paperId} className={styles.line}>
-                    <div className={flow.spread}>
+                  <li key={row.paperId} className={work.candidate} data-drafted={drafted}>
+                    <div className={work.offer}>
                       <div>
                         <span className={flow.strong}>{row.paperTitle}</span>
                         <span className={styles.load}>
                           {row.assignments.filter(isActive).length} of {minimum} reviewers
+                          {planned > 0 ? ` · +${planned} in draft` : ''}
                         </span>
                         {row.paperKeywords && row.paperKeywords.length > 0 ? (
                           <span className={flow.small}>{row.paperKeywords.join(', ')}</span>
@@ -867,7 +880,7 @@ export function ReviewerPanel({
                         <Badge tone="attention">In your draft</Badge>
                       ) : (
                         <Button
-                          kind="second"
+                          kind="main"
                           onClick={() =>
                             onAdd({
                               paperId: row.paperId,

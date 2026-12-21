@@ -56,7 +56,7 @@ test('a chair lands on Overview: the phases, what needs attention, and review fi
   // The figures, each in its own section with a picture of them.
   const section = (name: string) =>
     page.locator('section', { has: page.getByRole('heading', { name, exact: true }) });
-  await expect(section('Submissions').getByText('Papers submitted')).toBeVisible();
+  await expect(page.getByText('Papers submitted', { exact: true })).toBeVisible();
   await expect(section('Reviews').getByText('Reviews in', { exact: true })).toBeVisible();
   await expect(
     section('Reviews').getByRole('img', { name: /Reviews by how far they are/ }),
@@ -72,6 +72,26 @@ test('a chair lands on Overview: the phases, what needs attention, and review fi
   await expect(menu.getByRole('link', { name: 'Submissions' })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Registration' })).toHaveCount(0);
   await expect(menu.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+});
+
+test('a chair explores submission activity and review analytics without registration data', async ({
+  browser,
+}) => {
+  const page = await asChair(browser);
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Analytics' })
+    .click();
+  const chart = page.getByRole('slider', { name: 'Explore submission periods' });
+  await page.getByRole('button', { name: 'Days', exact: true }).click();
+  await chart.press('Home');
+  await expect(chart).toHaveAttribute('aria-valuenow', '1');
+  await expect(chart).toHaveAttribute('aria-valuetext', /cumulative/);
+  const tabs = page.getByRole('group', { name: 'Analytics view' });
+  await expect(tabs.getByRole('button', { name: 'Registration' })).toHaveCount(0);
+  await tabs.getByRole('button', { name: 'Reviews' }).click();
+  await expect(page.getByRole('img', { name: /Reviews by how far they are/ })).toBeVisible();
 });
 
 test('a chair finds a paper in Submissions and opens its page with the reviewers named', async ({
@@ -103,7 +123,16 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
   await expect(page.getByRole('row', { name: /Sediment plumes/ })).toHaveCount(0);
   await page.getByLabel('Search by title, number or author').fill('');
 
-  // The details open beside the list, with the authors.
+  // Page search respects the chair's permissions and closes even with a query.
+  await page.getByRole('button', { name: 'Search conference pages' }).click();
+  const finder = page.getByRole('dialog');
+  await expect(finder.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  await finder.getByLabel('Find a page').fill('Reviews');
+  await expect(finder.getByRole('link', { name: 'Reviews' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(finder).toBeHidden();
+
+  // The details open over the list, with the authors.
   const title = 'Tide-gauge anomaly detection with change-point models';
   await page
     .getByRole('row', { name: new RegExp(title) })
@@ -111,6 +140,11 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
     .click();
   const panel = page.getByRole('complementary', { name: title });
   await expect(panel.getByText('Nora Varga, Delta University (corresponding)')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  const paperButton = page.getByRole('row', { name: new RegExp(title) }).getByRole('button');
+  await expect(paperButton).toBeFocused();
+  await paperButton.click();
   await panel.getByRole('link', { name: 'Open the paper page' }).click();
 
   // The paper page, as the people who run reviews see it.
@@ -143,6 +177,17 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
     .getByRole('link', { name: 'Reviews' })
     .click();
   await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible();
+
+  // The summary and the chip select the same queue and toggle back to All.
+  const gaps = page.getByRole('button', { name: /Papers with open slots/ });
+  await gaps.click();
+  await expect(gaps).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Needs reviewers\s*2$/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await gaps.click();
+  await expect(gaps).toHaveAttribute('aria-pressed', 'false');
 
   // The queue of papers that still need reviewers, kept in the address.
   await page.getByRole('button', { name: /^Needs reviewers\s*2$/ }).click();
@@ -257,9 +302,13 @@ test('a chair writes to chosen reviewers, reads the message, sends it, and finds
   const subject = `Programme note ${stamp()}`;
   await page.getByLabel('To', { exact: true }).selectOption({ label: 'Reviewers' });
   await page.getByLabel('Only the ones I choose').check();
+  await page.getByLabel('Search recipients').fill('reviewer1@example.org');
   await page.getByLabel(/Rana Lindqvist \(reviewer1@example\.org\)/).check();
   await page.getByLabel('Subject').fill(subject);
   await page.getByLabel('Message', { exact: true }).fill('The programme is out.\nThank you.');
+  const preview = page.getByRole('region', { name: 'Message preview' });
+  await expect(preview).toContainText(subject);
+  await expect(preview).toContainText('reviewer1@example.org');
   await page.getByRole('button', { name: 'Read it, then send' }).click();
 
   const confirm = page.getByRole('dialog', { name: 'Send this to 1 person?' });
@@ -296,6 +345,7 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   // Invite with a name and a research field, as a link to send by hand.
   const email = `e2e-people-${stamp()}@example.org`;
   await page.getByRole('button', { name: 'Invite a reviewer' }).click();
+  await expect(page.getByRole('complementary', { name: 'Invite a reviewer' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Name (optional)').fill('Dr Lena Fischer');
   const fields = page.getByLabel('Research fields (optional)');

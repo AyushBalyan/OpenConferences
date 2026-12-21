@@ -10,6 +10,7 @@ import { Button, Choice, LockedSection, Message, TextField, Loading } from '@/co
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { useConference, useRefreshConference } from '@/shell/conference-shell';
+import s from './settings.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from '@/running/running.module.css';
 
@@ -164,34 +165,43 @@ export function Features() {
             A feature that is off has no menu item, no dates and no emails. Switching one off
             deletes nothing that was already collected.
           </p>
-          {offered.map((key) => {
-            const feature = CONFERENCE_MODULES[key];
-            const on = config.modules[key] === true;
-            const needs = 'requires' in feature ? (feature.requires as ConferenceModuleKey[]) : [];
-            const missing = needs.filter((other) => config.modules[other] !== true);
-            return (
-              <div key={key}>
-                <Choice
-                  label={feature.label}
-                  checked={on}
-                  disabled={busy !== null || (!on && missing.length > 0)}
-                  onChange={() =>
-                    void send(
-                      key,
-                      { modules: { [key]: !on } },
-                      `${feature.label} is ${on ? 'off' : 'on'}.`,
-                    )
-                  }
-                />
-                <span className={styles.load}>
-                  {feature.description}
-                  {!on && missing.length > 0
-                    ? ` Needs ${missing.map((other) => CONFERENCE_MODULES[other].label).join(' and ')} to be on first.`
-                    : ''}
-                </span>
-              </div>
-            );
-          })}
+          <div className={s.enabled}>
+            <strong>
+              {offered.filter((key) => config.modules[key]).length} of {offered.length} enabled
+            </strong>
+            {editing === 'features' ? <span>Changes save immediately.</span> : null}
+          </div>
+          <div className={s.modules}>
+            {offered.map((key) => {
+              const feature = CONFERENCE_MODULES[key];
+              const on = config.modules[key] === true;
+              const needs =
+                'requires' in feature ? (feature.requires as ConferenceModuleKey[]) : [];
+              const missing = needs.filter((other) => config.modules[other] !== true);
+              return (
+                <div key={key} data-enabled={on}>
+                  <Choice
+                    label={feature.label}
+                    checked={on}
+                    disabled={busy !== null || (!on && missing.length > 0)}
+                    onChange={() =>
+                      void send(
+                        key,
+                        { modules: { [key]: !on } },
+                        `${feature.label} is ${on ? 'off' : 'on'}.`,
+                      )
+                    }
+                  />
+                  <span className={styles.load}>
+                    {feature.description}
+                    {!on && missing.length > 0
+                      ? ` Needs ${missing.map((other) => CONFERENCE_MODULES[other].label).join(' and ')} to be on first.`
+                      : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
           {editing === 'features' ? (
             <div>
               <Button kind="second" onClick={() => setEditing(null)}>

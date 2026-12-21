@@ -18,6 +18,7 @@ describe('who may see which menu item', () => {
   it('gives a chair reviews and decisions, but no money and no settings', () => {
     expect(keys(['CHAIR'], { registration: true })).toEqual([
       'overview',
+      'analytics',
       'submissions',
       'reviews',
       'decisions',
@@ -29,6 +30,7 @@ describe('who may see which menu item', () => {
   it('gives an organiser everything a chair has, plus registration and settings', () => {
     expect(keys(['ORGANIZER'], { registration: true })).toEqual([
       'overview',
+      'analytics',
       'submissions',
       'reviews',
       'decisions',
@@ -53,6 +55,7 @@ describe('who may see which menu item', () => {
       'submit',
       'my-reviews',
       'overview',
+      'analytics',
       'submissions',
       'reviews',
       'decisions',

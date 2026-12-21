@@ -29,7 +29,8 @@ import { formatDay } from '@/lib/submit-link';
 import { putFile } from '@/lib/upload';
 import { useMe } from '@/shell/session';
 import flow from '@/flow/flow.module.css';
-import styles from './papers.module.css';
+import f from '@/running/finance.module.css';
+import { Glyph } from '@/components/glyph';
 
 const PROOF_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const PROOF_MAX_BYTES = 10_485_760;
@@ -109,7 +110,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 function SavedDetails({ registration }: { registration: Registration }) {
   return (
-    <dl className={flow.facts}>
+    <dl className={f.invoice + ' ' + flow.facts}>
       <Fact label="Billed to">{registration.billingName}</Fact>
       <Fact label="Address">{registration.billingAddress}</Fact>
       <Fact label="Affiliation">{registration.billingAffiliation}</Fact>
@@ -179,7 +180,7 @@ function DetailsForm({
   };
 
   return (
-    <form className={flow.stack} onSubmit={save} noValidate>
+    <form className={f.invoice + ' ' + flow.stack} onSubmit={save} noValidate>
       <span className={flow.strong}>Who the invoice is for</span>
       <div className={flow.fields}>
         <TextField
@@ -515,13 +516,15 @@ function Pay({
         <Message tone="danger">{registration.paymentQuoteError}</Message>
       ) : null}
       {due ? (
-        <div className={styles.amount}>
+        <div className={f.balance}>
           <span className={flow.small}>{more ? 'Still to pay' : 'To pay'}</span>
-          <span className={styles.amountValue}>{money(due.amountMinor, due.currency)}</span>
-          {registration.paymentQuote?.timing === 'EARLY' && !more ? (
-            <Badge tone="good">Early rate</Badge>
-          ) : null}
-          {registration.isAdditionalPaper ? <Badge>Additional paper</Badge> : null}
+          <strong>{money(due.amountMinor, due.currency)}</strong>
+          <div className={flow.row}>
+            {registration.paymentQuote?.timing === 'EARLY' && !more ? (
+              <Badge tone="good">Early rate</Badge>
+            ) : null}
+            {registration.isAdditionalPaper ? <Badge>Additional paper</Badge> : null}
+          </div>
         </div>
       ) : null}
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
@@ -532,7 +535,7 @@ function Pay({
           disabled={!due || Boolean(registration.paymentQuoteError)}
           onClick={() => void start()}
         >
-          {more ? 'Pay the difference' : 'Pay now'}
+          <Glyph name="Registration" /> {more ? 'Pay the difference' : 'Pay now'}
         </Button>
         <span className={flow.small}>The payment opens in the payment provider&apos;s window.</span>
       </div>
@@ -656,91 +659,122 @@ export function RegistrationSection({
   const editable = registration.status === 'PENDING' && !registration.lockedTiming;
   const showForm = stage === 'details' || (editable && editing);
 
+  const steps = [
+    'Billing',
+    ...(registration.audience === 'STUDENT' ? ['Student proof'] : []),
+    'Payment',
+    'Registered',
+  ];
+  const step = showForm
+    ? 0
+    : stage === 'proof'
+      ? 1
+      : stage === 'pay'
+        ? steps.length - 2
+        : steps.length - 1;
   return (
-    <SectionCard id="registration" title="Registration">
-      {stage === 'paid' ? (
-        <>
-          <Message tone="good">
-            This paper is registered
-            {registration.registeredAt
-              ? `, paid on ${formatDay(registration.registeredAt, timeZone)}`
-              : ''}
-            .
-          </Message>
-          <SavedDetails registration={registration} />
-          <Invoice paper={paper} registration={registration} />
-        </>
-      ) : stage === 'paid-awaiting-proof' ? (
-        <>
+    <div className={f.checkout}>
+      <SectionCard id="registration" title="Registration">
+        {stage !== 'closed' && stage !== 'over' ? (
+          <ol className={f.steps} aria-label="Registration progress">
+            {steps.map((label, i) => (
+              <li
+                key={label}
+                aria-current={step === i ? 'step' : undefined}
+                data-done={i < step || stage === 'paid'}
+              >
+                <span>
+                  {i < step || stage === 'paid' ? <Glyph name="Decisions" size={16} /> : i + 1}
+                </span>
+                {stage === 'paid-awaiting-proof' && i === step ? 'Awaiting approval' : label}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {stage === 'paid' ? (
+          <>
+            <Message tone="good">
+              This paper is registered
+              {registration.registeredAt
+                ? `, paid on ${formatDay(registration.registeredAt, timeZone)}`
+                : ''}
+              .
+            </Message>
+            <SavedDetails registration={registration} />
+            <Invoice paper={paper} registration={registration} />
+          </>
+        ) : stage === 'paid-awaiting-proof' ? (
+          <>
+            <Message tone="attention">
+              Your payment is received. The registration is complete once the organisers confirm
+              your student status.
+            </Message>
+            <StudentProof paper={paper} registration={registration} reload={reload} />
+            <Invoice paper={paper} registration={registration} />
+          </>
+        ) : stage === 'over' ? (
           <Message tone="attention">
-            Your payment is received. The registration is complete once the organisers confirm your
-            student status.
+            {registration.status === 'REFUNDED'
+              ? 'This registration was refunded.'
+              : registration.status === 'DISCARDED_NONPAYMENT'
+                ? 'This registration was not paid in time and is closed.'
+                : 'This registration was cancelled.'}{' '}
+            Write to the organisers if this is a mistake.
           </Message>
-          <StudentProof paper={paper} registration={registration} reload={reload} />
-          <Invoice paper={paper} registration={registration} />
-        </>
-      ) : stage === 'over' ? (
-        <Message tone="attention">
-          {registration.status === 'REFUNDED'
-            ? 'This registration was refunded.'
-            : registration.status === 'DISCARDED_NONPAYMENT'
-              ? 'This registration was not paid in time and is closed.'
-              : 'This registration was cancelled.'}{' '}
-          Write to the organisers if this is a mistake.
-        </Message>
-      ) : stage === 'closed' ? (
-        <Message tone="danger">
-          The date to register, {closes}, has passed. Write to the organisers if you still want to
-          register this paper.
-        </Message>
-      ) : (
-        <>
-          <p className={flow.text}>
-            Register this paper by {closes} to keep it in the programme. One registration covers the
-            paper.
-          </p>
-          {showForm ? (
-            <DetailsForm
-              key={registration.version}
-              paper={paper}
-              registration={registration}
-              studentRate={studentRate}
-              reload={async () => {
-                await reload();
-                setEditing(false);
-              }}
-            />
-          ) : (
-            <>
-              <SavedDetails registration={registration} />
-              {editable ? (
-                <div>
-                  <Button kind="quiet" onClick={() => setEditing(true)}>
-                    Change these details
-                  </Button>
-                </div>
-              ) : detailsComplete(registration) ? (
-                <p className={flow.small}>
-                  These details are fixed now that a payment has been started.
-                </p>
-              ) : null}
-              {registration.audience === 'STUDENT' ? (
-                <StudentProof paper={paper} registration={registration} reload={reload} />
-              ) : null}
-              {stage === 'pay' ? (
-                <Pay
-                  paper={paper}
-                  registration={registration}
-                  conferenceName={conferenceName}
-                  reload={reload}
-                />
-              ) : (
-                <p className={flow.small}>You can pay once your student document is in.</p>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </SectionCard>
+        ) : stage === 'closed' ? (
+          <Message tone="danger">
+            The date to register, {closes}, has passed. Write to the organisers if you still want to
+            register this paper.
+          </Message>
+        ) : (
+          <>
+            <p className={flow.text}>
+              Register this paper by {closes} to keep it in the programme. One registration covers
+              the paper.
+            </p>
+            {showForm ? (
+              <DetailsForm
+                key={registration.version}
+                paper={paper}
+                registration={registration}
+                studentRate={studentRate}
+                reload={async () => {
+                  await reload();
+                  setEditing(false);
+                }}
+              />
+            ) : (
+              <>
+                <SavedDetails registration={registration} />
+                {editable ? (
+                  <div>
+                    <Button kind="quiet" onClick={() => setEditing(true)}>
+                      Change these details
+                    </Button>
+                  </div>
+                ) : detailsComplete(registration) ? (
+                  <p className={flow.small}>
+                    These details are fixed now that a payment has been started.
+                  </p>
+                ) : null}
+                {registration.audience === 'STUDENT' ? (
+                  <StudentProof paper={paper} registration={registration} reload={reload} />
+                ) : null}
+                {stage === 'pay' ? (
+                  <Pay
+                    paper={paper}
+                    registration={registration}
+                    conferenceName={conferenceName}
+                    reload={reload}
+                  />
+                ) : (
+                  <p className={flow.small}>You can pay once your student document is in.</p>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </SectionCard>
+    </div>
   );
 }

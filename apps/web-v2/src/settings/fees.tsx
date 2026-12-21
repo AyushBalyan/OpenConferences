@@ -5,10 +5,10 @@ import { BILLING_COUNTRIES } from '@openconferences/schemas';
 import { Button, LockedSection, Message, SelectField, TextField } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { fromMinor, toMinor } from '@/lib/fees';
-import { countryName } from '@/lib/registration';
+import { countryName, money } from '@/lib/registration';
 import { useConference, useRefreshConference } from '@/shell/conference-shell';
 import flow from '@/flow/flow.module.css';
-import styles from '@/running/running.module.css';
+import f from '@/running/finance.module.css';
 
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 
@@ -154,7 +154,28 @@ export function Fees() {
   };
 
   return (
-    <>
+    <div className={f.fees}>
+      <div className={f.prices}>
+        <div className={flow.spread}>
+          <strong>{changed ? 'Unsaved fee preview' : 'Current fees'}</strong>
+          <span>{currency || 'Choose a currency'}</span>
+        </div>
+        <div>
+          {cells.map((cell) => {
+            const key: CellKey = `${cell.audience}:${cell.timing}`;
+            const amount = toMinor(amounts[key]);
+            return (
+              <div key={key}>
+                <span>
+                  {cell.audience === 'REGULAR' ? 'Regular' : 'Student'} ·{' '}
+                  {cell.timing === 'EARLY' ? 'Early' : 'Standard'}
+                </span>
+                <strong>{amount !== null && currency ? money(amount, currency) : '—'}</strong>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {conference.modules.registration === true ? null : (
         <Message tone="attention">
@@ -183,7 +204,7 @@ export function Fees() {
               </option>
             ))}
           </SelectField>
-          <div className={styles.filters}>
+          <div className={f.fields}>
             {cells.map((cell) => {
               const key: CellKey = `${cell.audience}:${cell.timing}`;
               return (
@@ -229,7 +250,7 @@ export function Fees() {
             People billed in this country pay in its currency, at the rate you set. Everyone else
             pays in the main currency. Each payment keeps the price it was made at.
           </p>
-          <div className={styles.filters}>
+          <div className={f.fields}>
             <SelectField
               label="Country"
               value={local.country}
@@ -312,6 +333,6 @@ export function Fees() {
           ) : null}
         </div>
       </LockedSection>
-    </>
+    </div>
   );
 }

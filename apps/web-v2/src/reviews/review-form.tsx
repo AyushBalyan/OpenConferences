@@ -11,7 +11,6 @@ import {
   Badge,
   Button,
   ButtonLink,
-  Choice,
   Message,
   PageHeader,
   SectionCard,
@@ -31,7 +30,10 @@ import {
 } from '@/lib/reviewing';
 import { formatDay } from '@/lib/submit-link';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import work from '@/running/work-list.module.css';
+import ui from '@/flow/participant.module.css';
+import { FormProgress } from '@/flow/progress';
+import { Glyph } from '@/components/glyph';
 import flow from '@/flow/flow.module.css';
 import styles from './reviews.module.css';
 
@@ -79,18 +81,28 @@ function Scale({
         {required ? '' : ' (optional)'}
       </legend>
       {points.map((point) => (
-        <Choice
-          key={point}
-          type="radio"
-          name={name}
-          label={
-            point === min ? `${point}, lowest` : point === max ? `${point}, highest` : String(point)
-          }
-          checked={value === point}
-          disabled={disabled}
-          onChange={() => onChange(point)}
-        />
+        <label key={point} data-selected={value === point}>
+          <input
+            type="radio"
+            name={name}
+            value={point}
+            aria-label={
+              point === min
+                ? `${point}, lowest`
+                : point === max
+                  ? `${point}, highest`
+                  : String(point)
+            }
+            checked={value === point}
+            disabled={disabled}
+            onChange={() => onChange(point)}
+          />
+          {point}
+        </label>
       ))}
+      <small>
+        {min} lowest · {max} highest
+      </small>
     </fieldset>
   );
 }
@@ -256,6 +268,9 @@ export function ReviewForm({
     commentsToAuthors: answers.commentsToAuthors || null,
     commentsToChairs: answers.commentsToChairs || null,
   });
+  const commentsMissing =
+    Number(definition.commentsToAuthors.required && !answers.commentsToAuthors.trim()) +
+    Number(definition.commentsToChairs.required && !answers.commentsToChairs.trim());
   // After sending, there is something to send again only once an edit is saved privately.
   const nothingNew =
     submitted && !review.hasPendingEdit && saved !== 'unsaved' && saved !== 'saving';
@@ -338,7 +353,7 @@ export function ReviewForm({
                 : 'Not started';
 
   return (
-    <div className={shell.column}>
+    <div className={work.page + ' ' + ui.page + ' ' + styles.review}>
       <PageHeader
         title={review.paperTitle ?? 'Review'}
         lead={[
@@ -382,7 +397,7 @@ export function ReviewForm({
 
       <div className={styles.columns}>
         <div className={styles.form}>
-          <SectionCard title="Scores">
+          <SectionCard id="review-scores" title="Scores">
             <div className={flow.stack}>
               {definition.criteria.map((criterion) => (
                 <Scale
@@ -440,7 +455,7 @@ export function ReviewForm({
             </div>
           </SectionCard>
 
-          <SectionCard title="Comments">
+          <SectionCard id="review-comments" title="Comments">
             <div className={flow.stack}>
               <TextArea
                 label={`For the authors${definition.commentsToAuthors.required ? '' : ' (optional)'}`}
@@ -451,25 +466,44 @@ export function ReviewForm({
                 value={answers.commentsToAuthors}
                 onChange={(event) => change({ commentsToAuthors: event.target.value })}
               />
-              <TextArea
-                label={`For the people deciding${definition.commentsToChairs.required ? '' : ' (optional)'}`}
-                hint="Only the people running reviews read this. The authors never see it."
-                rows={5}
-                maxLength={COMMENT_MAX}
-                readOnly={readOnly}
-                value={answers.commentsToChairs}
-                onChange={(event) => change({ commentsToChairs: event.target.value })}
-              />
+              <div className={styles.privateNote}>
+                <TextArea
+                  label={`For the people deciding${definition.commentsToChairs.required ? '' : ' (optional)'}`}
+                  hint="Only the people running reviews read this. The authors never see it."
+                  rows={5}
+                  maxLength={COMMENT_MAX}
+                  readOnly={readOnly}
+                  value={answers.commentsToChairs}
+                  onChange={(event) => change({ commentsToChairs: event.target.value })}
+                />
+              </div>
             </div>
           </SectionCard>
         </div>
 
         <div className={styles.aside}>
+          {!readOnly ? (
+            <FormProgress
+              title="Review progress"
+              steps={[
+                {
+                  label: 'Scores',
+                  target: 'review-scores',
+                  done: missing.length === commentsMissing,
+                },
+                { label: 'Comments', target: 'review-comments', done: commentsMissing === 0 },
+              ]}
+            />
+          ) : null}
           <SectionCard title="The paper">
             <div className={flow.stack}>
               {review.paperAbstract ? <p className={styles.prose}>{review.paperAbstract}</p> : null}
               {review.paperKeywords && review.paperKeywords.length > 0 ? (
-                <p className={flow.small}>Keywords: {review.paperKeywords.join(', ')}</p>
+                <div className={ui.tags}>
+                  {review.paperKeywords.map((word, i) => (
+                    <span key={i}>{word}</span>
+                  ))}
+                </div>
               ) : null}
               <div>
                 <Button
@@ -478,7 +512,7 @@ export function ReviewForm({
                   disabled={!review.currentVersionId}
                   onClick={() => void openPdf()}
                 >
-                  Open the PDF
+                  <Glyph name="Submissions" size={16} /> Open the PDF
                 </Button>
               </div>
             </div>

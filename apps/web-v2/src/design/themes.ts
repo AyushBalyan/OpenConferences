@@ -532,6 +532,21 @@ export function tokenCss(): string {
   for (const [name, px] of Object.entries(TEXT_SIZES)) scales[`text-${name}`] = `${px / 16}rem`;
   for (const [name, value] of Object.entries(MOTION)) scales[cssName(name)] = value;
   scales.scrim = SCRIM;
+  Object.assign(scales, {
+    'plot-blue': 'light-dark(#50627A, #ACBFD9)',
+    'plot-teal': 'light-dark(#138A90, #4DD3CC)',
+    'plot-orange': 'light-dark(#E65C28, #FF9264)',
+    'plot-gold': 'light-dark(#B97E0C, #E6B854)',
+    'plot-green': 'light-dark(#177554, #45C988)',
+    'plot-bar': 'light-dark(#B9C5D5, #525F72)',
+    'plot-focus': 'light-dark(#25364E, #E0ECFF)',
+  });
+  scales['paper-scrim'] = 'rgb(0 0 0 / 0.34)';
+  scales.workspace = STYLES.soft.fontBody;
+  scales.peach = '#FADDCD';
+  scales.powder = '#D9E1EE';
+  scales.mint = '#D8EFDD';
+  scales.sand = '#EEE7CA';
 
   const styles = STYLE_KEYS.map((key) => {
     const declarations = Object.fromEntries(
@@ -551,5 +566,22 @@ export function tokenCss(): string {
     return block(`[data-theme='${key}']`, declarations).replace('--color-scheme:', 'color-scheme:');
   });
 
-  return [block(':root', scales), ...styles, ...themes].join('\n\n');
+  const workspace = block(
+    "[data-workspace][data-theme='classic'],[data-workspace][data-theme='sage']",
+    {
+      page: '#ECEDF1',
+      surface: '#FAFBFD',
+      ink: '#11161A',
+      'ink-2': '#414A55',
+      'ink-3': '#545E68',
+      line: '#D7DBDF',
+      action: '#1C7851',
+      'on-action': '#FFFFFF',
+      'action-text': '#13613F',
+      'action-tint': '#D5E6DE',
+      accent: '#1C7851',
+      'on-accent': '#FFFFFF',
+    },
+  );
+  return [block(':root', scales), ...styles, ...themes, workspace].join('\n\n');
 }

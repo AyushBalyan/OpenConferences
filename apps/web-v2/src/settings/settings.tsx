@@ -3,10 +3,11 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader, Tabs } from '@/components';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import work from '@/running/work-list.module.css';
 import { AuditLog } from './audit';
 import { Dates } from './dates';
 import { Features } from './features';
+import s from './settings.module.css';
 import { Fees } from './fees';
 import { Integrations } from './integrations';
 import { LookSettings } from './look';
@@ -40,8 +41,8 @@ export function Settings() {
     : 'dates';
 
   return (
-    <div className={shell.column}>
-      <PageHeader title="Settings" lead={`How ${conference.name} is set up.`} />
+    <div className={work.page + ' ' + s.settings}>
+      <PageHeader title="Settings" lead={conference.name} />
       <Tabs
         label="Settings sections"
         options={sections.map((item) => ({ key: item.key, label: item.label }))}
@@ -55,14 +56,16 @@ export function Settings() {
           )
         }
       />
-      {section === 'dates' ? <Dates /> : null}
-      {section === 'features' ? <Features /> : null}
-      {section === 'review-form' ? <ReviewForm /> : null}
-      {section === 'fees' ? <Fees /> : null}
-      {section === 'tracks' ? <Tracks /> : null}
-      {section === 'look' ? <LookSettings /> : null}
-      {section === 'integrations' ? <Integrations /> : null}
-      {section === 'audit' ? <AuditLog /> : null}
+      <div className={s.content}>
+        {section === 'dates' ? <Dates /> : null}
+        {section === 'features' ? <Features /> : null}
+        {section === 'review-form' ? <ReviewForm /> : null}
+        {section === 'fees' ? <Fees /> : null}
+        {section === 'tracks' ? <Tracks /> : null}
+        {section === 'look' ? <LookSettings /> : null}
+        {section === 'integrations' ? <Integrations /> : null}
+        {section === 'audit' ? <AuditLog /> : null}
+      </div>
     </div>
   );
 }

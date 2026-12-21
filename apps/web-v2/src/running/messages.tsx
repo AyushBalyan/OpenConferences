@@ -26,10 +26,15 @@ import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+
 import flow from '@/flow/flow.module.css';
 import { Outreach } from './outreach';
 import styles from './running.module.css';
+import work from './work-list.module.css';
+import c from './communications.module.css';
+import { ListSearch, Initials, RowAction } from './work-list';
+import { useMe } from '@/shell/session';
+import { Glyph } from '@/components/glyph';
 import { Templates } from './templates';
 
 type View = 'write' | 'log' | 'templates' | 'outreach';
@@ -52,6 +57,10 @@ function people(count: number): string {
 
 /** Write a message to the conference's authors or reviewers, read it, then send it. */
 function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: Note) => void }) {
+  const conference = useConference();
+  const me = useMe();
+  const [query, setQuery] = useState('');
+  const [sample, setSample] = useState(0);
   const [audience, setAudience] = useState<Audience>('AUTHORS');
   const [everyone, setEveryone] = useState(true);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -78,6 +87,17 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
   );
   const all: ReadonlyArray<Recipient> = loaded.data ?? [];
   const chosen = everyone ? all : all.filter((person) => ticked.has(person.email));
+  const visible = all.filter((person) =>
+    [person.name, person.email, ...person.papers]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const position = Math.min(sample, Math.max(0, chosen.length - 1));
+  const recipient = chosen[position];
+  // Keep the standard greeting in sync with nameWithoutTitle in the email renderer.
+  const greeting =
+    recipient?.name?.trim().replace(/^(?:(?:Dr|Prof|Professor)\.?\s+)+/i, '') || 'colleague';
   const ready = subject.trim() !== '' && body.trim() !== '' && chosen.length > 0;
   const who = audience === 'AUTHORS' ? 'authors' : 'reviewers';
 
@@ -105,6 +125,8 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
       setBody('');
       setTicked(new Set());
       setEveryone(true);
+      setQuery('');
+      setSample(0);
       setRequestId(crypto.randomUUID());
       onSent({
         tone: answer.queuedCount === answer.recipientCount ? 'good' : 'attention',
@@ -120,127 +142,205 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
   };
 
   return (
-    <SectionCard title="Send a message">
-      <div className={flow.stack}>
-        <SelectField
-          label="To"
-          hint={
-            audience === 'AUTHORS'
-              ? 'The corresponding author of each paper that was submitted and not withdrawn.'
-              : 'Everyone who reviews for this conference.'
-          }
-          value={audience}
-          onChange={(event) => {
-            setAudience(event.target.value as Audience);
-            setTicked(new Set());
-            setEveryone(true);
-          }}
-        >
-          <option value="AUTHORS">Authors</option>
-          <option value="REVIEWERS">Reviewers</option>
-        </SelectField>
-
-        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-        {loaded.state === 'ready' && all.length === 0 ? (
-          <Message tone="attention">This conference has no {who} to write to yet.</Message>
-        ) : null}
-        {all.length > 0 ? (
-          <fieldset className={styles.pick}>
-            <legend className={flow.strong}>Who gets it</legend>
-            <Choice
-              type="radio"
-              name="who"
-              label={all.length === 1 ? `The one ${who.slice(0, -1)}` : `All ${all.length} ${who}`}
-              checked={everyone}
-              onChange={() => setEveryone(true)}
-            />
-            <Choice
-              type="radio"
-              name="who"
-              label="Only the ones I choose"
-              checked={!everyone}
-              onChange={() => setEveryone(false)}
-            />
-            {!everyone ? (
-              <div className={styles.pickList}>
-                {all.map((person) => (
-                  <Choice
-                    key={person.email}
-                    label={`${person.name} (${person.email})${
-                      person.papers.length > 0 ? `: ${person.papers.join('; ')}` : ''
-                    }`}
-                    checked={ticked.has(person.email)}
-                    onChange={(event) => {
-                      const next = new Set(ticked);
-                      if (event.target.checked) next.add(person.email);
-                      else next.delete(person.email);
-                      setTicked(next);
-                    }}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </fieldset>
-        ) : null}
-
-        <TextField
-          label="Subject"
-          maxLength={200}
-          value={subject}
-          onChange={(event) => setSubject(event.target.value)}
-        />
-        <TextArea
-          label="Message"
-          hint={
-            'It opens with "Dear" and the person’s name, and closes with your name and the conference’s.'
-          }
-          rows={8}
-          maxLength={10000}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-        <div>
-          <Button
-            kind="main"
-            disabled={!ready}
-            onClick={() => {
-              setProblem(null);
-              setConfirming(true);
+    <div className={c.compose}>
+      <SectionCard title="Send a message">
+        <div className={flow.stack}>
+          <SelectField
+            label="To"
+            hint={
+              audience === 'AUTHORS'
+                ? 'The corresponding author of each paper that was submitted and not withdrawn.'
+                : 'Everyone who reviews for this conference.'
+            }
+            value={audience}
+            onChange={(event) => {
+              setAudience(event.target.value as Audience);
+              setTicked(new Set());
+              setEveryone(true);
+              setQuery('');
+              setSample(0);
             }}
           >
-            Read it, then send
-          </Button>
-        </div>
-      </div>
+            <option value="AUTHORS">Authors</option>
+            <option value="REVIEWERS">Reviewers</option>
+          </SelectField>
 
-      {confirming ? (
-        <Modal
-          open
-          kicker="Each person gets their own email"
-          title={`Send this to ${people(chosen.length)}?`}
-          onClose={() => setConfirming(false)}
-          actions={
-            <>
-              <Button kind="second" onClick={() => setConfirming(false)}>
-                Keep editing
-              </Button>
-              <Button kind="main" busy={busy} onClick={() => void send()}>
-                Send to {people(chosen.length)}
-              </Button>
-            </>
-          }
-        >
-          <p className={flow.small}>
-            To{' '}
-            {everyone ? `all ${all.length} ${who}` : chosen.map((person) => person.name).join(', ')}
-            . It cannot be taken back once sent.
+          {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+          {loaded.state === 'ready' && all.length === 0 ? (
+            <Message tone="attention">This conference has no {who} to write to yet.</Message>
+          ) : null}
+          {all.length > 0 ? (
+            <fieldset className={styles.pick}>
+              <legend className={flow.strong}>Who gets it</legend>
+              <Choice
+                type="radio"
+                name="who"
+                label={
+                  all.length === 1 ? `The one ${who.slice(0, -1)}` : `All ${all.length} ${who}`
+                }
+                checked={everyone}
+                onChange={() => setEveryone(true)}
+              />
+              <Choice
+                type="radio"
+                name="who"
+                label="Only the ones I choose"
+                checked={!everyone}
+                onChange={() => setEveryone(false)}
+              />
+              {!everyone ? (
+                <>
+                  <ListSearch label="Search recipients" value={query} onChange={setQuery} />
+                  <div className={styles.pickList}>
+                    {!visible.length ? <p>No matching recipients</p> : null}
+                    {visible.map((person) => (
+                      <Choice
+                        key={person.email}
+                        label={`${person.name} (${person.email})${
+                          person.papers.length > 0 ? `: ${person.papers.join('; ')}` : ''
+                        }`}
+                        checked={ticked.has(person.email)}
+                        onChange={(event) => {
+                          const next = new Set(ticked);
+                          if (event.target.checked) next.add(person.email);
+                          else next.delete(person.email);
+                          setTicked(next);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </fieldset>
+          ) : null}
+
+          <TextField
+            label="Subject"
+            placeholder="Subject line"
+            maxLength={200}
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+          />
+          <TextArea
+            label="Message"
+            placeholder="Write your message…"
+            hint={
+              'It opens with "Dear" and the person’s name, and closes with your name and the conference’s.'
+            }
+            rows={6}
+            maxLength={10000}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+          <div className={flow.spread}>
+            <Button
+              kind="main"
+              disabled={!ready}
+              onClick={() => {
+                setProblem(null);
+                setConfirming(true);
+              }}
+            >
+              Read it, then send <Glyph name="Arrow" size={16} />
+            </Button>
+            <span className={flow.small}>{body.length.toLocaleString()} / 10,000</span>
+          </div>
+        </div>
+
+        {confirming ? (
+          <Modal
+            open
+            kicker="Each person gets their own email"
+            title={`Send this to ${people(chosen.length)}?`}
+            onClose={() => setConfirming(false)}
+            actions={
+              <>
+                <Button kind="second" onClick={() => setConfirming(false)}>
+                  Keep editing
+                </Button>
+                <Button kind="main" busy={busy} onClick={() => void send()}>
+                  Send to {people(chosen.length)}
+                </Button>
+              </>
+            }
+          >
+            <p className={flow.small}>
+              To{' '}
+              {everyone
+                ? `all ${all.length} ${who}`
+                : chosen.map((person) => person.name).join(', ')}
+              . It cannot be taken back once sent.
+            </p>
+            <span className={flow.strong}>{subject.trim()}</span>
+            <p className={styles.prose}>{body.trim()}</p>
+            {problem ? <Message tone="danger">{problem}</Message> : null}
+          </Modal>
+        ) : null}
+      </SectionCard>
+      <section className={c.preview} aria-label="Message preview">
+        <div className={c.summary}>
+          <div className={flow.spread}>
+            <span>Recipients</span>
+            <Glyph name="Messages" />
+          </div>
+          <div className={flow.spread}>
+            <strong>{loaded.state === 'ready' ? chosen.length : '—'}</strong>
+            <div className={c.faces}>
+              {chosen.slice(0, 4).map((person) => (
+                <Initials key={person.email} name={person.name || person.email} />
+              ))}
+            </div>
+          </div>
+          <span>
+            {everyone ? 'All' : 'Selected'} {who} · Individual emails
+          </span>
+        </div>
+        <div className={c.letter}>
+          <div className={flow.spread}>
+            <h2>Preview</h2>
+            {chosen.length > 1 ? (
+              <div className={c.pager}>
+                <button
+                  type="button"
+                  aria-label="Previous recipient"
+                  disabled={!position}
+                  onClick={() => setSample(position - 1)}
+                >
+                  <Glyph name="Previous" size={16} />
+                </button>
+                {position + 1} / {chosen.length}
+                <button
+                  type="button"
+                  aria-label="Next recipient"
+                  disabled={position + 1 >= chosen.length}
+                  onClick={() => setSample(position + 1)}
+                >
+                  <Glyph name="Next" size={16} />
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <div className={c.address}>
+            <Initials name={recipient?.name || recipient?.email || '?'} />
+            <div>
+              <strong>{recipient?.name || recipient?.email || 'Choose a recipient'}</strong>
+              <small>{recipient?.email}</small>
+            </div>
+          </div>
+          <h3>{subject.trim() || 'Your subject'}</h3>
+          <p>Dear {greeting},</p>
+          <p className={c.body}>{body.trim() || 'Your message will appear here.'}</p>
+          <p>
+            Regards,
+            <br />
+            {me.name}
+            <br />
+            {conference.name}
           </p>
-          <span className={flow.strong}>{subject.trim()}</span>
-          <p className={styles.prose}>{body.trim()}</p>
-          {problem ? <Message tone="danger">{problem}</Message> : null}
-        </Modal>
-      ) : null}
-    </SectionCard>
+          <small>Sample using the standard template. Custom wording may vary.</small>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -354,20 +454,13 @@ function EmailLog({
         <span className={flow.small}>{formatDay(row.sentAt ?? row.queuedAt, timeZone)}</span>
       ),
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
   ];
 
   return (
     <>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
-            label="Search by address or subject"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+      <div className={work.controls + ' ' + c.tools}>
+        <ListSearch label="Search by address or subject" value={typed} onChange={setTyped} />
         <SelectField
           label="State"
           value={status}
@@ -388,7 +481,7 @@ function EmailLog({
       {problem ? <Message tone="danger">{problem}</Message> : null}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + c.list}>
           <DataList
             caption="Emails this conference has sent"
             columns={columns}
@@ -485,20 +578,24 @@ export function Messages() {
   };
 
   return (
-    <div className={shell.column}>
-      <PageHeader
-        title="Messages"
-        lead="Write to the conference's authors or reviewers, and see every email it has sent."
-      />
-      <ViewSwitch
-        label="View"
-        options={views}
-        current={view}
-        onChange={(next) => {
-          setNote(null);
-          go({ view: next === 'write' ? null : next, email: null, campaign: null, template: null });
-        }}
-      />
+    <div className={work.page + ' ' + c.page}>
+      <PageHeader title="Messages" lead={conference.name} />
+      <div className={work.tabs}>
+        <ViewSwitch
+          label="View"
+          options={views}
+          current={view}
+          onChange={(next) => {
+            setNote(null);
+            go({
+              view: next === 'write' ? null : next,
+              email: null,
+              campaign: null,
+              template: null,
+            });
+          }}
+        />
+      </div>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {view === 'write' ? <Write conferenceId={conference.id} onSent={setNote} /> : null}
       {view === 'log' ? (

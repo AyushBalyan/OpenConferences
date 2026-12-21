@@ -10,6 +10,66 @@ Columns are Backlog, Next, In progress (limit of three), Review and Done. Card k
 
 ---
 
+## D32. Author and reviewer workspaces
+
+Share the conference shell, searchable lists, status cards and inset details across roles. Author lists link to drafts and paper histories. Reviewers see deadlines and review progress without author details. Drafts include reviews with private changes awaiting resubmission.
+
+Keep submission and review on continuous forms. Progress controls jump to each section so people can revisit earlier answers and review the paper without changing screens. Keep the manuscript, status and submission actions accessible on narrow screens. Score controls use the conference’s configured scale and native radio inputs. Separate comments for decision makers from comments for authors.
+
+A failed author save blocks submission of the older draft. Offer a retry with the current text. Keep submission disabled during file uploads and author changes. Use the participant entry layout for reviewer invitations and the submission link, including sign-in and account creation from that link.
+
+---
+
+## D31. Messages, people and conference settings
+
+Show a draft alongside a sample email. The sender can page through the chosen recipients. Filtering the checklist keeps selections outside the search results, and the confirmation still lists the audience before sending. Organisation templates may change the final wording.
+
+Use the same searchable work lists and inset sheets for invitations, members, delivery history, campaigns, integrations and audit entries. Pending invitations remain visible in Members. Role controls follow the existing permissions.
+
+Keep the settings sections addressable by URL. Separate the submission controls from the shareable link and group each phase’s dates together. Feature switches explain that changes save immediately once unlocked. The appearance preview uses sample figures and changes locally until saved.
+
+---
+
+## D30. Registration, checkout and finance
+
+Keep the organiser’s registration list, student documents and Finance together. The summary counts cover the whole conference. Search, rate and payment filters narrow the list and the CSV export. A registration opens in the same sheet as a paper, with the fee, billing contact and payment history together. Preview the remaining payment balance before a refund.
+
+Finance and Analytics share the same report, currency selector and warnings about missing conversions. Use only provider and reporting data for monetary figures. Registration management requires a conference management role and an enabled registration module.
+
+Show authors their progress through billing, student proof when applicable, payment and registration. Keep checkout with the payment provider. Preview draft fee changes in Settings while keeping the existing edit lock and explicit save.
+
+---
+
+## D29. Conference overview and analytics
+
+The overview pairs the current phase and action queues with an interactive submission history. Analytics uses the same chart and adds institution, reviewer, decision and registration breakdowns. Only people who run the conference can request financial figures, and only when registration is enabled.
+
+Bars show new papers per period. The line tracks the running total across pages. Group by UTC creation date because that is what the review figures API supplies. Fill missing periods with zero and keep the two scales separate. Reveal bars in sequence, draw the curve and fade in its fill. Pointer, touch and keyboard selection all update the same detail panel. Respect reduced motion.
+
+---
+
+## D28. Reviews, assignment and decision workspaces
+
+**Date:** 2026-12-21
+
+Extend D27 to both directions of reviewer assignment and both stages of a decision. Use one summary card, search and filter system across Submissions, Reviews and Decisions. Keep the paper list in place behind a 560px inset sheet. On phones the rows stack and the queue filters scroll horizontally.
+
+- Reviews shows the paper slots or the reviewer's completed workload. A proposed assignment contributes a separate draft indicator. The confirmed workload and totals stay unchanged until the server accepts the assignment. A conflict or a refused assignment keeps its explanation.
+- Decisions separates draft outcomes, recorded decisions and email delivery. The delivery issues filter includes failed and bounced messages. It does not change who can be emailed. When the email log cannot be read, status stays unknown and sending remains unavailable.
+- Review and decision summary cards count the whole corresponding queue. Text, track and outcome filters narrow the list within that queue. Queues can overlap, so their counts need not add up to the total.
+
+## D27. Conference workspace and submission inspection
+
+**Date:** 2026-12-21
+
+Use the owner's Ferna recording as the reference for the first three surfaces. Keep the role and module rules in D22, screen caching in D26 and the floating detail model in D25. The visual guidance below supersedes earlier rules for these surfaces.
+
+1. The conference frame uses a continuous canvas, Urbanist, a 248px rail and a sticky utility row. Navigation icons replace decorative squares. The page finder searches only available destinations. A local dark switch leaves the conference's saved appearance intact.
+2. Submissions uses the four existing status groups as pastel summaries, with queue counts, search and a compact list. Counts reflect the current search and exclude drafts. The list shrinks for short results. The title and state stay visible on phones.
+3. Paper inspection uses an inset 480px sheet. Keep actions visible while the body scrolls. Return to the same queue and position after closing. Full reading and editing stay on the paper page.
+
+**Next review:** check these surfaces with chairs and organisers, including long titles and small screens. Then adapt Reviews and Decisions, followed by the overview and author and reviewer flows. Keep changes to the running product separate.
+
 ## D26. Screens remember what they loaded
 
 **Date:** 2026-12-06

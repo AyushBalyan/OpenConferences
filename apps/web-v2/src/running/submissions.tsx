@@ -8,12 +8,9 @@ import {
   DataList,
   EmptyState,
   Message,
-  PageHeader,
   QueueChips,
   SidePanel,
-  TextField,
   type Column,
-  SheetHeading,
 } from '@/components';
 import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
@@ -21,9 +18,11 @@ import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { STATUS } from '@/papers/paper-page';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import { Glyph } from '@/components/glyph';
 import flow from '@/flow/flow.module.css';
-import styles from './running.module.css';
+import { SummaryCards, ListSearch } from './work-list';
+import work from './work-list.module.css';
+import styles from './submissions.module.css';
 
 type Queue = 'all' | 'waiting' | 'review' | 'decided' | 'withdrawn';
 
@@ -115,40 +114,114 @@ export function Submissions() {
   const authorsOf = (paper: Paper) =>
     [...(paper.authorships ?? [])].sort((a, b) => a.order - b.order);
 
+  const queues = (Object.keys(QUEUES) as Queue[]).map((key) => ({
+    key,
+    label: QUEUES[key].label,
+    count: all.filter(QUEUES[key].has).length,
+  }));
+  const summaries = [
+    { key: 'waiting', icon: 'Clock' },
+    { key: 'review', icon: 'Reviews' },
+    { key: 'decided', icon: 'Decisions' },
+    { key: 'withdrawn', icon: 'Close' },
+  ] as const;
   const columns: Column<Paper>[] = [
     {
       key: 'paper',
       heading: 'Paper',
       cell: (paper) => (
         <span className={styles.cell}>
-          <span className={flow.strong}>{paper.title}</span>
-          <span className={flow.small}>
-            {paper.submissionNumber ?? 'No number'}
-            {authorsOf(paper).length > 0
-              ? ` · ${authorsOf(paper)
-                  .map((author) => author.fullName)
-                  .join(', ')}`
-              : ''}
-          </span>
+          <strong>{paper.title}</strong>
+          <small>{paper.submissionNumber ?? 'No number'}</small>
         </span>
       ),
     },
     {
-      key: 'status',
-      heading: 'Status',
-      cell: (paper) => <Badge tone={STATUS[paper.status].tone}>{STATUS[paper.status].label}</Badge>,
+      key: 'authors',
+      heading: 'Authors',
+      cell: (paper) => {
+        const authors = authorsOf(paper);
+        const first = authors[0];
+        return first ? (
+          <span className={styles.person}>
+            <i aria-hidden="true">
+              {first.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((word) => word[0])
+                .join('')}
+            </i>
+            <span>
+              {first.fullName}
+              {authors.length > 1 ? <small> +{authors.length - 1} more</small> : null}
+            </span>
+          </span>
+        ) : (
+          '—'
+        );
+      },
     },
     {
       key: 'when',
       heading: 'Submitted',
-      cell: (paper) => formatDay(paper.submittedAt ?? null, timeZone) ?? '',
+      cell: (paper) => formatDay(paper.submittedAt ?? null, timeZone) ?? '—',
+    },
+    {
+      key: 'status',
+      heading: 'Status',
+      cell: (paper) => (
+        <span data-state={paper.status}>
+          <Badge tone={STATUS[paper.status].tone}>{STATUS[paper.status].label}</Badge>
+        </span>
+      ),
+    },
+    {
+      key: 'details',
+      heading: '',
+      cell: () => (
+        <span className={styles.view} aria-hidden="true">
+          View <Glyph name="Arrow" size={15} />
+        </span>
+      ),
     },
   ];
-
   return (
-    <div className={shell.column}>
-      <PageHeader title="Submissions" lead={`Every paper sent to ${conference.name}.`} />
-      <div className={styles.toolbar}>
+    <div className={styles.page} data-paper-open={!!open}>
+      <header className={styles.heading}>
+        <div>
+          <h1>Submissions</h1>
+          <p>Find a paper, check its status or read the manuscript.</p>
+        </div>
+        <ButtonLink kind="main" href={`/c/${conference.id}/reviews`}>
+          <Glyph name="Reviews" />
+          Manage reviews
+        </ButtonLink>
+      </header>
+      <div className={styles.tabs}>
+        <span>
+          All submissions <b>{loaded.state === 'ready' ? all.length : '…'}</b>
+        </span>
+        <ButtonLink kind="quiet" href={`/c/${conference.id}/decisions`}>
+          Decisions
+        </ButtonLink>
+      </div>
+      <SummaryCards
+        loading={loaded.state !== 'ready'}
+        cards={summaries.map(({ key, icon }) => {
+          const count = queues.find((item) => item.key === key)!.count;
+          return {
+            icon,
+            count,
+            label: key === 'waiting' ? 'Waiting' : QUEUES[key].label,
+            active: queue === key,
+            select: () => setQueue(queue === key ? 'all' : key),
+            detail: all.length
+              ? Math.round((100 * count) / all.length) + '% of ' + (search ? 'matches' : 'papers')
+              : '—',
+          };
+        })}
+      />
+      <div className={work.filters}>
         <QueueChips
           label="Show"
           options={(Object.keys(QUEUES) as Queue[]).map((key) => ({
@@ -162,20 +235,17 @@ export function Submissions() {
             setOpenId(null);
           }}
         />
-        <div className={styles.search}>
-          <TextField
-            label="Search by title, number or author"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+        <ListSearch
+          label="Search by title, number or author"
+          placeholder="Title, paper number or author"
+          value={typed}
+          onChange={setTyped}
+        />
       </div>
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      {problem ? <Message tone="danger">{problem}</Message> : null}
+
       {loaded.state !== 'failed' ? (
-        <div className={styles.split}>
+        <>
           <div className={styles.list}>
             <DataList
               caption="Submissions"
@@ -183,7 +253,10 @@ export function Submissions() {
               rows={rows}
               rowKey={(paper) => paper.id}
               selectedKey={openId}
-              onSelect={(paper) => setOpenId(paper.id === openId ? null : paper.id)}
+              onSelect={(paper) => {
+                setProblem(null);
+                setOpenId(paper.id);
+              }}
               loading={loaded.state === 'loading'}
               empty={
                 search ? (
@@ -213,48 +286,62 @@ export function Submissions() {
               kicker={open.submissionNumber ?? undefined}
               title={open.title}
               onClose={() => setOpenId(null)}
-            >
-              <div className={flow.stack}>
-                <div className={flow.row}>
-                  <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
-                  <span className={flow.small}>
-                    Submitted {formatDay(open.submittedAt ?? null, timeZone)}
-                  </span>
-                </div>
-                <div>
-                  <SheetHeading>Authors</SheetHeading>
-                  <ul className={flow.list}>
-                    {authorsOf(open).map((author) => (
-                      <li key={author.id}>
-                        {author.fullName}
-                        {author.affiliation ? `, ${author.affiliation}` : ''}
-                        {author.isCorresponding ? ' (corresponding)' : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <SheetHeading>Abstract</SheetHeading>
-                <p className={styles.prose}>{open.abstract}</p>
-                {open.keywords.length > 0 ? (
-                  <p className={flow.small}>Keywords: {open.keywords.join(', ')}</p>
-                ) : null}
-                <ButtonLink kind="main" href={`/c/${conference.id}/papers/${open.id}`}>
-                  Open the paper page
-                </ButtonLink>
-                <div className={flow.row}>
+              footer={
+                <>
                   <Button
                     kind="second"
                     busy={opening}
                     disabled={!(open.currentVersion ?? open.latestVersion)}
                     onClick={() => void openPdf(open)}
                   >
+                    <Glyph name="Submissions" />
                     Open the PDF
                   </Button>
+                  <ButtonLink kind="main" href={`/c/${conference.id}/papers/${open.id}`}>
+                    Open the paper page <Glyph name="Arrow" />
+                  </ButtonLink>
+                </>
+              }
+            >
+              <div className={flow.stack}>
+                {problem ? <Message tone="danger">{problem}</Message> : null}
+                <div className={styles.metadata}>
+                  <span>Status</span>
+                  <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
+                  <span>Submitted</span>
+                  <strong>{formatDay(open.submittedAt ?? null, timeZone) ?? '—'}</strong>
                 </div>
+                <section>
+                  <h3>Authors</h3>
+                  {authorsOf(open).map((author) => (
+                    <div className={styles.author} key={author.id}>
+                      <Glyph name="People" />
+                      <span>
+                        {author.fullName}
+                        {author.affiliation ? ', ' + author.affiliation : ''}
+                        {author.isCorresponding ? ' (corresponding)' : ''}
+                      </span>
+                    </div>
+                  ))}
+                </section>
+                <section>
+                  <h3>Abstract</h3>
+                  <p className={styles.prose}>{open.abstract}</p>
+                </section>
+                {open.keywords.length > 0 ? (
+                  <section>
+                    <h3>Keywords</h3>
+                    <div className={styles.keywords}>
+                      {open.keywords.map((word, i) => (
+                        <span key={i}>{word}</span>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
               </div>
             </SidePanel>
           ) : null}
-        </div>
+        </>
       ) : null}
     </div>
   );

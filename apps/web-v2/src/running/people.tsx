@@ -14,7 +14,6 @@ import {
   Modal,
   PageHeader,
   QueueChips,
-  SectionCard,
   SidePanel,
   TagField,
   TextArea,
@@ -29,9 +28,12 @@ import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import { rolesAsNouns } from '@/shell/nav';
 import { useMe } from '@/shell/session';
-import shell from '@/shell/shell.module.css';
+
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
+import work from './work-list.module.css';
+import c from './communications.module.css';
+import { Initials, SummaryCards, ListSearch, RowAction } from './work-list';
 
 type View = 'invitations' | 'members';
 type Invitation = z.infer<typeof reviewerInvitationSchema>;
@@ -144,7 +146,7 @@ function Invite({
   };
 
   return (
-    <SectionCard title="Invite a reviewer">
+    <SidePanel title="Invite a reviewer" onClose={onClose}>
       <form className={flow.stack} onSubmit={(event) => void submit(event)}>
         <TextField
           label="Email"
@@ -214,7 +216,7 @@ function Invite({
           </Button>
         </div>
       </form>
-    </SectionCard>
+    </SidePanel>
   );
 }
 
@@ -344,11 +346,14 @@ function Invitations({
       key: 'person',
       heading: 'Person',
       cell: (row) => (
-        <span className={styles.cell}>
-          <span className={flow.strong}>{row.name || row.email}</span>
-          <span className={flow.small}>
-            {row.name ? `${row.email} · ` : ''}
-            {(row.researchFields ?? []).join(', ') || 'No research fields given'}
+        <span className={work.person}>
+          <Initials name={row.name || row.email} />
+          <span className={styles.cell}>
+            <span className={flow.strong}>{row.name || row.email}</span>
+            <span className={flow.small}>
+              {row.name ? `${row.email} · ` : ''}
+              {(row.researchFields ?? []).join(', ') || 'No research fields given'}
+            </span>
           </span>
         </span>
       ),
@@ -368,6 +373,7 @@ function Invitations({
         <span className={flow.small}>{formatDay(row.sentAt ?? row.createdAt, timeZone)}</span>
       ),
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
   ];
 
   return (
@@ -383,24 +389,29 @@ function Invitations({
       ) : null}
       {problem && !revoking ? <Message tone="danger">{problem}</Message> : null}
 
-      {inviting ? (
-        <Invite conferenceId={conferenceId} onDone={done} onClose={() => setInviting(false)} />
-      ) : (
-        <div>
-          <Button
-            kind="main"
-            onClick={() => {
-              setNote(null);
-              setLink(null);
-              setInviting(true);
-            }}
-          >
-            Invite a reviewer
-          </Button>
-        </div>
-      )}
-
-      <div className={styles.toolbar}>
+      <SummaryCards
+        loading={loaded.state === 'loading'}
+        cards={(
+          [
+            ['ALL', 'Invitations', 'Messages', 'All reviewers invited'],
+            ['WAITING', 'Pending', 'Clock', 'Waiting for a reply'],
+            ['ACCEPTED', 'Accepted', 'Decisions', 'Joined the review team'],
+            ['DECLINED', 'Declined', 'Reviews', 'Unable to review'],
+          ] as const
+        ).map(([key, label, icon, detail]) => ({
+          label,
+          icon,
+          detail,
+          count:
+            key === 'ALL' ? all.length : all.filter((row) => invitationState(row) === key).length,
+          active: queue === key,
+          select: () => {
+            setQueue(key);
+            onOpen(null);
+          },
+        }))}
+      />
+      <div className={work.filters}>
         <QueueChips
           label="Show invitations"
           options={[
@@ -418,21 +429,31 @@ function Invitations({
           }}
         />
       </div>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
-            label="Search by name, email or research field"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+      <div className={work.controls + ' ' + c.tools}>
+        <ListSearch
+          label="Search by name, email or research field"
+          value={typed}
+          onChange={setTyped}
+        />{' '}
+        <Button
+          kind="main"
+          onClick={() => {
+            setNote(null);
+            setLink(null);
+            setInviting(true);
+          }}
+        >
+          Invite a reviewer
+        </Button>
       </div>
+      {inviting ? (
+        <Invite conferenceId={conferenceId} onDone={done} onClose={() => setInviting(false)} />
+      ) : null}
+
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + c.list}>
           <DataList
             caption="Reviewer invitations"
             columns={columns}
@@ -636,7 +657,7 @@ function AddPerson({
   };
 
   return (
-    <SectionCard title="Add a person">
+    <SidePanel title="Add a person" onClose={onClose}>
       <form className={flow.stack} onSubmit={(event) => void submit(event)}>
         <TextField
           label="Their email"
@@ -685,7 +706,7 @@ function AddPerson({
           </Button>
         </div>
       </form>
-    </SectionCard>
+    </SidePanel>
   );
 }
 
@@ -836,9 +857,12 @@ function Members({
       key: 'person',
       heading: 'Person',
       cell: (row) => (
-        <span className={styles.cell}>
-          <span className={flow.strong}>{row.name}</span>
-          <span className={flow.small}>{row.email}</span>
+        <span className={work.person}>
+          <Initials name={row.name} />
+          <span className={styles.cell}>
+            <span className={flow.strong}>{row.name}</span>
+            <span className={flow.small}>{row.email}</span>
+          </span>
         </span>
       ),
     },
@@ -857,42 +881,38 @@ function Members({
         </span>
       ),
     },
+    {
+      key: 'action',
+      heading: '',
+      cell: (row) => (canChange && row.kind === 'member' ? <RowAction label="Manage" /> : null),
+    },
   ];
 
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {canChange ? (
-        adding ? (
-          <AddPerson
-            conferenceId={conferenceId}
-            myRoles={myRoles}
-            onDone={(result) => {
-              setNote(result);
-              setAdding(false);
-              loaded.reload();
-            }}
-            onClose={() => setAdding(false)}
-          />
-        ) : (
-          <div>
-            <Button
-              kind="main"
-              onClick={() => {
-                setNote(null);
-                setAdding(true);
-              }}
-            >
-              Add a person
-            </Button>
-          </div>
-        )
-      ) : (
-        <p className={flow.small}>
-          You can see who is in the conference. An organiser changes who has which role.
-        </p>
-      )}
-      <div className={styles.toolbar}>
+      <SummaryCards
+        loading={loaded.state === 'loading'}
+        cards={(
+          [
+            ['ALL', 'Everyone', 'People', 'Includes pending invitations'],
+            ['REVIEWER', 'Reviewers', 'Reviews', 'Review team'],
+            ['AUTHOR', 'Authors', 'Submissions', 'Submitting papers'],
+            ['CHAIR', 'Chairs', 'Decisions', 'Review coordination'],
+          ] as const
+        ).map(([key, label, icon, detail]) => ({
+          label,
+          icon,
+          detail,
+          count: rows.filter((row) => has(row, key)).length,
+          active: queue === key,
+          select: () => {
+            setQueue(key);
+            onOpen(null);
+          },
+        }))}
+      />
+      <div className={work.filters}>
         <QueueChips
           label="Show members"
           options={(Object.keys(ROLE_QUEUES) as RoleQueue[]).map((key) => ({
@@ -907,21 +927,41 @@ function Members({
           }}
         />
       </div>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
-            label="Search by name or email"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+      <div className={work.controls + ' ' + c.tools}>
+        <ListSearch label="Search by name or email" value={typed} onChange={setTyped} />{' '}
+        {canChange ? (
+          <Button
+            kind="main"
+            onClick={() => {
+              setNote(null);
+              setAdding(true);
+            }}
+          >
+            Add a person
+          </Button>
+        ) : (
+          <p className={flow.small}>
+            You can see who is in the conference. An organiser changes who has which role.
+          </p>
+        )}
       </div>
+      {canChange && adding ? (
+        <AddPerson
+          conferenceId={conferenceId}
+          myRoles={myRoles}
+          onDone={(result) => {
+            setNote(result);
+            setAdding(false);
+            loaded.reload();
+          }}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + c.list}>
           <DataList
             caption="Members of the conference"
             columns={columns}
@@ -1096,22 +1136,21 @@ export function People() {
   };
 
   return (
-    <div className={shell.column}>
-      <PageHeader
-        title="People"
-        lead="Invite reviewers, follow their answers, and see everyone who is in the conference."
-      />
-      <ViewSwitch
-        label="View"
-        options={[
-          { key: 'invitations', label: 'Reviewer invitations' },
-          { key: 'members', label: 'Members' },
-        ]}
-        current={view}
-        onChange={(next) =>
-          go({ view: next === 'invitations' ? null : next, invitation: null, member: null })
-        }
-      />
+    <div className={work.page + ' ' + c.page}>
+      <PageHeader title="People" lead={conference.name} />
+      <div className={work.tabs}>
+        <ViewSwitch
+          label="View"
+          options={[
+            { key: 'invitations', label: 'Reviewer invitations' },
+            { key: 'members', label: 'Members' },
+          ]}
+          current={view}
+          onChange={(next) =>
+            go({ view: next === 'invitations' ? null : next, invitation: null, member: null })
+          }
+        />
+      </div>
       {view === 'invitations' ? (
         <Invitations
           conferenceId={conference.id}

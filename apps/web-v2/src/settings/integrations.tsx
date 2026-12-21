@@ -33,6 +33,8 @@ import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import flow from '@/flow/flow.module.css';
+import work from '@/running/work-list.module.css';
+import { RowAction } from '@/running/work-list';
 import styles from '@/running/running.module.css';
 
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
@@ -296,6 +298,7 @@ export function Integrations() {
       heading: 'Stands',
       cell: (row) => <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>,
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
   ];
 
   const daysOk = /^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 90;
@@ -358,7 +361,7 @@ export function Integrations() {
       )}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list}>
           <DataList
             caption="Integrations"
             columns={columns}

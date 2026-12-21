@@ -778,7 +778,7 @@
   right: 0;
   left: 0;
   border-radius: var(--radius-field);
-  background: var(--accent);
+  background: color-mix(in srgb, var(--action) 12%, var(--page));
   pointer-events: none;
 }
 .nav[data-glide='on'] .navItem {
@@ -791,7 +791,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--min-target);
+  min-height: 39px;
+  font-size: 14px;
+  border-radius: 10px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-field);
   color: var(--ink);
@@ -799,21 +801,11 @@
   text-decoration: none;
 }
 .navItem:hover {
-  background: var(--page);
+  background: color-mix(in srgb, var(--ink) 6%, var(--page));
 }
 .navItem[aria-current='page'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.navDot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--line);
-}
-.navItem[aria-current='page'] .navDot {
-  display: none;
+  background: color-mix(in srgb, var(--action) 12%, var(--page));
+  color: var(--action-text);
 }
 .navLabel {
   flex-grow: 1;

@@ -122,6 +122,12 @@ test('My papers lists what the author submitted, and Home opens it', async ({ br
   await expect(row(titles.accept).getByText('Decided')).toBeVisible();
   await expect(row(titles.withdraw).getByText('Submitted', { exact: true })).toBeVisible();
 
+  const search = page.getByLabel('Search by title, number or status');
+  await search.fill(titles.revise);
+  await expect(row(titles.accept)).toHaveCount(0);
+  await search.clear();
+  await expect(row(titles.accept)).toBeVisible();
+
   // A draft is continued or deleted from here.
   await page.getByRole('link', { name: 'Submit a paper' }).first().click();
   await page.getByLabel('Title').fill(`Draft ${run}`);

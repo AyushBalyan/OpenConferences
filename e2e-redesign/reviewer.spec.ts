@@ -139,7 +139,7 @@ test('a reviewer sees what is due, reads what a paper is about, and declines it 
   await expect(page.getByText('2 reviews to do', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^To do\s*2$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^To do\s*2\b/ })).toBeVisible();
   await expect(row(page, titles.review).getByText('Not started')).toBeVisible();
 
   // The details open beside the list: the abstract, never the authors.
@@ -159,7 +159,7 @@ test('a reviewer sees what is due, reads what a paper is about, and declines it 
   await confirm.click();
   await expect(page.getByText(`You declined “${titles.decline}”.`)).toBeVisible();
   await expect(row(page, titles.decline)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^To do\s*1$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^To do\s*1\b/ })).toBeVisible();
 });
 
 test('a reviewer writes a review that saves itself, sends it, and changes it afterwards', async ({
@@ -173,6 +173,8 @@ test('a reviewer writes a review that saves itself, sends it, and changes it aft
 
   // The form says what is missing, and cannot be sent until it is filled in.
   const send = page.getByRole('button', { name: 'Send the review' });
+  const progress = page.getByRole('navigation', { name: 'Review progress' });
+  await expect(progress.getByText('0 / 2')).toBeVisible();
   await expect(page.getByText('Before you can send it')).toBeVisible();
   await expect(page.getByText('Score for Originality is required')).toBeVisible();
   await expect(send).toBeDisabled();
@@ -183,6 +185,7 @@ test('a reviewer writes a review that saves itself, sends it, and changes it aft
   await page.getByLabel('For the authors').fill('Sound method. Please add units to every axis.');
   await page.getByLabel('For the people deciding (optional)').fill('No concerns.');
   await expect(page.getByText('Draft saved')).toBeVisible();
+  await expect(progress.getByText('2 / 2')).toBeVisible();
   await expect(page.getByText('Everything needed is filled in.')).toBeVisible();
 
   // What was typed is still there after leaving and coming back.
@@ -210,6 +213,6 @@ test('a reviewer writes a review that saves itself, sends it, and changes it aft
   // With nothing left to do, the list opens on what was sent.
   await page.getByRole('link', { name: 'Back to my reviews' }).click();
   await expect(row(page, titles.review).getByText('Submitted')).toBeVisible();
-  await page.getByRole('button', { name: /^To do\s*0$/ }).click();
+  await page.getByRole('button', { name: /^To do\s*0\b/ }).click();
   await expect(page.getByRole('heading', { name: 'Nothing left to review' })).toBeVisible();
 });

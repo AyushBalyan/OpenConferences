@@ -71,6 +71,14 @@ export const NAV_ITEMS: ReadonlyArray<Item> = [
     built: true,
   },
   {
+    key: 'analytics',
+    label: 'Analytics',
+    path: '/analytics',
+    roles: RUNS_REVIEWS,
+    group: 'conference',
+    built: true,
+  },
+  {
     key: 'submissions',
     label: 'Submissions',
     path: '/submissions',

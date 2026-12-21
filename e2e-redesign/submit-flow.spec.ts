@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 /**
  * The Phase 3 reference flow: an author follows a conference's submit link,
  * creates an account, and submits a paper. It runs against the real API,
- * worker, database, Redis and file store; nothing is mocked.
+ * worker, database, Redis and file store. One request is blocked to test a failed save.
  */
 
 const submitLink = process.env.E2E_SUBMIT_LINK;
@@ -105,6 +105,22 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await expect(page.getByLabel('Title')).toHaveValue(title);
   await expect(page.getByText('1. Ade Idowu')).toBeVisible();
   await expect(page.getByText('Uploaded and checked. Ready to submit.')).toBeVisible();
+
+  await expect(
+    page.getByRole('navigation', { name: 'Submission progress' }).getByText('3 / 3'),
+  ).toBeVisible();
+  // Block the update to make sure a failed save cannot submit the previous version.
+  const draftUrl = '**/papers/' + new URL(page.url()).searchParams.get('paper');
+  await page.route(draftUrl, (route) =>
+    route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+  );
+  await page.getByLabel('Title').fill(title + ' (unsaved change)');
+  await expect(page.getByText('Save failed', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/submit\?paper=/);
+  await expect(submit).toBeDisabled();
+  await page.unroute(draftUrl);
+  await page.reload();
+  await expect(page.getByLabel('Title')).toHaveValue(title);
 
   // 4. Submit, and see the number.
   await expect(submit).toBeEnabled();

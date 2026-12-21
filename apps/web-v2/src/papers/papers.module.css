@@ -85,3 +85,63 @@
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
+.detail.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.detail.detail > header {
+  margin-bottom: 0;
+}
+.detail.detail > header h1 {
+  font-size: clamp(26px, 2.3vw, 34px);
+  letter-spacing: -0.8px;
+}
+.detail > section {
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+}
+.timeline li {
+  border-radius: 14px;
+  color: var(--ink);
+  padding: 15px;
+  font-size: 13px;
+}
+.timeline li[data-stage='done'] {
+  background: var(--action);
+  color: var(--on-action);
+}
+.timeline li[data-stage='now'] {
+  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 14%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+.detail .next {
+  padding: 22px;
+  line-height: 1.55;
+}
+.detail .nextTitle {
+  margin-top: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timeline li,
+  .detail > section {
+    animation: rise 320ms var(--ease) backwards;
+  }
+  .timeline li:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .timeline li:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .timeline li:nth-child(n + 4) {
+    animation-delay: 120ms;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

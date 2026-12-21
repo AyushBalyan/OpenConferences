@@ -109,11 +109,12 @@
 .squares {
   display: inline-flex;
   gap: var(--space-1);
+  flex-wrap: wrap;
 }
 .square {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-chip);
+  width: 16px;
+  height: 10px;
+  border-radius: 4px;
   border: 2px solid var(--line);
   background: var(--surface);
 }
@@ -138,7 +139,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   margin: 0;
-  padding: 0;
+  padding: 0 0 10px;
   list-style: none;
   font-size: var(--text-xs);
   color: var(--ink-2);
@@ -150,7 +151,7 @@
 }
 .draftBar {
   position: sticky;
-  bottom: 0;
+  bottom: 12px;
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -159,8 +160,10 @@
   gap: var(--space-3) var(--space-5);
   padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-card);
-  background: var(--attention);
-  color: var(--on-attention);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--ink) 15%, transparent);
 }
 .draftGroup {
   display: flex;

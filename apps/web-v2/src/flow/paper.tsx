@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import ui from './participant.module.css';
 import { ButtonLink, Illustration, Message, SectionCard, Loading } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import type { Paper } from '@/lib/submission';
@@ -75,43 +76,45 @@ export function Submitted({ conferenceId, paperId }: { conferenceId: string; pap
   const email = correspondingEmail(paper);
 
   return (
-    <SectionCard>
-      <div className={flow.spread}>
-        <div className={flow.grow}>
-          <p className={flow.kicker}>
-            Submitted{paper.submittedAt ? ` · ${formatDay(paper.submittedAt, timeZone)}` : ''}
-          </p>
-          <h1 className={flow.title}>Your paper is in</h1>
-          <p className={flow.text}>{paper.title}</p>
-        </div>
-        <Illustration name="paperSubmitted" />
-      </div>
-      {paper.submissionNumber ? (
-        <dl className={flow.facts}>
-          <div className={flow.fact}>
-            <dt>Your submission number</dt>
-            <dd className={flow.number}>{paper.submissionNumber}</dd>
+    <div className={ui.receipt}>
+      <SectionCard>
+        <div className={flow.spread}>
+          <div className={flow.grow}>
+            <p className={flow.kicker}>
+              Submitted{paper.submittedAt ? ` · ${formatDay(paper.submittedAt, timeZone)}` : ''}
+            </p>
+            <h1 className={flow.title}>Your paper is in</h1>
+            <p className={flow.text}>{paper.title}</p>
           </div>
-        </dl>
-      ) : null}
-      <div className={flow.stack}>
-        <span className={flow.strong}>What happens next</span>
-        <ul className={flow.list}>
-          {email ? <li>We emailed a confirmation to {email}.</li> : null}
-          <li>
-            {closes
-              ? `Reviewers read it after submissions to ${conferenceName} close on ${closes}.`
-              : `Reviewers read it after submissions to ${conferenceName} close.`}
-          </li>
-          <li>You hear the decision by email and on the paper&apos;s page.</li>
-        </ul>
-      </div>
-      <div className={flow.row}>
-        <ButtonLink kind="main" href={`/c/${conferenceId}/papers/${paperId}`}>
-          Go to the paper&apos;s page
-        </ButtonLink>
-        <ButtonLink href={`/c/${conferenceId}/submit`}>Submit another</ButtonLink>
-      </div>
-    </SectionCard>
+          <Illustration name="paperSubmitted" />
+        </div>
+        {paper.submissionNumber ? (
+          <dl className={flow.facts}>
+            <div className={flow.fact}>
+              <dt>Your submission number</dt>
+              <dd className={flow.number}>{paper.submissionNumber}</dd>
+            </div>
+          </dl>
+        ) : null}
+        <div className={flow.stack}>
+          <span className={flow.strong}>What happens next</span>
+          <ul className={flow.list}>
+            {email ? <li>We emailed a confirmation to {email}.</li> : null}
+            <li>
+              {closes
+                ? `Reviewers read it after submissions to ${conferenceName} close on ${closes}.`
+                : `Reviewers read it after submissions to ${conferenceName} close.`}
+            </li>
+            <li>You hear the decision by email and on the paper&apos;s page.</li>
+          </ul>
+        </div>
+        <div className={flow.row}>
+          <ButtonLink kind="main" href={`/c/${conferenceId}/papers/${paperId}`}>
+            Go to the paper&apos;s page
+          </ButtonLink>
+          <ButtonLink href={`/c/${conferenceId}/submit`}>Submit another</ButtonLink>
+        </div>
+      </SectionCard>
+    </div>
   );
 }

@@ -181,9 +181,16 @@ test('outcomes are drafted, kept across a reload, and recorded together without 
     'Reject, draft',
   );
 
+  // Drafts remain distinct from recorded decisions and filter within the search.
+  await closeSheet(page);
+  const drafts = page.getByRole('button', { name: /Kept in this tab/ });
+  await drafts.click();
+  await expect(page.getByRole('row', { name: new RegExp(run) })).toHaveCount(2);
+  await drafts.click();
+  await expect(page.getByRole('row', { name: new RegExp(run) })).toHaveCount(3);
+
   // Both are recorded with one confirmation.
   const bar = page.getByRole('status').filter({ hasText: 'drafted outcome' });
-  await closeSheet(page);
   await bar.getByRole('button', { name: 'Review and record all' }).click();
   const confirm = page.getByRole('dialog', { name: 'Record these decisions?' });
   await expect(confirm.getByText(new RegExp(titles.first))).toBeVisible();

@@ -1,5 +1,6 @@
 'use client';
 
+import { Glyph } from './glyph';
 import Link from 'next/link';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CloseIcon, cx, IconButton, PencilIcon } from './buttons';
@@ -202,8 +203,29 @@ export function SidePanel({
 
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    sheet.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    sheet.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Tab' && sheet.current && !document.querySelector('dialog[open]')) {
+        const items = Array.from(
+          sheet.current.querySelectorAll<HTMLElement>(
+            'a[href],button:enabled,input:enabled,textarea:enabled,select:enabled,[tabindex="0"]',
+          ),
+        ).filter((el) => el.getClientRects().length);
+        const first = items[0],
+          last = items[items.length - 1];
+        if (
+          event.shiftKey &&
+          (document.activeElement === first || document.activeElement === sheet.current)
+        ) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
       // A modal opened from the sheet takes Escape for itself.
       if (event.key === 'Escape' && !document.querySelector('dialog[open]')) closeRef.current();
     };
@@ -211,7 +233,8 @@ export function SidePanel({
     return () => {
       document.removeEventListener('keydown', onKey);
       if (leave.current) clearTimeout(leave.current);
-      if (before?.isConnected) before.focus();
+      document.body.style.overflow = previousOverflow;
+      if (before?.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
 
@@ -355,11 +378,7 @@ export function NavMenu({
           aria-current={entry.href === currentHref ? 'page' : undefined}
           onNavigate={onNavigate ? () => onNavigate(entry.href) : undefined}
         >
-          <span
-            className={styles.navDot}
-            aria-hidden="true"
-            style={entry.section ? { background: `var(--section-${entry.section})` } : undefined}
-          />
+          <Glyph name={entry.label} />
           <span className={styles.navLabel}>{entry.label}</span>
           {entry.count === undefined ? null : (
             <span className={cx(styles.badge, styles.badgeAttention)}>{entry.count}</span>

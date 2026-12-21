@@ -42,7 +42,9 @@ import {
   type Square,
 } from '@/lib/workspace';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import { SummaryCards, ListSearch, RowAction, Initials } from './work-list';
+import work from './work-list.module.css';
+import { Glyph } from '@/components/glyph';
 import flow from '@/flow/flow.module.css';
 import { PaperPanel, ReviewerPanel } from './review-panels';
 import styles from './running.module.css';
@@ -513,6 +515,36 @@ export function Reviews() {
     }
   };
 
+  const paperCard = (key: PaperQueue, icon: string, detail: string) => ({
+    icon,
+    detail,
+    label: PAPER_QUEUES[key].label,
+    count: rows.filter(PAPER_QUEUES[key].has).length,
+    active: paperQueue === key,
+    select: () => go({ queue: paperQueue === key ? null : key, paper: null }),
+  });
+  const reviewerCard = (key: ReviewerQueue, icon: string, detail: string) => ({
+    icon,
+    detail,
+    label: REVIEWER_QUEUES[key].label,
+    count: reviewers.filter(REVIEWER_QUEUES[key].has).length,
+    active: reviewerQueue === key,
+    select: () => go({ queue: reviewerQueue === key ? null : key, reviewer: null }),
+  });
+  const cards =
+    view === 'papers'
+      ? [
+          paperCard('NEEDS_REVIEWERS', 'People', 'Papers with open slots'),
+          paperCard('OVERDUE', 'Clock', 'Papers past a review deadline'),
+          paperCard('READY_TO_DECIDE', 'Decisions', 'Review target met'),
+          paperCard('DECLINED', 'Close', 'Papers with a decline'),
+        ]
+      : [
+          reviewerCard('OVERDUE', 'Clock', 'Reviewers past a deadline'),
+          reviewerCard('DUE_SOON', 'Reviews', 'Reviewers due soon'),
+          reviewerCard('ALL_SUBMITTED', 'Decisions', 'No reviews left to write'),
+          reviewerCard('NO_PAPERS', 'People', 'Without an assignment'),
+        ];
   const paperColumns: Column<PaperRow>[] = [
     {
       key: 'paper',
@@ -543,17 +575,24 @@ export function Reviews() {
     },
     {
       key: 'state',
-      heading: 'Needs',
+      heading: 'Status',
       cell: (row) =>
         row.readyForDecision ? (
           <Badge tone="good">Ready to decide</Badge>
         ) : row.overdueReviewCount > 0 ? (
-          <Badge tone="late">{row.overdueReviewCount} overdue</Badge>
+          <Badge tone="danger">{row.overdueReviewCount} overdue</Badge>
         ) : row.needsReviewers ? (
-          <Badge tone="attention">Reviewers</Badge>
+          <Badge tone="late">Needs reviewers</Badge>
         ) : (row.declinedCount ?? 0) > 0 ? (
           <Badge tone="late">Declined</Badge>
-        ) : null,
+        ) : (
+          <Badge>In progress</Badge>
+        ),
+    },
+    {
+      key: 'details',
+      heading: '',
+      cell: (row) => <RowAction label={row.needsReviewers ? 'Assign' : 'View'} />,
     },
   ];
 
@@ -562,41 +601,56 @@ export function Reviews() {
       key: 'reviewer',
       heading: 'Reviewer',
       cell: (row) => (
-        <span className={styles.cell}>
-          <span className={flow.strong}>{row.name}</span>
-          <span className={flow.small}>
-            {(row.researchFields ?? []).join(', ') || 'No research fields given'}
+        <span className={work.person}>
+          <Initials name={row.name} />
+          <span className={styles.cell}>
+            <span className={flow.strong}>{row.name}</span>
+            <span className={flow.small}>
+              {(row.researchFields ?? []).join(', ') || 'No research fields given'}
+            </span>
           </span>
         </span>
       ),
     },
     {
       key: 'papers',
-      heading: 'Papers',
-      cell: (row) => (
-        <span className={flow.small}>
-          {row.assigned} assigned, {row.submitted} in
-        </span>
-      ),
+      heading: 'Review progress',
+      cell: (row) => {
+        const planned = draft.filter((item) => item.reviewerUserId === row.userId).length;
+        return (
+          <span className={work.load}>
+            <span>
+              {row.assigned} assigned, {row.submitted} in
+              {planned > 0 ? <b> · +{planned} draft</b> : null}
+            </span>
+            {row.assigned > 0 ? (
+              <progress aria-label="Reviews submitted" value={row.submitted} max={row.assigned} />
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       key: 'state',
-      heading: 'Needs',
+      heading: 'Status',
       cell: (row) =>
         row.overdue > 0 ? (
-          <Badge tone="late">{row.overdue} overdue</Badge>
+          <Badge tone="danger">{row.overdue} overdue</Badge>
         ) : row.dueSoon > 0 ? (
-          <Badge tone="attention">{row.dueSoon} due in 3 days</Badge>
+          <Badge tone="late">{row.dueSoon} due in 3 days</Badge>
         ) : row.allSubmitted ? (
           <Badge tone="good">All submitted</Badge>
         ) : row.assigned === 0 ? (
           <Badge>No papers</Badge>
-        ) : null,
+        ) : (
+          <Badge>In progress</Badge>
+        ),
     },
+    { key: 'details', heading: '', cell: () => <RowAction label="View" /> },
   ];
 
   return (
-    <div className={shell.column}>
+    <div className={work.page}>
       <PageHeader
         title="Reviews"
         lead={
@@ -605,23 +659,27 @@ export function Reviews() {
             : undefined
         }
       >
-        <Button kind="second" onClick={() => void download()}>
+        <Button kind="main" onClick={() => void download()}>
+          <Glyph name="Submissions" />
           Export as CSV
         </Button>
       </PageHeader>
 
-      <ViewSwitch
-        label="View"
-        options={[
-          { key: 'papers', label: 'By paper' },
-          { key: 'reviewers', label: 'By reviewer' },
-        ]}
-        current={view}
-        onChange={(next) => {
-          setTyped('');
-          go({ view: next === 'papers' ? null : next, queue: null, paper: null, reviewer: null });
-        }}
-      />
+      <div className={work.tabs}>
+        <ViewSwitch
+          label="View"
+          options={[
+            { key: 'papers', label: 'By paper' },
+            { key: 'reviewers', label: 'By reviewer' },
+          ]}
+          current={view}
+          onChange={(next) => {
+            setTyped('');
+            go({ view: next === 'papers' ? null : next, queue: null, paper: null, reviewer: null });
+          }}
+        />
+      </div>
+      <SummaryCards key={view} cards={cards} loading={loaded.state === 'loading'} />
 
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {refused.length > 0 ? (
@@ -635,7 +693,7 @@ export function Reviews() {
         </Message>
       ) : null}
 
-      <div className={styles.toolbar}>
+      <div className={work.filters}>
         {view === 'papers' ? (
           <QueueChips
             label="Show papers"
@@ -659,48 +717,45 @@ export function Reviews() {
             onChange={(next) => go({ queue: next === 'ALL' ? null : next, reviewer: null })}
           />
         )}
-      </div>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
+        <div className={work.tools}>
+          <ListSearch
             label={
               view === 'papers' ? 'Search by title or number' : 'Search by name or research field'
             }
-            type="search"
-            maxLength={200}
             value={typed}
-            onChange={(event) => setTyped(event.target.value)}
+            onChange={setTyped}
           />
+          {view === 'papers' && tracks.length > 1 ? (
+            <SelectField
+              label="Track"
+              value={track}
+              onChange={(event) => setTrack(event.target.value)}
+            >
+              <option value="">All tracks</option>
+              {tracks.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </SelectField>
+          ) : null}
+          {view === 'reviewers' ? (
+            <SelectField
+              label="Order"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as typeof sort)}
+            >
+              <option value="attention">Needs attention first</option>
+              <option value="load">Most papers first</option>
+              <option value="name">By name</option>
+            </SelectField>
+          ) : null}
         </div>
-        {view === 'papers' && tracks.length > 1 ? (
-          <SelectField
-            label="Track"
-            value={track}
-            onChange={(event) => setTrack(event.target.value)}
-          >
-            <option value="">All tracks</option>
-            {tracks.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </SelectField>
-        ) : null}
-        {view === 'reviewers' ? (
-          <SelectField
-            label="Order"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as typeof sort)}
-          >
-            <option value="attention">Needs attention first</option>
-            <option value="load">Most papers first</option>
-            <option value="name">By name</option>
-          </SelectField>
-        ) : null}
       </div>
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list}>
+          {view === 'papers' && rows.length > 0 ? <Legend /> : null}
           {view === 'papers' ? (
             <DataList
               caption="Papers and their reviews"
@@ -758,7 +813,6 @@ export function Reviews() {
               }
             />
           )}
-          {view === 'papers' && rows.length > 0 ? <Legend /> : null}
         </div>
 
         {view === 'papers' && paper ? (

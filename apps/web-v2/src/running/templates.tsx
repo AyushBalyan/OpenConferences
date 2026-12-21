@@ -1,12 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, DataList, Message, QueueChips, TextField, type Column } from '@/components';
+import { Badge, DataList, Message, QueueChips, type Column } from '@/components';
 import { api, expectStatus, PAGE_SIZE } from '@/lib/browser-api';
 import { emailName, inUse, wordings, type EmailWording, type Template } from '@/lib/templates';
 import { useLoad } from '@/lib/use-load';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
+import work from './work-list.module.css';
+import c from './communications.module.css';
+import { ListSearch, RowAction } from './work-list';
 import { TemplateMaker } from './template-maker';
 
 type Whose = 'all' | 'own' | 'standard';
@@ -88,6 +91,7 @@ export function Templates({
       heading: 'Wording',
       cell: (row) => (row.own ? <Badge tone="action">Your own</Badge> : <Badge>Standard</Badge>),
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Edit" /> },
   ];
 
   return (
@@ -97,7 +101,7 @@ export function Templates({
         Every email the product sends. Open one to reword it in plain text and see how it will read.
         Your own wording applies to every conference of your organisation.
       </p>
-      <div className={styles.toolbar}>
+      <div className={work.filters}>
         <QueueChips
           label="Show emails"
           options={[
@@ -117,25 +121,19 @@ export function Templates({
           onChange={setWhose}
         />
       </div>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
-            label="Search by email or subject"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+      <div className={work.controls + ' ' + c.tools}>
+        <ListSearch label="Search by email or subject" value={typed} onChange={setTyped} />
       </div>
-      <DataList
-        caption="Email templates"
-        columns={columns}
-        rows={shown}
-        rowKey={(row) => row.key}
-        onSelect={(row) => onOpen(row.key)}
-        loading={loaded.state === 'loading'}
-      />
+      <div className={work.list + ' ' + c.list}>
+        <DataList
+          caption="Email templates"
+          columns={columns}
+          rows={shown}
+          rowKey={(row) => row.key}
+          onSelect={(row) => onOpen(row.key)}
+          loading={loaded.state === 'loading'}
+        />
+      </div>
     </>
   );
 }

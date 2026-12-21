@@ -16,7 +16,6 @@ import {
   OptionCards,
   SidePanel,
   TextArea,
-  TextField,
   ViewSwitch,
   type BadgeTone,
   type Column,
@@ -51,13 +50,21 @@ import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import { useMe } from '@/shell/session';
-import shell from '@/shell/shell.module.css';
+import { SummaryCards, ListSearch, RowAction } from './work-list';
+import work from './work-list.module.css';
+
 import flow from '@/flow/flow.module.css';
 import { Evidence, type ShareState } from './evidence';
 import styles from './running.module.css';
 
 type View = 'pending' | 'recorded';
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
+
+type DeliveryFilter = EmailState | 'PROBLEMS' | '';
+function matchesDelivery(state: EmailState, filter: DeliveryFilter) {
+  if (filter === 'PROBLEMS') return state === 'FAILED' || state === 'BOUNCED';
+  return !filter || filter === state;
+}
 
 const EMAIL_TONE: Record<EmailState, BadgeTone> = {
   NOT_SENT: 'attention',
@@ -156,7 +163,7 @@ export function Decisions() {
   const [confirming, setConfirming] = useState<'one' | 'all' | 'send' | 'sendAll' | null>(null);
   const [recipient, setRecipient] = useState<string | null>(null);
   const [outcomeFilter, setOutcomeFilter] = useState<Outcome | ''>('');
-  const [emailFilter, setEmailFilter] = useState<EmailState | ''>('');
+  const [emailFilter, setEmailFilter] = useState<DeliveryFilter>('');
   const [editing, setEditing] = useState<string | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
 
@@ -413,7 +420,7 @@ export function Decisions() {
   const shownRecorded = rows.filter(
     (row) =>
       (!outcomeFilter || row.decision.outcome === outcomeFilter) &&
-      (!emailFilter || row.state === emailFilter) &&
+      matchesDelivery(row.state, emailFilter) &&
       matches(wanted, row.decision.paperTitle ?? '', row.decision.submissionNumber),
   );
   const unsent = rows.filter((row) => row.sendable);
@@ -517,6 +524,59 @@ export function Decisions() {
     );
   };
 
+  const pendingCard = (key: PendingQueue, icon: string, detail: string) => ({
+    icon,
+    detail,
+    label: PENDING_QUEUES[key],
+    count: pending.filter((row) => inPendingQueue(key, row, minimum, drafts)).length,
+    active: queue === key,
+    select: () => go({ queue: queue === key ? null : key, paper: null }),
+  });
+  const deliveryCard = (state: Exclude<DeliveryFilter, ''>, icon: string, detail: string) => ({
+    icon,
+    detail,
+    label: state === 'PROBLEMS' ? 'Delivery issues' : EMAIL_STATES[state],
+    count: rows.filter((row) => matchesDelivery(row.state, state)).length,
+    active: emailFilter === state,
+    select: () => setEmailFilter(emailFilter === state ? '' : state),
+  });
+  const cards =
+    view === 'pending'
+      ? [
+          pendingCard('AWAITING', 'Clock', 'Below the review target'),
+          pendingCard(
+            'DRAFTED',
+            'My reviews',
+            unsaved ? 'Keep this page open' : 'Kept in this tab',
+          ),
+          pendingCard('READY', 'Decisions', 'Enough reviews to decide'),
+          {
+            label: 'Outcomes',
+            icon: 'Submissions',
+            count: decisions.length,
+            detail: 'View outcomes and email',
+            active: false,
+            select: () => go({ view: 'recorded', queue: null, paper: null }),
+          },
+        ]
+      : logs === null
+        ? [
+            {
+              label: 'All decisions',
+              icon: 'Submissions',
+              count: rows.length,
+              detail: 'All review cycles',
+              active: !emailFilter,
+              select: () => setEmailFilter(''),
+            },
+            deliveryCard('UNKNOWN', 'Messages', 'Email log unavailable'),
+          ]
+        : [
+            deliveryCard('NOT_SENT', 'Messages', 'No email sent yet'),
+            deliveryCard('QUEUED', 'Clock', 'Waiting to send'),
+            deliveryCard('SENT', 'Decisions', 'Sent to authors'),
+            deliveryCard('PROBLEMS', 'Close', 'Failed or bounced'),
+          ];
   const pendingColumns: Column<Progress>[] = [
     {
       key: 'paper',
@@ -538,7 +598,7 @@ export function Decisions() {
         isReady(row, minimum) ? (
           <Badge tone="good">{reviewsIn(row, minimum)}</Badge>
         ) : (
-          <Badge tone="attention">{reviewsIn(row, minimum)}</Badge>
+          <Badge tone="late">{reviewsIn(row, minimum)}</Badge>
         ),
     },
     {
@@ -550,8 +610,15 @@ export function Decisions() {
           <Badge tone="action">{outcomeLabel(kept.outcome)}, draft</Badge>
         ) : hasDraft(kept) ? (
           <Badge>Message drafted</Badge>
-        ) : null;
+        ) : (
+          <small className={work.noDraft}>—</small>
+        );
       },
+    },
+    {
+      key: 'details',
+      heading: '',
+      cell: (row) => <RowAction label={hasDraft(drafts[row.paperId]) ? 'Resume' : 'Review'} />,
     },
   ];
 
@@ -582,29 +649,42 @@ export function Decisions() {
       heading: 'Email to the authors',
       cell: ({ state }) => <Badge tone={EMAIL_TONE[state]}>{EMAIL_STATES[state]}</Badge>,
     },
+    { key: 'details', heading: '', cell: () => <RowAction label="View" /> },
   ];
 
   const option = OUTCOMES.find((item) => item.key === draft.outcome);
 
   return (
-    <div className={shell.column}>
+    <div className={work.page}>
       <PageHeader
         title="Decisions"
-        lead="Read the reviews, record an outcome, then send it to the authors when you are ready."
+        lead={
+          view === 'pending'
+            ? 'Read reviews and record outcomes. Authors are notified separately.'
+            : 'Check outcomes and send decision emails to authors.'
+        }
       />
 
-      <ViewSwitch
-        label="View"
-        options={[
-          { key: 'pending', label: `Pending ${pending.length}` },
-          { key: 'recorded', label: `Recorded ${decisions.length}` },
-        ]}
-        current={view}
-        onChange={(next) => {
-          setNote(null);
-          go({ view: next === 'pending' ? null : next, queue: null, paper: null, decision: null });
-        }}
-      />
+      <div className={work.tabs}>
+        <ViewSwitch
+          label="View"
+          options={[
+            { key: 'pending', label: `Pending ${pending.length}` },
+            { key: 'recorded', label: `Recorded ${decisions.length}` },
+          ]}
+          current={view}
+          onChange={(next) => {
+            setNote(null);
+            go({
+              view: next === 'pending' ? null : next,
+              queue: null,
+              paper: null,
+              decision: null,
+            });
+          }}
+        />
+      </div>
+      <SummaryCards key={view} cards={cards} loading={loaded.state === 'loading'} />
 
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {atRisk ? (
@@ -616,7 +696,7 @@ export function Decisions() {
 
       {view === 'pending' ? (
         <>
-          <div className={styles.toolbar}>
+          <div className={work.filters}>
             <QueueChips
               label="Show papers"
               options={(Object.keys(PENDING_QUEUES) as PendingQueue[]).map((key) => ({
@@ -627,21 +707,11 @@ export function Decisions() {
               current={queue}
               onChange={(next) => go({ queue: next === 'ALL' ? null : next, paper: null })}
             />
-          </div>
-          <div className={styles.toolbar}>
-            <div className={styles.search}>
-              <TextField
-                label="Search by title or number"
-                type="search"
-                maxLength={200}
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </div>
+            <ListSearch label="Search by title or number" value={typed} onChange={setTyped} />
           </div>
 
           <div className={styles.split}>
-            <div className={styles.list}>
+            <div className={work.list}>
               <DataList
                 caption="Papers waiting for a decision"
                 columns={pendingColumns}
@@ -818,16 +888,8 @@ export function Decisions() {
             </Message>
           ) : null}
 
-          <div className={styles.toolbar}>
-            <div className={styles.search}>
-              <TextField
-                label="Search by title or number"
-                type="search"
-                maxLength={200}
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </div>
+          <div className={work.controls}>
+            <ListSearch label="Search by title or number" value={typed} onChange={setTyped} />
             <SelectField
               label="Outcome"
               value={outcomeFilter}
@@ -843,9 +905,10 @@ export function Decisions() {
             <SelectField
               label="Email"
               value={emailFilter}
-              onChange={(event) => setEmailFilter(event.target.value as EmailState | '')}
+              onChange={(event) => setEmailFilter(event.target.value as DeliveryFilter)}
             >
-              <option value="">Any state</option>
+              <option value="">Any email status</option>
+              <option value="PROBLEMS">Failed or bounced</option>
               {(Object.keys(EMAIL_STATES) as EmailState[]).map((key) => (
                 <option key={key} value={key}>
                   {EMAIL_STATES[key]}
@@ -858,7 +921,7 @@ export function Decisions() {
           </div>
 
           <div className={styles.split}>
-            <div className={styles.list}>
+            <div className={work.list}>
               <DataList
                 caption="Recorded decisions"
                 columns={recordedColumns}

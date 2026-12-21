@@ -19,7 +19,6 @@ import {
   FileDrop,
   Message,
   Modal,
-  SectionCard,
   SelectField,
   SidePanel,
   TextField,
@@ -33,6 +32,9 @@ import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
+import work from './work-list.module.css';
+import c from './communications.module.css';
+import { RowAction } from './work-list';
 
 type Campaign = z.infer<typeof outreachCampaignSchema>;
 type Recipient = z.infer<typeof outreachRecipientSchema>;
@@ -476,9 +478,10 @@ export function Outreach({
     },
     {
       key: 'status',
-      heading: 'Stands',
+      heading: 'Status',
       cell: (row) => <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>,
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Open" /> },
   ];
 
   return (
@@ -486,7 +489,7 @@ export function Outreach({
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
       {adding ? (
-        <SectionCard title="Start a campaign">
+        <SidePanel title="Start a campaign" onClose={() => setAdding(false)}>
           <form className={flow.stack} onSubmit={(event) => void create(event)}>
             <TextField
               label="Name"
@@ -517,7 +520,7 @@ export function Outreach({
               </Button>
             </div>
           </form>
-        </SectionCard>
+        </SidePanel>
       ) : (
         <div>
           <Button
@@ -525,6 +528,7 @@ export function Outreach({
             onClick={() => {
               setNote(null);
               setProblem(null);
+              onOpen(null);
               setAdding(true);
             }}
           >
@@ -534,7 +538,7 @@ export function Outreach({
       )}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + c.list + ' ' + c.campaigns}>
           <DataList
             caption="Outreach campaigns"
             columns={columns}

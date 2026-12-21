@@ -166,6 +166,12 @@ test('an organiser follows registrations: the list, one registration, more time 
   await expect(page).toHaveURL(/registration\?show=unpaid/);
   await expect(page.getByRole('heading', { name: 'Registration', level: 1 })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Finance', exact: true }).click();
+  await expect(page).toHaveURL(/view=finance/);
+  await expect(page.getByText('Net receipts', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Net receipts by audience' })).toBeVisible();
+  await page.getByRole('button', { name: 'Registrations', exact: true }).click();
+
   // The workshop has one accepted paper waiting for payment. No student rate, so no proof view.
   await expect(page.getByRole('button', { name: 'Student proof' })).toHaveCount(0);
   const title = 'Gap-filling river gauge records with neighbouring stations';
@@ -222,6 +228,7 @@ test('a refund asks for an amount within what was paid, and a reason', async ({ 
   await refund.getByLabel(/^Amount in/).fill('999999');
   await expect(refund.getByText(/Enter an amount up to/)).toBeVisible();
   await refund.getByLabel(/^Amount in/).fill('1');
+  await expect(refund.getByText(/After refund/)).toBeVisible();
   await refund.getByLabel('Why are you refunding it?').fill('Checked by a browser test.');
   await expect(go).toBeEnabled();
   // Nothing is refunded: the test stops here.
@@ -240,7 +247,10 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
     has: page.getByRole('heading', { name: 'Submissions' }),
   });
   await expect(submissions.getByText('Open for submissions')).toBeVisible();
-  await expect(submissions.getByText(/\/submit\//)).toBeVisible();
+  const sharing = page.locator('section', {
+    has: page.getByRole('heading', { name: 'The submit link' }),
+  });
+  await expect(sharing.getByText(/\/submit\//)).toBeVisible();
   await submissions.getByRole('button', { name: 'Close submissions now' }).click();
   const closing = page.getByRole('dialog', { name: 'Close submissions now?' });
   await closing.getByRole('button', { name: 'Keep them open' }).click();
@@ -273,6 +283,7 @@ test('an organiser sets dates, sees the submit link, and switches a feature on a
   await expect(page.getByLabel('Reviewer bidding')).toHaveCount(0);
   await expect(page.getByLabel('Student rate', { exact: true })).toBeDisabled();
   await unlock(page, 'features');
+  await expect(page.getByText('Changes save immediately.')).toBeVisible();
   const student = page.getByLabel('Student rate', { exact: true });
   const wasOn = await student.isChecked();
   await student.click();
@@ -350,6 +361,7 @@ test('an organiser sets the fees, which are kept as typed', async ({ browser }) 
   await expect(save).toBeDisabled();
   const next = before === '95.50' ? '96.50' : '95.50';
   await early.fill(next);
+  await expect(page.getByText('Unsaved fee preview')).toBeVisible();
   await save.click();
   await expect(page.getByText(/The fees are saved\./)).toBeVisible();
 

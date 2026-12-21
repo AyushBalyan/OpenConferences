@@ -9,6 +9,8 @@ import { actionInWords, diffLines } from '@/lib/integrations';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import flow from '@/flow/flow.module.css';
+import work from '@/running/work-list.module.css';
+import { RowAction } from '@/running/work-list';
 import styles from '@/running/running.module.css';
 
 type Entry = z.infer<typeof auditLogEntrySchema>;
@@ -102,6 +104,7 @@ export function AuditLog() {
       heading: 'When',
       cell: (row) => <span className={flow.small}>{when(row.createdAt, timeZone)}</span>,
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
   ];
 
   return (
@@ -113,7 +116,7 @@ export function AuditLog() {
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
       {problem ? <Message tone="danger">{problem}</Message> : null}
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list}>
           <DataList
             caption="Audit log"
             columns={columns}

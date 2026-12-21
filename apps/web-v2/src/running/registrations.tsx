@@ -40,11 +40,16 @@ import {
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import { RUNS_CONFERENCE } from '@/shell/nav';
+import { Glyph } from '@/components/glyph';
+import { ListSearch, RowAction, SummaryCards } from './work-list';
+import { Money } from './overview';
+import work from './work-list.module.css';
+import f from './finance.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 
-type View = 'list' | 'proof';
+type View = 'list' | 'proof' | 'finance';
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 type Audience = '' | 'REGULAR' | 'STUDENT';
 
@@ -188,20 +193,25 @@ function RegistrationPanel({
       onClose={onClose}
     >
       <div className={flow.stack}>
-        <div className={flow.row}>
-          <Badge tone={status.tone}>{status.label}</Badge>
-          <Badge>{row.audience === 'STUDENT' ? 'Student rate' : 'Regular rate'}</Badge>
-          {date ? <Badge tone={date.tone}>{date.text}</Badge> : null}
-        </div>
-        <p className={flow.text}>
-          <span className={flow.strong}>
+        <div className={f.balance}>
+          <div className={flow.spread}>
+            <span>
+              <Glyph name="Registration" />{' '}
+              {row.audience === 'STUDENT' ? 'Student rate' : 'Regular rate'}
+            </span>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </div>
+          <strong>
             {row.amountDueMinor === 0 && isUnpaid(row)
-              ? 'The fee is not set yet'
+              ? 'Fee not set yet'
               : money(row.amountDueMinor, row.currency)}
-          </span>
-          {isUnpaid(row) ? `, to pay by ${formatDay(row.deadlineAt, timeZone)}` : ''}
-          {row.registeredAt ? `, paid ${formatDay(row.registeredAt, timeZone)}` : ''}.
-        </p>
+          </strong>
+          <div className={flow.row}>
+            {isUnpaid(row) ? 'Pay by ' + formatDay(row.deadlineAt, timeZone) : 'Registration fee'}
+            {row.registeredAt ? ' · Paid ' + formatDay(row.registeredAt, timeZone) : ''}
+            {date ? <Badge tone={date.tone}>{date.text}</Badge> : null}
+          </div>
+        </div>
         <div>
           <ButtonLink kind="quiet" href={`/c/${conferenceId}/papers/${row.paperId}`}>
             Open the paper page
@@ -235,9 +245,9 @@ function RegistrationPanel({
           (detail.data.payments ?? []).length === 0 ? (
             <p className={flow.small}>No payment has been made.</p>
           ) : (
-            <ul className={styles.lines}>
+            <ul className={f.ledger}>
               {(detail.data.payments ?? []).map((payment) => (
-                <li key={payment.id} className={styles.line}>
+                <li key={payment.id} className={f.entry}>
                   <div className={flow.spread}>
                     <span>
                       {payment.kind === 'REFUND' ? 'Refund of ' : ''}
@@ -373,30 +383,39 @@ function RegistrationPanel({
             </>
           }
         >
-          <TextField
-            label={`Amount in ${row.currency}`}
-            hint={`Up to ${money(paid, row.currency)}.`}
-            inputMode="decimal"
-            value={amount}
-            error={
-              amount && !refundOk
-                ? `Enter an amount up to ${money(paid, row.currency)}.`
-                : undefined
-            }
-            onChange={(event) => setAmount(event.target.value)}
-          />
-          <TextArea
-            label="Why are you refunding it?"
-            hint="Kept with the refund. It is not sent to the author."
-            maxLength={1000}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <p className={flow.small}>
-            The payment provider sends the money back, which can take a few days. A refund cannot be
-            taken back.
-          </p>
-          {problem ? <Message tone="danger">{problem}</Message> : null}
+          <div className={flow.stack}>
+            <div className={f.refund}>
+              <span>{row.billingName ?? row.submissionNumber ?? 'Registration'}</span>
+              <strong>{money(paid, row.currency)} available</strong>
+              {refundOk ? (
+                <span>After refund · {money(paid - refundMinor, row.currency)} retained</span>
+              ) : null}
+            </div>
+            <TextField
+              label={`Amount in ${row.currency}`}
+              hint={`Up to ${money(paid, row.currency)}.`}
+              inputMode="decimal"
+              value={amount}
+              error={
+                amount && !refundOk
+                  ? `Enter an amount up to ${money(paid, row.currency)}.`
+                  : undefined
+              }
+              onChange={(event) => setAmount(event.target.value)}
+            />
+            <TextArea
+              label="Why are you refunding it?"
+              hint="Kept with the refund. It is not sent to the author."
+              maxLength={1000}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <p className={flow.small}>
+              The payment provider sends the money back, which can take a few days. A refund cannot
+              be taken back.
+            </p>
+            {problem ? <Message tone="danger">{problem}</Message> : null}
+          </div>
         </Modal>
       ) : null}
     </SidePanel>
@@ -528,15 +547,6 @@ function List({
       ),
     },
     {
-      key: 'status',
-      heading: 'Stands',
-      cell: (row) => (
-        <Badge tone={REGISTRATION_STATUS[row.status].tone}>
-          {REGISTRATION_STATUS[row.status].label}
-        </Badge>
-      ),
-    },
-    {
       key: 'amount',
       heading: 'Amount',
       cell: (row) => (
@@ -551,24 +561,58 @@ function List({
       ),
     },
     {
+      key: 'status',
+      heading: 'Status',
+      cell: (row) => (
+        <Badge tone={REGISTRATION_STATUS[row.status].tone}>
+          {REGISTRATION_STATUS[row.status].label}
+        </Badge>
+      ),
+    },
+    {
       key: 'date',
-      heading: 'Pay by',
+      heading: 'Payment date',
       cell: (row) => {
         const state = deadlineNote(row, new Date());
         return (
           <span className={styles.cell}>
-            <span className={flow.small}>{formatDay(row.deadlineAt, timeZone)}</span>
+            <span className={flow.small}>
+              {isUnpaid(row)
+                ? 'Due ' + formatDay(row.deadlineAt, timeZone)
+                : row.registeredAt
+                  ? 'Paid ' + formatDay(row.registeredAt, timeZone)
+                  : '—'}
+            </span>
             {state ? <Badge tone={state.tone}>{state.text}</Badge> : null}
           </span>
         );
       },
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
   ];
 
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <div className={styles.toolbar}>
+      <SummaryCards
+        loading={!summary}
+        cards={(
+          [
+            ['all', 'Registrations', 'Registration', 'All payment statuses'],
+            ['paid', 'Paid', 'Decisions', 'Payment complete'],
+            ['unpaid', 'Unpaid', 'Clock', (summary?.atRisk ?? 0) + ' due in the next 7 days'],
+            ['overdue', 'Overdue', 'Calendar', 'Past the payment date'],
+          ] as const
+        ).map(([key, label, icon, detail]) => ({
+          label,
+          icon,
+          detail,
+          count: summary?.[key === 'all' ? 'total' : key] ?? 0,
+          active: view.key === key,
+          select: () => go({ show: key === 'all' ? null : key, open: null }),
+        }))}
+      />
+      <div className={work.filters}>
         <QueueChips
           label="Show registrations"
           options={REGISTRATION_VIEWS.map((item) => ({
@@ -580,16 +624,13 @@ function List({
           onChange={(next) => go({ show: next === 'all' ? null : next, open: null })}
         />
       </div>
-      <div className={styles.toolbar}>
-        <div className={styles.search}>
-          <TextField
-            label="Search by paper, number, billing name or email"
-            type="search"
-            maxLength={200}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+      <div className={work.controls + ' ' + f.controls}>
+        <ListSearch
+          label="Search by paper, number, billing name or email"
+          placeholder="Search papers or billing contacts"
+          value={typed}
+          onChange={setTyped}
+        />
         <SelectField
           label="Rate"
           value={audience}
@@ -618,13 +659,13 @@ function List({
           disabled={rows.length === 0}
           onClick={() => void download()}
         >
-          Export as CSV
+          <Glyph name="Submissions" size={16} /> Export as CSV
         </Button>
       </div>
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
 
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + f.list}>
           <DataList
             caption="Registrations"
             hasMore={Boolean(cursor)}
@@ -789,7 +830,7 @@ function Proof({
     },
     {
       key: 'status',
-      heading: 'Stands',
+      heading: 'Status',
       cell: (row) => (
         <Badge tone={VERIFICATION_STATUS[row.status].tone}>
           {VERIFICATION_STATUS[row.status].label}
@@ -808,12 +849,40 @@ function Proof({
           <Badge>Being checked</Badge>
         ),
     },
+    { key: 'action', heading: '', cell: () => <RowAction label="Review" /> },
   ];
 
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <div className={styles.toolbar}>
+      <SummaryCards
+        loading={loaded.state === 'loading'}
+        cards={[
+          {
+            label: 'Awaiting review',
+            icon: 'Clock',
+            count: waiting.length,
+            detail: waiting.filter((row) => row.scanStatus === 'CLEAN').length + ' ready to open',
+            active: !all,
+            select: () => {
+              setAll(false);
+              go({ open: null });
+            },
+          },
+          {
+            label: 'All documents',
+            icon: 'Submissions',
+            count: rows.length,
+            detail: rows.filter((row) => row.status === 'APPROVED').length + ' approved',
+            active: all,
+            select: () => {
+              setAll(true);
+              go({ open: null });
+            },
+          },
+        ]}
+      />
+      <div className={work.filters}>
         <QueueChips
           label="Show documents"
           options={[
@@ -829,7 +898,7 @@ function Proof({
       </div>
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
       <div className={styles.split}>
-        <div className={styles.list}>
+        <div className={work.list + ' ' + f.list}>
           <DataList
             caption="Student proof"
             columns={columns}
@@ -994,7 +1063,21 @@ export function Registrations() {
   const base = `/c/${conference.id}/registration`;
   const timeZone = conference.timeZone ?? null;
   const studentRate = conference.modules.studentRate === true;
-  const view: View = studentRate && params.get('view') === 'proof' ? 'proof' : 'list';
+  if (
+    !conference.modules.registration ||
+    !conference.myRoles.some((role) => (RUNS_CONFERENCE as readonly string[]).includes(role))
+  )
+    return (
+      <Message tone="danger">
+        Registration management is unavailable for this conference or role.
+      </Message>
+    );
+  const view: View =
+    params.get('view') === 'finance'
+      ? 'finance'
+      : studentRate && params.get('view') === 'proof'
+        ? 'proof'
+        : 'list';
 
   const go = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -1007,23 +1090,29 @@ export function Registrations() {
   };
 
   return (
-    <div className={shell.column}>
-      <PageHeader
-        title="Registration"
-        lead="Who has registered and paid for their accepted paper, and what still needs you."
-      />
-      {studentRate ? (
+    <div className={work.page}>
+      <PageHeader title="Registration" lead={conference.name}>
+        <ButtonLink kind="second" href={`/c/${conference.id}/settings?section=fees`}>
+          <Glyph name="Settings" size={16} /> Manage fees
+        </ButtonLink>
+      </PageHeader>
+      <div className={work.tabs}>
         <ViewSwitch
           label="View"
           options={[
             { key: 'list', label: 'Registrations' },
-            { key: 'proof', label: 'Student proof' },
+            ...(studentRate ? [{ key: 'proof' as const, label: 'Student proof' }] : []),
+            { key: 'finance', label: 'Finance' },
           ]}
           current={view}
-          onChange={(next) => router.replace(next === 'list' ? base : `${base}?view=proof`)}
+          onChange={(next) =>
+            router.replace(next === 'list' ? base : base + '?view=' + next, { scroll: false })
+          }
         />
-      ) : null}
-      {view === 'list' ? (
+      </div>
+      {view === 'finance' ? (
+        <Money conferenceId={conference.id} base={`/c/${conference.id}`} expanded />
+      ) : view === 'list' ? (
         <List
           conferenceId={conference.id}
           timeZone={timeZone}

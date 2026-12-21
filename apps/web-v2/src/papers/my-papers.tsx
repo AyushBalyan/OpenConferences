@@ -1,5 +1,6 @@
 'use client';
 
+import { Glyph } from '@/components/glyph';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
@@ -18,7 +19,9 @@ import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import { SummaryCards, ListSearch } from '@/running/work-list';
+import work from '@/running/work-list.module.css';
+import ui from '@/flow/participant.module.css';
 import flow from '@/flow/flow.module.css';
 import { STATUS } from './paper-page';
 import styles from './papers.module.css';
@@ -28,6 +31,26 @@ export function paperAddress(paper: Pick<Paper, 'id' | 'conferenceId' | 'status'
   return paper.status === 'DRAFT'
     ? `/c/${paper.conferenceId}/submit?paper=${paper.id}`
     : `/c/${paper.conferenceId}/papers/${paper.id}`;
+}
+
+const groups = [
+  { key: 'all', label: 'All papers', icon: 'My papers', detail: 'Every submission and draft' },
+  { key: 'drafts', label: 'Drafts', icon: 'My reviews', detail: 'Started, not submitted' },
+  { key: 'review', label: 'In review', icon: 'Reviews', detail: 'With the review team' },
+  { key: 'decisions', label: 'Decided', icon: 'Decisions', detail: 'Includes final versions' },
+] as const;
+type Group = (typeof groups)[number]['key'];
+function inGroup(paper: Paper, group: Group) {
+  switch (group) {
+    case 'all':
+      return true;
+    case 'drafts':
+      return paper.status === 'DRAFT';
+    case 'review':
+      return paper.status === 'UNDER_REVIEW';
+    case 'decisions':
+      return paper.status === 'DECISION_MADE' || paper.status === 'CAMERA_READY';
+  }
 }
 
 /** My papers: everything the person has submitted or started in this conference. */
@@ -62,6 +85,17 @@ export function MyPapers() {
     { remember: 'my-papers' },
   );
 
+  const [group, setGroup] = useState<Group>('all');
+  const [query, setQuery] = useState('');
+  const all = papers.data ?? [];
+  const rows = all.filter(
+    (paper) =>
+      inGroup(paper, group) &&
+      [paper.title || 'Untitled draft', paper.submissionNumber, STATUS[paper.status].label]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   const remove = async () => {
     if (!removing || busy) return;
     setProblem(null);
@@ -104,10 +138,10 @@ export function MyPapers() {
     },
     {
       key: 'when',
-      heading: 'Submitted',
+      heading: 'Date',
       cell: (paper) =>
         paper.submittedAt
-          ? formatDay(paper.submittedAt, timeZone)
+          ? 'Submitted ' + formatDay(paper.submittedAt, timeZone)
           : `Started ${formatDay(paper.createdAt, timeZone)}`,
     },
     {
@@ -134,40 +168,85 @@ export function MyPapers() {
   ];
 
   return (
-    <div className={shell.column}>
-      <PageHeader title="My papers" lead={`What you have submitted to ${conference.name}.`}>
+    <div className={work.page}>
+      <PageHeader title="My papers" lead={conference.name}>
         {submissionsOpen ? (
           <ButtonLink kind="main" href={`/c/${conference.id}/submit`}>
-            Submit a paper
+            <Glyph name="Submit a paper" size={16} /> Submit a paper
           </ButtonLink>
         ) : null}
       </PageHeader>
       {papers.state === 'failed' ? <Message tone="danger">{papers.problem}</Message> : null}
       {papers.state !== 'failed' ? (
-        <DataList
-          caption="My papers"
-          columns={columns}
-          rows={papers.data ?? []}
-          rowKey={(paper) => paper.id}
-          loading={papers.state === 'loading'}
-          empty={
-            <EmptyState
-              illustration="noPapers"
-              title="No papers yet"
-              text={
-                submissionsOpen
-                  ? 'Papers you submit to this conference appear here, with where each one is.'
-                  : 'Submissions to this conference are not open, so there is nothing to submit now.'
+        <>
+          {all.length > 0 ? (
+            <>
+              <SummaryCards
+                loading={false}
+                cards={groups.map((item) => ({
+                  ...item,
+                  count: all.filter((paper) => inGroup(paper, item.key)).length,
+                  active: group === item.key,
+                  select: () => setGroup(item.key),
+                }))}
+              />
+              <div className={ui.search}>
+                <ListSearch
+                  label="Search by title, number or status"
+                  value={query}
+                  onChange={setQuery}
+                />
+                <span>
+                  {rows.length} of {all.length} papers
+                </span>
+              </div>
+            </>
+          ) : null}
+          <div className={ui.table + ' ' + ui.author}>
+            <DataList
+              caption="My papers"
+              columns={columns}
+              rows={rows}
+              rowKey={(paper) => paper.id}
+              loading={papers.state === 'loading'}
+              empty={
+                all.length ? (
+                  <EmptyState
+                    illustration="noResults"
+                    title="No matching papers"
+                    text="Try another search or paper status."
+                  >
+                    <Button
+                      kind="second"
+                      onClick={() => {
+                        setGroup('all');
+                        setQuery('');
+                      }}
+                    >
+                      Show all papers
+                    </Button>
+                  </EmptyState>
+                ) : (
+                  <EmptyState
+                    illustration="noPapers"
+                    title="No papers yet"
+                    text={
+                      submissionsOpen
+                        ? 'Papers you submit to this conference appear here, with where each one is.'
+                        : 'Submissions to this conference are not open, so there is nothing to submit now.'
+                    }
+                  >
+                    {submissionsOpen ? (
+                      <ButtonLink kind="main" href={`/c/${conference.id}/submit`}>
+                        Submit a paper
+                      </ButtonLink>
+                    ) : null}
+                  </EmptyState>
+                )
               }
-            >
-              {submissionsOpen ? (
-                <ButtonLink kind="main" href={`/c/${conference.id}/submit`}>
-                  Submit a paper
-                </ButtonLink>
-              ) : null}
-            </EmptyState>
-          }
-        />
+            />
+          </div>
+        </>
       ) : null}
       <Modal
         open={removing !== null}

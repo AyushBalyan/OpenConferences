@@ -1,5 +1,9 @@
 'use client';
 
+import { FormProgress } from './progress';
+import { Initials } from '@/running/work-list';
+import work from '@/running/work-list.module.css';
+import ui from './participant.module.css';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -158,14 +162,16 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }): Promise<Paper | null> => {
       if (saving.current) await saving.current;
       const current = paperRef.current;
-      if (!next.title.trim() || !next.abstract.trim()) return current;
+      if (!next.title.trim() || !next.abstract.trim()) return null;
       if (
         current &&
         current.title === next.title.trim() &&
         current.abstract === next.abstract.trim() &&
         current.keywords.join('\n') === next.keywords.join('\n')
-      )
+      ) {
+        setSaved('saved');
         return current;
+      }
 
       const run = (async (): Promise<Paper | null> => {
         setSaved('saving');
@@ -217,7 +223,8 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               ? 'You have reached the number of papers one corresponding author may submit to this conference.'
               : problemText(error, "We couldn't save your draft. Check your connection."),
           );
-          return current;
+          // An older draft must never be submitted after a failed save.
+          return null;
         }
       })();
       saving.current = run;
@@ -364,7 +371,8 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }
     const draft = await save({ title, abstract, keywords });
     if (!draft) {
-      setFileProblem('Add a title and an abstract first, so the draft can be saved.');
+      if (!title.trim() || !abstract.trim())
+        setFileProblem('Add a title and an abstract first, so the draft can be saved.');
       return;
     }
     setUpload(0);
@@ -388,13 +396,23 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
 
   const missing = missingForSubmit({ title, abstract, authors, pdf });
 
+  if (upload !== null) missing.push('Wait for the upload to finish');
+  if (authorBusy) missing.push('Wait for the author changes to finish');
+  const dirty =
+    paper &&
+    (paper.title !== title.trim() ||
+      paper.abstract !== abstract.trim() ||
+      paper.keywords.join('\n') !== keywords.join('\n'));
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || missing.length) return;
     setSubmitting(true);
     setProblem(null);
     try {
       const draft = await save({ title, abstract, keywords });
-      if (!draft) throw new ApiProblem("We couldn't save your draft.", 0);
+      if (!draft) {
+        setSubmitting(false);
+        return;
+      }
       expectStatus(
         await api.submission.submitPaper({ params: params(draft.id) }),
         200,
@@ -413,7 +431,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
   if (loadProblem) return <Message tone="danger">{loadProblem}</Message>;
 
   return (
-    <>
+    <div className={work.page + ' ' + ui.page}>
       <PageHeader
         title="Submit a paper"
         lead={
@@ -424,212 +442,263 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       >
         <span role="status">
           {saved === 'saving' ? <Badge>Saving…</Badge> : null}
-          {saved === 'saved' ? <Badge tone="good">Draft saved</Badge> : null}
+          {saved === 'saved' ? (
+            dirty ? (
+              <Badge tone="attention">Not saved yet</Badge>
+            ) : (
+              <Badge tone="good">Draft saved</Badge>
+            )
+          ) : null}
           {saved === 'failed' ? <Badge tone="danger">Not saved</Badge> : null}
         </span>
       </PageHeader>
 
-      <SectionCard title="1. Your paper">
-        <TextField
-          label="Title"
-          value={title}
-          maxLength={TITLE_MAX}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <TextArea
-          label="Abstract"
-          rows={5}
-          value={abstract}
-          maxLength={ABSTRACT_MAX}
-          hint={`Plain text. ${abstract.length.toLocaleString('en-GB')} of ${ABSTRACT_MAX.toLocaleString('en-GB')} characters.`}
-          onChange={(event) => setAbstract(event.target.value)}
-        />
-        <TagField
-          label="Keywords"
-          tags={keywords}
-          placeholder="Add a keyword"
-          hint="Press Enter after each one. They help the organisers find reviewers."
-          onAdd={(text) => {
-            const keyword = cleanKeyword(text, keywords);
-            if (keyword) setKeywords([...keywords, keyword]);
-          }}
-          onRemove={(tag) => setKeywords(keywords.filter((item) => item !== tag))}
-        />
-      </SectionCard>
+      <div className={ui.columns}>
+        <div className={ui.form}>
+          <SectionCard id="paper-info" title="1. Your paper">
+            <TextField
+              label="Title"
+              placeholder="Paper title"
+              value={title}
+              maxLength={TITLE_MAX}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <TextArea
+              label="Abstract"
+              placeholder="Summarise the research question, methods and findings"
+              rows={5}
+              value={abstract}
+              maxLength={ABSTRACT_MAX}
+              hint={`Plain text. ${abstract.length.toLocaleString('en-GB')} of ${ABSTRACT_MAX.toLocaleString('en-GB')} characters.`}
+              onChange={(event) => setAbstract(event.target.value)}
+            />
+            <TagField
+              label="Keywords"
+              tags={keywords}
+              placeholder="Add a keyword"
+              hint="Press Enter after each one. They help the organisers find reviewers."
+              onAdd={(text) => {
+                const keyword = cleanKeyword(text, keywords);
+                if (keyword) setKeywords([...keywords, keyword]);
+              }}
+              onRemove={(tag) => setKeywords(keywords.filter((item) => item !== tag))}
+            />
+          </SectionCard>
 
-      <SectionCard title="2. Authors">
-        {paper ? (
-          <>
-            <div>
-              {authors.map((author, index) => (
-                <div key={author.id} className={flow.author}>
-                  <div className={flow.grow}>
-                    <span className={flow.strong}>
-                      {index + 1}. {author.fullName}
-                    </span>
-                    {author.userId === paper.submittedById ? ' · you' : ''}
-                    <p className={flow.small}>
-                      {author.email}
-                      {author.affiliation ? ` · ${author.affiliation}` : ''}
-                    </p>
-                  </div>
-                  {author.isCorresponding ? (
-                    <Badge tone="attention">Corresponding author</Badge>
-                  ) : (
-                    <Button
-                      kind="quiet"
-                      disabled={authorBusy}
-                      onClick={() => void makeCorresponding(author)}
-                    >
-                      Make corresponding
-                    </Button>
-                  )}
-                  {index > 0 ? (
-                    <IconButton
-                      label={`Move ${author.fullName} up`}
-                      disabled={authorBusy}
-                      onClick={() => void moveAuthor(author, -1)}
-                    >
-                      <Arrow up />
-                    </IconButton>
-                  ) : null}
-                  {index < authors.length - 1 ? (
-                    <IconButton
-                      label={`Move ${author.fullName} down`}
-                      disabled={authorBusy}
-                      onClick={() => void moveAuthor(author, 1)}
-                    >
-                      <Arrow up={false} />
-                    </IconButton>
-                  ) : null}
-                  {authors.length > 1 && !author.isCorresponding ? (
-                    <Button
-                      kind="quiet"
-                      disabled={authorBusy}
-                      aria-label={`Remove ${author.fullName}`}
-                      onClick={() => void removeAuthor(author)}
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
+          <SectionCard id="paper-authors" title="2. Authors">
+            {paper ? (
+              <>
+                <div>
+                  {authors.map((author, index) => (
+                    <div key={author.id} className={flow.author}>
+                      <Initials name={author.fullName} />
+                      <div className={flow.grow}>
+                        <span className={flow.strong}>
+                          {index + 1}. {author.fullName}
+                        </span>
+                        {author.userId === paper.submittedById ? ' · you' : ''}
+                        <p className={flow.small}>
+                          {author.email}
+                          {author.affiliation ? ` · ${author.affiliation}` : ''}
+                        </p>
+                      </div>
+                      {author.isCorresponding ? (
+                        <Badge tone="attention">Corresponding author</Badge>
+                      ) : (
+                        <Button
+                          kind="quiet"
+                          disabled={authorBusy}
+                          onClick={() => void makeCorresponding(author)}
+                        >
+                          Make corresponding
+                        </Button>
+                      )}
+                      {index > 0 ? (
+                        <IconButton
+                          label={`Move ${author.fullName} up`}
+                          disabled={authorBusy}
+                          onClick={() => void moveAuthor(author, -1)}
+                        >
+                          <Arrow up />
+                        </IconButton>
+                      ) : null}
+                      {index < authors.length - 1 ? (
+                        <IconButton
+                          label={`Move ${author.fullName} down`}
+                          disabled={authorBusy}
+                          onClick={() => void moveAuthor(author, 1)}
+                        >
+                          <Arrow up={false} />
+                        </IconButton>
+                      ) : null}
+                      {authors.length > 1 && !author.isCorresponding ? (
+                        <Button
+                          kind="quiet"
+                          disabled={authorBusy}
+                          aria-label={`Remove ${author.fullName}`}
+                          onClick={() => void removeAuthor(author)}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <form className={flow.box} onSubmit={addAuthor} noValidate>
-              <span className={flow.strong}>Add a co-author</span>
-              <div className={flow.fields}>
-                <TextField
-                  label="Name"
-                  value={coName}
-                  onChange={(event) => setCoName(event.target.value)}
-                />
-                <TextField
-                  label="Email"
-                  type="email"
-                  value={coEmail}
-                  onChange={(event) => setCoEmail(event.target.value)}
-                />
-                <TextField
-                  label="Affiliation (optional)"
-                  value={coAffiliation}
-                  onChange={(event) => setCoAffiliation(event.target.value)}
-                />
-              </div>
-              <div>
-                <Button type="submit" busy={authorBusy}>
-                  Add author
-                </Button>
-              </div>
-            </form>
-            {authorProblem ? <Message tone="danger">{authorProblem}</Message> : null}
-            <p className={flow.small}>
-              The corresponding author gets every email about this paper. Co-authors don&apos;t need
-              an account.
-            </p>
-          </>
-        ) : (
-          <p className={flow.text}>
-            Add a title and an abstract first. You are then listed as the corresponding author and
-            can add co-authors.
-          </p>
-        )}
-      </SectionCard>
-
-      <SectionCard title="3. Your PDF">
-        {upload !== null ? (
-          <div className={flow.stack} role="status">
-            <span className={flow.strong}>Uploading… {Math.round(upload * 100)}%</span>
-            <ProgressBar label="Upload progress" value={upload} />
-          </div>
-        ) : pdf.kind === 'ready' ? (
-          <div className={flow.file}>
-            <div className={flow.grow}>
-              <p className={flow.fileName}>
-                {pdf.filename} · {megabytes(pdf.sizeBytes)}
+                <form className={flow.box + ' ' + ui.coauthor} onSubmit={addAuthor} noValidate>
+                  <span className={flow.strong}>Add a co-author</span>
+                  <div className={flow.fields}>
+                    <TextField
+                      label="Name"
+                      value={coName}
+                      onChange={(event) => setCoName(event.target.value)}
+                    />
+                    <TextField
+                      label="Email"
+                      type="email"
+                      value={coEmail}
+                      onChange={(event) => setCoEmail(event.target.value)}
+                    />
+                    <TextField
+                      label="Affiliation (optional)"
+                      value={coAffiliation}
+                      onChange={(event) => setCoAffiliation(event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Button type="submit" busy={authorBusy}>
+                      Add author
+                    </Button>
+                  </div>
+                </form>
+                {authorProblem ? <Message tone="danger">{authorProblem}</Message> : null}
+                <p className={flow.small}>
+                  The corresponding author gets every email about this paper. Co-authors don&apos;t
+                  need an account.
+                </p>
+              </>
+            ) : (
+              <p className={flow.text}>
+                Add a title and an abstract first. You are then listed as the corresponding author
+                and can add co-authors.
               </p>
-              <p className={flow.small}>Uploaded and checked. Ready to submit.</p>
+            )}
+          </SectionCard>
+
+          <SectionCard id="paper-pdf" title="3. Your PDF">
+            {upload !== null ? (
+              <div className={flow.stack} role="status">
+                <span className={flow.strong}>Uploading… {Math.round(upload * 100)}%</span>
+                <ProgressBar label="Upload progress" value={upload} />
+              </div>
+            ) : pdf.kind === 'ready' ? (
+              <div className={flow.file}>
+                <div className={flow.grow}>
+                  <p className={flow.fileName}>
+                    {pdf.filename} · {megabytes(pdf.sizeBytes)}
+                  </p>
+                  <p className={flow.small}>Uploaded and checked. Ready to submit.</p>
+                </div>
+              </div>
+            ) : pdf.kind === 'checking' ? (
+              <Message tone="attention">Checking {pdf.filename}. This takes a few seconds.</Message>
+            ) : pdf.kind === 'refused' ? (
+              <Message tone="danger">
+                {pdf.filename} did not pass our safety check. Upload a different file.
+              </Message>
+            ) : null}
+            {upload === null && pdf.kind !== 'checking' ? (
+              <FileDrop
+                key={pdf.kind === 'ready' ? pdf.filename : pdf.kind}
+                label={
+                  pdf.kind === 'ready'
+                    ? 'Replace it: drop another PDF here, or choose a file'
+                    : 'Drop your PDF here, or choose a file'
+                }
+                hint="PDF, up to 50 MB"
+                accept="application/pdf,.pdf"
+                onFile={(file) => void uploadFile(file)}
+              />
+            ) : null}
+            {fileProblem ? <Message tone="danger">{fileProblem}</Message> : null}
+          </SectionCard>
+        </div>
+        <div className={ui.rail}>
+          <FormProgress
+            title="Submission progress"
+            steps={[
+              {
+                label: 'Paper details',
+                target: 'paper-info',
+                done: Boolean(title.trim() && abstract.trim()),
+              },
+              {
+                label: 'Authors',
+                target: 'paper-authors',
+                done: authors.some((author) => author.isCorresponding),
+              },
+              {
+                label: 'Manuscript PDF',
+                target: 'paper-pdf',
+                done: pdf.kind === 'ready' && upload === null,
+              },
+            ]}
+          />
+          {problem ? <Message tone="danger">{problem}</Message> : null}
+          <div className={ui.submit}>
+            <div className={flow.grow}>
+              <span className={flow.strong}>
+                {saved === 'failed'
+                  ? 'Save failed'
+                  : missing.length === 0
+                    ? 'Ready to submit'
+                    : 'Before you can submit'}
+              </span>
+              {saved === 'failed' && missing.length === 0 ? (
+                <p className={flow.text}>
+                  Your latest changes have not been saved. Try saving again before submitting.
+                </p>
+              ) : missing.length === 0 ? (
+                <p className={flow.text}>
+                  You can&apos;t edit the paper after submitting. You can withdraw it.
+                </p>
+              ) : (
+                <ul className={flow.list}>
+                  {missing.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className={flow.row}>
+              {saved === 'failed' ? (
+                <Button
+                  kind="second"
+                  disabled={!title.trim() || !abstract.trim()}
+                  onClick={() => void save({ title, abstract, keywords })}
+                >
+                  Retry save
+                </Button>
+              ) : null}
+              <Button
+                kind="main"
+                busy={submitting}
+                disabled={missing.length > 0 || saved === 'failed'}
+                aria-describedby={missing.length > 0 ? 'submit-why' : undefined}
+                onClick={() => void submit()}
+              >
+                Submit paper
+              </Button>
             </div>
           </div>
-        ) : pdf.kind === 'checking' ? (
-          <Message tone="attention">Checking {pdf.filename}. This takes a few seconds.</Message>
-        ) : pdf.kind === 'refused' ? (
-          <Message tone="danger">
-            {pdf.filename} did not pass our safety check. Upload a different file.
-          </Message>
-        ) : null}
-        {upload === null && pdf.kind !== 'checking' ? (
-          <FileDrop
-            key={pdf.kind === 'ready' ? pdf.filename : pdf.kind}
-            label={
-              pdf.kind === 'ready'
-                ? 'Replace it: drop another PDF here, or choose a file'
-                : 'Drop your PDF here, or choose a file'
-            }
-            hint="PDF, up to 50 MB"
-            accept="application/pdf,.pdf"
-            onFile={(file) => void uploadFile(file)}
-          />
-        ) : null}
-        {fileProblem ? <Message tone="danger">{fileProblem}</Message> : null}
-      </SectionCard>
-
-      {problem ? <Message tone="danger">{problem}</Message> : null}
-
-      <div className={flow.submitBar}>
-        <div className={flow.grow}>
-          <span className={flow.strong}>
-            {missing.length === 0 ? 'Ready to submit' : 'Before you can submit'}
-          </span>
-          {missing.length === 0 ? (
-            <p className={flow.text}>
-              You can&apos;t edit the paper after submitting. You can withdraw it.
+          {missing.length > 0 ? (
+            <p id="submit-why" className={flow.small}>
+              {paper
+                ? 'You can reopen your saved draft from My papers.'
+                : 'Draft saving starts once you enter a title and abstract.'}
             </p>
-          ) : (
-            <ul className={flow.list}>
-              {missing.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className={flow.row}>
-          <Button
-            kind="main"
-            busy={submitting}
-            disabled={missing.length > 0}
-            aria-describedby={missing.length > 0 ? 'submit-why' : undefined}
-            onClick={() => void submit()}
-          >
-            Submit paper
-          </Button>
+          ) : null}
         </div>
       </div>
-      {missing.length > 0 ? (
-        <p id="submit-why" className={flow.small}>
-          {missing[0]} to submit. Your draft is kept, so you can finish later from this same
-          address.
-        </p>
-      ) : null}
-    </>
+    </div>
   );
 }

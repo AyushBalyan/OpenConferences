@@ -1,0 +1,797 @@
+.dashboard,
+.stack,
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.dashboard {
+  font-size: 14px;
+  max-width: 1480px;
+  margin: auto;
+  --radius-control: 11px;
+  --radius-chip: 99px;
+  --card-shadow:
+    0 2px 3px color-mix(in srgb, var(--ink) 3%, transparent),
+    0 12px 22px -13px color-mix(in srgb, var(--ink) 17%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard h1,
+.dashboard h2,
+.dashboard h3,
+.dashboard p,
+.dashboard dl,
+.dashboard dd,
+.dashboard ul,
+.dashboard ol {
+  margin: 0;
+}
+.dashboard h1 {
+  letter-spacing: -1.15px;
+  line-height: 1.25;
+  font-size: 36px;
+}
+.dashboard h2 {
+  letter-spacing: -0.35px;
+  font-size: 18px;
+}
+.dashboard p,
+.dashboard footer {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.dashboard button {
+  font: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.dashboard button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+.dashboard button:focus-visible,
+.plot:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.heading,
+.between,
+.actions,
+.chartHeader,
+.keys,
+.keys span,
+.switch,
+.paging,
+.pair,
+.inspect dl,
+.mini,
+.metric,
+.task,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading,
+.between,
+.inspect dl {
+  justify-content: space-between;
+}
+.heading {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.heading p {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions a {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 15px;
+  box-shadow: 0 6px 14px -7px var(--action);
+}
+.actions a:first-child {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: none;
+}
+.actions a:first-child:hover {
+  background: var(--action-tint);
+}
+.snapshot,
+.activity,
+.card {
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+}
+.snapshot {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  overflow: hidden;
+}
+.snapshot > div {
+  padding: 21px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.snapshot > div + div {
+  border-left: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.snapshot > div:last-child,
+.inspect {
+  background: color-mix(in srgb, var(--page) 68%, var(--surface));
+}
+.snapshot > div:first-child > div,
+.snapshot > div:last-child > div:first-child,
+.metric > div > div {
+  gap: 7px;
+}
+.snapshot > div > div > span:first-child,
+.metric > div > div > span:first-child {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-2);
+}
+.snapshot > div:first-child > div > span:nth-child(2) {
+  font-size: 34px;
+  letter-spacing: -1px;
+}
+.snapshot > div:last-child > div > span:nth-child(2) {
+  font-size: 26px;
+  color: var(--action-text);
+}
+.breakdown {
+  display: grid;
+  gap: 13px;
+}
+.strip,
+.track {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 14px;
+  gap: 3px;
+}
+.strip i,
+.track i {
+  border-radius: 5px;
+  min-width: 0;
+}
+.strip i {
+  min-width: 3px;
+}
+.strip:empty,
+.track {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.track {
+  height: 7px;
+}
+.track i {
+  background: var(--plot-green);
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 17px;
+}
+.legend button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-height: 26px;
+  text-align: left;
+  border-radius: 6px;
+  padding: 0 3px;
+}
+.legend i,
+.keys i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+}
+.legend button:hover,
+.legend button[aria-pressed='true'],
+.task:hover {
+  background: var(--page);
+}
+.legend strong {
+  margin-left: auto;
+}
+.activity,
+.card {
+  padding: 20px;
+}
+.chartHeader {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  gap: 12px 20px;
+}
+.chartHeader > div:first-child {
+  margin-right: auto;
+}
+.keys {
+  font-size: 13px;
+  gap: 14px;
+}
+.keys span {
+  gap: 6px;
+}
+.keys i {
+  background: var(--plot-focus);
+  border-radius: 50%;
+}
+.keys span + span i {
+  width: 16px;
+  height: 3px;
+  background: var(--plot-green);
+  border-radius: 1px;
+}
+.switch {
+  background: var(--page);
+  padding: 4px;
+  border-radius: 13px;
+  gap: 0;
+}
+.switch button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 11px;
+}
+.switch button[aria-pressed='true'] {
+  background: var(--surface);
+  font-weight: 650;
+  box-shadow: var(--card-shadow);
+}
+.chartBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 24%);
+  gap: 24px;
+}
+.empty {
+  padding: 64px 16px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.dates b {
+  font-weight: inherit;
+  padding: 4px 5px;
+}
+.graph {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.plot {
+  position: relative;
+  margin: 15px 0 34px 43px;
+  height: clamp(250px, 21vw, 340px);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.axis {
+  position: absolute;
+  left: 0;
+  top: 15px;
+  height: clamp(250px, 21vw, 340px);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.axis span {
+  position: absolute;
+  top: 8%;
+}
+.axis span:nth-child(2) {
+  top: 48%;
+}
+.axis span:nth-child(3) {
+  top: 59%;
+}
+.axis span:nth-child(4) {
+  top: 94%;
+}
+.band {
+  fill: var(--page);
+  opacity: 0.75;
+}
+.rule {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.curve {
+  stroke: var(--plot-green);
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.column {
+  fill: var(--plot-bar);
+}
+.column[data-selected='true'] {
+  fill: var(--plot-focus);
+}
+.point,
+.tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface);
+}
+.point {
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.5px solid var(--plot-green);
+}
+.tip {
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 12%, transparent);
+  border: 1px solid var(--line);
+  padding: 5px 11px;
+  border-radius: 10px;
+  display: grid;
+  line-height: 1.2;
+  font-size: 11px;
+  transform: translate(-50%, calc(-100% - 10px));
+  text-align: center;
+}
+.tip strong {
+  font-size: 14px;
+}
+.dates {
+  display: flex;
+  position: absolute;
+  top: calc(100% + 5px);
+  width: 100%;
+  font-size: 11px;
+}
+.dates span {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 23px;
+}
+.dates span[data-active='true'] b {
+  color: var(--surface);
+  background: var(--ink);
+  border-radius: 20px;
+  font-weight: 600;
+}
+.paging,
+.pair {
+  justify-content: center;
+  font-size: 12px;
+}
+.paging span {
+  min-width: 145px;
+  text-align: center;
+}
+.paging button,
+.pair button,
+.card .between a {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--ink);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.paging button:enabled:hover,
+.pair button:enabled:hover,
+.card .between a:hover {
+  background: var(--action-tint);
+}
+.inspect {
+  padding: 17px 18px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  min-width: 0;
+}
+.tag,
+.quantity {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+}
+.inspect h3 {
+  margin-top: 8px;
+  font-size: 17px;
+}
+.inspect dl {
+  padding: 14px 0;
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.inspect dt,
+.inspect p {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.inspect dd {
+  font-size: 16px;
+  font-weight: 650;
+}
+.inspect dl div:last-child dd {
+  color: var(--action-text);
+}
+.mini {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.mini > span {
+  background: color-mix(in srgb, var(--plot-teal) 12%, transparent);
+  color: var(--action-text);
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+}
+.mini > div {
+  flex: 1;
+}
+.mini .track {
+  margin-top: 5px;
+  height: 3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.card .grid .card {
+  box-shadow: none;
+  background: var(--page);
+}
+.metric {
+  gap: 18px;
+}
+.metric a {
+  font-size: 13px;
+  color: var(--action-text);
+  text-decoration: none;
+}
+.ring {
+  width: 96px;
+  height: 96px;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.ring svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--page);
+  stroke-width: 9;
+}
+.ring circle + circle {
+  stroke: var(--plot-green);
+  stroke-linecap: round;
+}
+.ring strong {
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.task {
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 10px;
+  padding: 6px 8px;
+  gap: 12px;
+}
+.task svg {
+  margin-left: auto;
+  flex: none;
+}
+.quantity {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 15px;
+  background: var(--action-tint);
+  color: var(--action-text);
+}
+.task:nth-of-type(2n) .quantity {
+  color: var(--late-text);
+  background: var(--late-tint);
+}
+.card:has(> .task) {
+  gap: 5px;
+}
+.card:has(> .task) h2 {
+  margin-bottom: 8px;
+}
+.phases,
+.ranks {
+  list-style: none;
+  padding: 0;
+}
+.phases li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.phases li:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--line);
+}
+.phases li[aria-current]:before {
+  background: var(--action);
+}
+.phases li[aria-current] {
+  color: var(--action-text);
+}
+.phases span {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: right;
+}
+.ranks li {
+  margin-bottom: 15px;
+}
+.ranks .track {
+  margin-top: 6px;
+  height: 5px;
+}
+.ranks strong {
+  white-space: nowrap;
+}
+.ranks span {
+  overflow-wrap: anywhere;
+}
+.tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  overflow: auto;
+}
+.tabs button {
+  flex: none;
+  padding: 12px;
+  border-bottom: 2px solid transparent;
+}
+.tabs button[aria-pressed='true'] {
+  border-color: var(--action);
+  font-weight: 650;
+}
+.card button {
+  color: var(--action-text);
+}
+.card .legend button {
+  color: var(--ink);
+}
+.dashboard footer {
+  font-size: 12px;
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes extend {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes sweep {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .activity,
+  .card,
+  .heading,
+  .snapshot,
+  .tip,
+  .point {
+    animation: lift var(--dur-enter) var(--ease) backwards;
+  }
+  .tip,
+  .point {
+    animation-name: fade;
+    animation-delay: 600ms;
+  }
+  .curve {
+    stroke-dasharray: 1;
+    animation: draw 650ms var(--ease) 340ms backwards;
+  }
+  .area {
+    animation: reveal 660ms var(--ease) 420ms backwards;
+  }
+  .column {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: rise 490ms var(--ease) backwards;
+    transition: fill 140ms ease;
+  }
+  .strip,
+  .track i {
+    transform-origin: left;
+    animation: extend var(--dur-grow) var(--ease) backwards;
+  }
+  .strip i,
+  .track i,
+  .switch button,
+  .legend button,
+  .task {
+    transition:
+      background-color 160ms ease,
+      width 260ms var(--ease),
+      opacity 150ms ease;
+  }
+  .ring circle + circle {
+    animation: sweep 850ms var(--ease) backwards;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 1190px) {
+  .chartBody {
+    gap: 14px;
+  }
+  .snapshot > div {
+    padding: 15px;
+  }
+  .snapshot {
+    grid-template-columns: 1fr 1.5fr 1fr;
+  }
+  .legend {
+    gap: 4px;
+  }
+  .dates [data-hide='true'],
+  .dates [data-sparse='true'] {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1020px) {
+  .chartBody,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .snapshot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .snapshot > div:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .snapshot > div:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 680px) {
+  .dashboard {
+    gap: 12px;
+  }
+  .heading h1 {
+    font-size: 30px;
+  }
+  .actions a {
+    font-size: 13px;
+    min-height: 40px;
+    padding: 0 11px;
+  }
+  .heading,
+  .chartHeader {
+    gap: 12px;
+  }
+  .keys {
+    order: 3;
+  }
+  .activity,
+  .card {
+    padding: 15px;
+  }
+  .snapshot > div {
+    padding: 14px;
+  }
+  .snapshot > div:first-child > div > span:nth-child(2) {
+    font-size: 27px;
+  }
+  .legend button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .dates {
+    font-size: 10px;
+  }
+  .dates span[data-active='true'] b {
+    background: none;
+    color: var(--ink);
+    box-shadow: none;
+    font-weight: 750;
+  }
+  .plot {
+    margin-left: 33px;
+    height: 220px;
+  }
+  .axis {
+    height: 220px;
+    font-size: 10px;
+  }
+  .paging button,
+  .pair button {
+    height: 36px;
+    width: 36px;
+  }
+  .switch {
+    width: 100%;
+  }
+  .switch button {
+    flex: 1;
+  }
+  .inspect {
+    padding: 14px;
+  }
+  .phases li {
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,323 @@
+.page {
+  font-size: 14px;
+  max-width: 1480px;
+  margin: auto;
+  --radius-control: 11px;
+  --radius-card: 20px;
+  --radius-chip: 99px;
+  --card-border-width: 0px;
+  --card-shadow: 0 8px 16px -8px color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.heading,
+.tabs,
+.tabs span,
+.view,
+.person,
+.author,
+.keywords {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.heading {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+.heading h1 {
+  margin: 0;
+  letter-spacing: -1.1px;
+  font-weight: 650;
+  font-size: 36px;
+  line-height: 1.25;
+}
+.heading p {
+  margin: 5px 0 0;
+  color: var(--ink-2);
+}
+.heading a,
+.page aside a {
+  box-shadow: 0 7px 16px -7px var(--action);
+  min-height: 40px;
+  font-size: 14px;
+}
+.tabs {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+  gap: 4px;
+}
+.tabs span {
+  padding: 10px 12px;
+  border-bottom: 2px solid var(--action);
+  font-weight: 650;
+}
+.tabs a {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.tabs b {
+  border-radius: 30px;
+  min-width: 20px;
+  text-align: center;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+.tabs b {
+  background: var(--action);
+  color: var(--on-action);
+}
+.view,
+.author {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 0 12px;
+}
+.list > div > div {
+  height: auto;
+  max-height: 1244px;
+}
+.list table {
+  table-layout: fixed;
+}
+.list table th {
+  color: var(--ink-2);
+  background: var(--surface);
+  font-weight: 550;
+  height: 40px;
+}
+.list th:first-child {
+  width: 39%;
+}
+.list th:nth-child(2) {
+  width: 21%;
+}
+.list th:last-child {
+  width: 108px;
+}
+.list table td {
+  height: 64px;
+  border-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow-wrap: anywhere;
+}
+.list tr:hover td {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+}
+.cell strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 650;
+}
+.cell small,
+.person small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.person i {
+  background: var(--powder);
+  border-radius: 50%;
+  width: 30px;
+  line-height: 30px;
+  flex: none;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 11px;
+  font-style: normal;
+  text-transform: uppercase;
+}
+.list tr:nth-child(3n) i {
+  background: var(--peach);
+}
+.list tr:nth-child(3n + 2) i {
+  background: var(--mint);
+}
+.person i {
+  color: light-dark(var(--ink), var(--page));
+}
+.view {
+  justify-content: center;
+  font-size: 13px;
+  padding: 6px;
+  gap: 6px;
+}
+.list tr:hover .view {
+  background: var(--action);
+  color: var(--on-action);
+}
+.list [data-state] > span:before,
+.metadata > span:nth-child(2):before {
+  content: '';
+  display: inline-block;
+  background: currentColor;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.page aside {
+  width: min(480px, calc(100vw - 20px));
+  inset: 10px 10px 10px auto;
+  border-radius: 24px;
+  background: var(--surface);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.page aside > div:first-child,
+.page aside > div:last-child {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 18px 22px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.page aside > div:last-child {
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.page aside > div:nth-child(2) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  padding: 22px;
+}
+.page aside h2 {
+  font-weight: 650;
+  font-size: 21px;
+  line-height: 1.24;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+  max-height: 22dvh;
+  overflow: auto;
+}
+.page aside h3 {
+  font-size: 11px;
+  letter-spacing: 1.25px;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: 8px 0;
+}
+.metadata {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  justify-items: end;
+}
+.metadata span:nth-child(odd) {
+  justify-self: start;
+  color: var(--ink-2);
+}
+.author {
+  padding: 10px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.author svg {
+  flex: none;
+  color: var(--action-text);
+}
+.prose {
+  white-space: pre-line;
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.keywords {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.keywords span {
+  padding: 5px 10px;
+  background: var(--page);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1250px) {
+  .list th:last-child,
+  .list td:last-child {
+    display: none;
+  }
+  .list table td,
+  .list table th {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 1020px) {
+  .list th:nth-child(2),
+  .list td:nth-child(2) {
+    display: none;
+  }
+  .list th:first-child {
+    width: 52%;
+  }
+}
+@media (max-width: 680px) {
+  .heading h1 {
+    font-size: 30px;
+  }
+  .heading {
+    margin-bottom: 12px;
+  }
+  .list th:nth-child(3),
+  .list td:nth-child(3) {
+    display: none;
+  }
+  .list th:first-child {
+    width: 62%;
+  }
+  .page aside > div:last-child > * {
+    width: 100%;
+  }
+  .page aside > div:last-child {
+    padding: 10px 14px;
+  }
+  .page aside > div:nth-child(2) {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view {
+    transition:
+      background-color 150ms ease,
+      transform 150ms ease;
+  }
+}
+.list [data-state='UNDER_REVIEW'] > span {
+  background: light-dark(var(--powder), color-mix(in srgb, var(--powder) 15%, var(--surface)));
+  color: var(--ink-2);
+}
+.list [data-state='SUBMITTED'] > span {
+  background: var(--late-tint);
+  color: var(--late-text);
+}
+.list [data-state^='WITHDRAWN'] > span {
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+.list [data-state] > span {
+  font-weight: 600;
+}
+.page[data-paper-open='true'] {
+  --scrim: var(--paper-scrim);
+}
+@media (max-width: 420px) {
+  .list table td,
+  .list table th {
+    padding-inline: 7px;
+  }
+  .list th:first-child {
+    width: 59%;
+  }
+  .list [data-state] > span {
+    font-size: 11px;
+    padding-inline: 6px;
+    white-space: normal;
+  }
+}

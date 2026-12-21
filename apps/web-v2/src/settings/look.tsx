@@ -8,12 +8,13 @@ import {
   Choice,
   LockedSection,
   Message,
-  OverviewHeader,
   SectionCard,
   SegmentBar,
   Stat,
   TextField,
 } from '@/components';
+import { Glyph } from '@/components/glyph';
+import s from './settings.module.css';
 import { BRAND_SAMPLES, brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
@@ -165,10 +166,11 @@ export function LookSettings() {
         <div className={styles.appearanceShow}>
           <SectionCard
             title="Preview"
-            text={`The Overview in ${APPEARANCE_THEMES[theme].name}. It follows your choice before anything is saved.`}
+            text={`Sample overview in ${APPEARANCE_THEMES[theme].name}. Only you see these changes until you save.`}
           >
             <div
-              className={styles.preview}
+              className={styles.preview + ' ' + s.preview}
+              data-workspace=""
               data-style={preview.style}
               data-theme={preview.theme}
               style={preview.brand ? brandStyle(preview.brand) : undefined}
@@ -210,42 +212,62 @@ export function LookSettings() {
 }
 
 const DEMO_MENU = [
-  { label: 'Overview', mark: null },
-  { label: 'Submissions', mark: 'submissions' },
-  { label: 'Reviews', mark: 'reviews' },
-  { label: 'Decisions', mark: 'decisions' },
-  { label: 'Registration', mark: 'registration' },
-] as const;
+  'Overview',
+  'Analytics',
+  'Submissions',
+  'Reviews',
+  'Decisions',
+  'Registration',
+  'Messages',
+  'People',
+  'Settings',
+];
 
-/**
- * A small Overview with invented figures, drawn with the real components, so a
- * theme can be judged on the screen people see most.
- */
+// Use sample figures so the preview never loads conference reports.
 function OverviewDemo({ name }: { name: string }) {
   return (
     <>
       <div className={styles.demoMenu}>
-        {DEMO_MENU.map((item) => (
+        {DEMO_MENU.map((label) => (
           <span
-            key={item.label}
+            key={label}
             className={styles.demoItem}
-            data-current={item.mark === null ? '' : undefined}
+            data-current={label === 'Overview' ? '' : undefined}
           >
-            {item.mark ? (
-              <span
-                className={styles.demoMark}
-                style={{ background: `var(--section-${item.mark})` }}
-              />
-            ) : null}
-            {item.label}
+            <Glyph name={label} size={15} />
+            {label}
           </span>
         ))}
       </div>
       <div className={styles.demoMain}>
-        <OverviewHeader kicker={name} title="Review" text="Review closes on 12 December.">
-          <Badge tone="attention">12 papers need reviewers</Badge>
-        </OverviewHeader>
-        <SectionCard title="Reviews" mark="reviews" text="How far the reviewers are.">
+        <strong>{name}</strong>
+        <div className={flow.spread}>
+          <h3>Conference overview</h3>
+          <Button kind="main">Open submissions</Button>
+        </div>
+        <div className={s.demoChart}>
+          <strong>Submissions</strong>
+          <svg viewBox="0 0 400 110" aria-hidden="true">
+            {[9, 21, 16, 32, 8, 11, 24, 23, 35, 12, 9, 38, 47, 31].map((height, i) => (
+              <rect
+                key={i}
+                x={6 + i * 28}
+                y={110 - height}
+                width="17"
+                height={height}
+                rx="4"
+                fill={i === 9 ? 'var(--plot-focus)' : 'var(--plot-bar)'}
+              />
+            ))}
+            <path
+              d="M14 59 Q65 53 98 46 T182 40 T266 28 Q300 28 321 20 T378 4"
+              stroke="var(--action)"
+              strokeWidth="2.5"
+              fill="none"
+            />
+          </svg>
+        </div>
+        <SectionCard title="Reviews">
           <Stat value="86 of 140" label="Reviews in" note="61% of the reviews assigned." />
           <SegmentBar
             label="Reviews by how far they are"
@@ -256,10 +278,8 @@ function OverviewDemo({ name }: { name: string }) {
             ]}
           />
           <div className={flow.row}>
-            <Button kind="main">Main action</Button>
-            <Button kind="second">Second action</Button>
-            <Badge tone="good">Paid</Badge>
-            <Badge tone="late">Overdue</Badge>
+            <Button kind="second">Open reviews</Button>
+            <Badge tone="late">4 overdue</Badge>
           </div>
         </SectionCard>
       </div>

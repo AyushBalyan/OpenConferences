@@ -39,6 +39,8 @@ import { useMe } from '@/shell/session';
 import flow from '@/flow/flow.module.css';
 import { RegistrationSection } from './registration';
 import styles from './papers.module.css';
+import work from '@/running/work-list.module.css';
+import ui from '@/flow/participant.module.css';
 
 type Decision = z.infer<typeof decisionSchema>;
 type Review = z.infer<typeof reviewSchema>;
@@ -986,10 +988,14 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
   const submission = paper.currentVersion ?? paper.latestVersion ?? null;
 
   const jump = (section: SectionId) =>
-    document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById(section)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
 
   return (
-    <>
+    <div className={work.page + ' ' + ui.page + ' ' + styles.detail}>
       <PageHeader title={paper.title} lead={authors.map((author) => author.fullName).join(', ')}>
         <div className={flow.row}>
           {paper.submissionNumber ? <Badge>{paper.submissionNumber}</Badge> : null}
@@ -998,10 +1004,11 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       </PageHeader>
 
       {isWithdrawn(paper) ? null : (
-        <ol className={flow.steps} aria-label="Where this paper is">
+        <ol className={flow.steps + ' ' + styles.timeline} aria-label="Where this paper is">
           {steps.map((step) => (
             <li
               key={step.key}
+              data-stage={step.state}
               className={`${flow.step} ${step.state === 'done' ? flow.stepDone : step.state === 'now' ? flow.stepNow : ''}`}
               aria-current={step.state === 'now' ? 'step' : undefined}
             >
@@ -1099,7 +1106,11 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       <SectionCard id="submission" title="The submission">
         <p className={styles.prose}>{paper.abstract}</p>
         {paper.keywords.length > 0 ? (
-          <p className={flow.small}>Keywords: {paper.keywords.join(', ')}</p>
+          <div className={ui.tags}>
+            {paper.keywords.map((keyword, i) => (
+              <span key={i}>{keyword}</span>
+            ))}
+          </div>
         ) : null}
         {submission ? (
           <FileLine version={submission} conferenceId={conferenceId} paperId={paperId} />
@@ -1117,6 +1128,6 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
           <Withdraw paper={paper} staff={staff} reload={reload} />
         ) : null}
       </div>
-    </>
+    </div>
   );
 }

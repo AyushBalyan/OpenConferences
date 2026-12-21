@@ -14,6 +14,8 @@ import { ScreenLoading } from './screen-loading';
 import { SignedIn } from './session';
 import { TopBar, UpdatesBell } from './top-bar';
 import { Overview } from '@/running/overview';
+import { Workspace } from './workspace';
+import { THEMES } from '@/design/themes';
 import shell from './shell.module.css';
 
 export type Conference = z.infer<typeof conferenceSchema>;
@@ -42,6 +44,7 @@ interface Choice {
 }
 
 function Frame({ conferenceId, children }: { conferenceId: string; children: ReactNode }) {
+  const [override, setOverride] = useState<boolean | null>(null);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -156,7 +159,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
       ...(others.data ?? []).map((choice): [string, Choice] => [choice.id, choice]),
     ]).values(),
   ];
-  const look = conferenceLook(conference.appearance);
+  const saved = conferenceLook(conference.appearance);
+  const dark = override ?? THEMES[saved.theme].dark;
+  const look =
+    dark === THEMES[saved.theme].dark
+      ? saved
+      : conferenceLook({ ...conference.appearance, theme: dark ? 'sagenight' : 'sage' });
   // "Submit a paper" is offered only while submissions are open.
   const submitHref = `/c/${conference.id}/submit`;
   const groups = navFor(conference.id, conference.myRoles, conference.modules)
@@ -203,33 +211,44 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
       <ConferenceContext.Provider value={conference}>
         <div
           className={shell.frame}
+          data-workspace=""
           data-style={look.style}
           data-theme={look.theme}
           style={look.brand ? brandStyle(look.brand) : undefined}
         >
-          {bar(switcher)}
-          <div className={shell.body}>
-            <aside className={shell.side}>
-              <div className={shell.conference}>
-                <p className={shell.conferenceName}>{conference.name}</p>
-                <p className={shell.roles}>{rolesInWords(conference.myRoles)}</p>
-              </div>
-              {groups.map((group) => (
-                <div key={group.title ?? 'menu'}>
-                  {group.title ? <p className={shell.groupTitle}>{group.title}</p> : null}
-                  <NavMenu
-                    label={group.title ?? 'Conference'}
-                    entries={group.entries}
-                    currentHref={opening ?? current ?? ''}
-                    onNavigate={(href) => {
-                      if (href !== pathname) setPressed({ href, from: pathname });
-                    }}
-                  />
-                </div>
-              ))}
-            </aside>
-            <main className={shell.main}>{opening && slow ? <ScreenLoading /> : children}</main>
-          </div>
+          <Workspace
+            links={groups.flatMap((group) => group.entries)}
+            current={
+              groups.flatMap((group) => group.entries).find((link) => link.href === current)
+                ?.label ?? 'Conference'
+            }
+            conference={conference.name}
+            role={rolesInWords(conference.myRoles)}
+            switcher={switcher}
+            bell={<UpdatesBell href={home + '/updates'} unread={updates.data ?? 0} />}
+            dark={dark}
+            toggle={() => setOverride(!dark)}
+            menu={
+              <>
+                {' '}
+                {groups.map((group) => (
+                  <div key={group.title ?? 'menu'}>
+                    <p className={shell.groupTitle}>{group.title ?? 'Conference'}</p>
+                    <NavMenu
+                      label={group.title ?? 'Conference'}
+                      entries={group.entries}
+                      currentHref={opening ?? current ?? ''}
+                      onNavigate={(href) => {
+                        if (href !== pathname) setPressed({ href, from: pathname });
+                      }}
+                    />
+                  </div>
+                ))}
+              </>
+            }
+          >
+            {opening && slow ? <ScreenLoading /> : children}
+          </Workspace>
         </div>
       </ConferenceContext.Provider>
     </RefreshContext.Provider>

@@ -10,7 +10,6 @@ import {
   Message,
   Modal,
   PageHeader,
-  QueueChips,
   SheetHeading,
   SidePanel,
   TextArea,
@@ -29,7 +28,9 @@ import {
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
-import shell from '@/shell/shell.module.css';
+import { SummaryCards, ListSearch } from '@/running/work-list';
+import work from '@/running/work-list.module.css';
+import ui from '@/flow/participant.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './reviews.module.css';
 
@@ -41,7 +42,7 @@ export const STATE: Record<ReviewState, { label: string; tone: BadgeTone }> = {
   closed: { label: 'Closed', tone: 'neutral' },
 };
 
-type Queue = 'todo' | 'done';
+type Queue = 'todo' | 'drafts' | 'late' | 'done';
 
 export function reviewAddress(assignment: Pick<Assignment, 'id' | 'conferenceId'>): string {
   return `/c/${assignment.conferenceId}/my-reviews/${assignment.id}`;
@@ -51,6 +52,7 @@ export function reviewAddress(assignment: Pick<Assignment, 'id' | 'conferenceId'
 export function MyReviews() {
   const conference = useConference();
   const timeZone = conference.timeZone ?? null;
+  const [query, setQuery] = useState('');
   const [queue, setQueue] = useState<Queue | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [declining, setDeclining] = useState<Assignment | null>(null);
@@ -87,9 +89,31 @@ export function MyReviews() {
   const done = all.filter((item) => !isToDo(item));
   // Start on what is still to do; if nothing is, show what was sent.
   const current: Queue = queue ?? (todo.length > 0 || done.length === 0 ? 'todo' : 'done');
-  const rows = current === 'todo' ? todo : done;
+
   const open = all.find((item) => item.id === openId) ?? null;
   const now = new Date();
+  const queues = {
+    todo: { items: todo, label: 'To do', detail: 'Earliest deadline first', icon: 'Reviews' },
+    drafts: {
+      items: all.filter((item) => ['draft', 'changes-not-sent'].includes(reviewState(item))),
+      label: 'Drafts',
+      detail: 'Includes unsent changes',
+      icon: 'My reviews',
+    },
+    late: {
+      items: todo.filter((item) => dueIn(item.dueAt, now)?.tone === 'late'),
+      label: 'Overdue',
+      detail: 'Past the review deadline',
+      icon: 'Clock',
+    },
+    done: { items: done, label: 'Sent or closed', detail: 'Previous reviews', icon: 'Decisions' },
+  };
+  const rows = queues[current].items.filter((item) =>
+    [item.paperTitle, item.submissionNumber, ...(item.paperKeywords ?? [])]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
 
   const decline = async () => {
     if (!declining || busy || !reason.trim()) return;
@@ -173,30 +197,41 @@ export function MyReviews() {
   const openDue = open && isToDo(open) ? dueIn(open.dueAt, now) : null;
 
   return (
-    <div className={shell.column}>
-      <PageHeader
-        title="My reviews"
-        lead={`The papers you have been asked to review for ${conference.name}.`}
-      />
+    <div className={work.page}>
+      <PageHeader title="My reviews" lead={conference.name} />
       {notice ? <Message tone="good">{notice}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
       {loaded.state === 'ready' && all.length > 0 ? (
-        <QueueChips
-          label="Show"
-          options={[
-            { key: 'todo', label: 'To do', count: todo.length },
-            { key: 'done', label: 'Sent or closed', count: done.length },
-          ]}
-          current={current}
-          onChange={(next) => {
-            setQueue(next);
-            setOpenId(null);
-          }}
-        />
+        <>
+          <SummaryCards
+            loading={false}
+            cards={(Object.keys(queues) as Queue[]).map((key) => ({
+              label: queues[key].label,
+              detail: queues[key].detail,
+              icon: queues[key].icon,
+              count: queues[key].items.length,
+              active: current === key,
+              select: () => {
+                setQueue(key);
+                setOpenId(null);
+              },
+            }))}
+          />
+          <div className={ui.search}>
+            <ListSearch
+              label="Search by title, number or keyword"
+              value={query}
+              onChange={setQuery}
+            />
+            <span>
+              {rows.length} of {queues[current].items.length} assignments
+            </span>
+          </div>
+        </>
       ) : null}
       {loaded.state !== 'failed' ? (
-        <div className={styles.split}>
-          <div className={styles.list}>
+        <div className={ui.split}>
+          <div className={ui.table}>
             <DataList
               caption="My reviews"
               columns={columns}
@@ -211,6 +246,18 @@ export function MyReviews() {
                     illustration="noReviews"
                     title="No papers to review yet"
                     text="When a paper is assigned to you, it appears here with its date, and we email you."
+                  />
+                ) : query.trim() || current === 'drafts' || current === 'late' ? (
+                  <EmptyState
+                    illustration="noResults"
+                    title={
+                      query.trim()
+                        ? 'No matching assignments'
+                        : current === 'late'
+                          ? 'No overdue reviews'
+                          : 'No saved drafts'
+                    }
+                    text="Choose another view or search."
                   />
                 ) : current === 'todo' ? (
                   <EmptyState
