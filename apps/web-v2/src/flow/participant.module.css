@@ -145,7 +145,7 @@
   padding: 20px;
 }
 .progress {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 14%, var(--surface)));
+  background: var(--mint);
 }
 .progress > div:first-child {
   justify-content: space-between;
@@ -262,7 +262,7 @@
 .landing dl > div,
 .receipt dl > div {
   padding: 18px;
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 15%, var(--surface)));
+  background: var(--mint);
   color: var(--ink);
 }
 @media (max-width: 1200px) {

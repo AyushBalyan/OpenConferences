@@ -69,23 +69,27 @@ export function signInAddress(path: string): string {
  * The gate in front of every signed-in screen. Someone who is not signed in
  * is sent to sign in and brought back to the address they asked for.
  */
-export function SignedIn({ children }: { children: ReactNode }) {
+export function SignedIn({ children, guest }: { children: ReactNode; guest?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const me = useLoad(async (): Promise<Me | null> => {
     const result = await api.auth.me();
     if (result.status === 401) {
       // The part after "#" names a section of the page, as links in emails do.
-      router.replace(signInAddress(`${pathname}${window.location.search}${window.location.hash}`));
+      if (!guest)
+        router.replace(
+          signInAddress(`${pathname}${window.location.search}${window.location.hash}`),
+        );
       return null;
     }
     const profile = expectStatus(result, 200, "We couldn't check who is signed in.");
     return toMe(profile);
   }, []);
 
+  if (guest && me.state === 'ready' && !me.data) return guest;
   if (me.state === 'failed') {
     return (
-      <div className={shell.frame}>
+      <div className={shell.frame} data-workspace="" data-theme="sage" data-style="soft">
         <div className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
             <Message tone="danger">{me.problem}</Message>
@@ -96,7 +100,7 @@ export function SignedIn({ children }: { children: ReactNode }) {
   }
   if (me.state === 'loading' || !me.data) {
     return (
-      <div className={shell.frame}>
+      <div className={shell.frame} data-workspace="" data-theme="sage" data-style="soft">
         <div className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
             <Loading label="Opening" shape="page" />

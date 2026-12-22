@@ -196,9 +196,22 @@ test('the form sends someone who is not signed in to sign in', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('Home and an unknown address ask for sign-in or say the page is missing', async ({ page }) => {
+test('Visitors can explore sample data, sign in or reach the missing page', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/account\/sign-in\?next=%2F$/);
+  const demo = page.getByRole('region', { name: 'Interactive conference demo' });
+  await demo.getByRole('slider').press('Home');
+  await expect(demo.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Week 1, 8');
+  await demo.getByRole('button', { name: 'Submissions' }).click();
+  await demo.getByRole('button', { name: 'In review' }).click();
+  await expect(demo.getByRole('listitem')).toHaveCount(2);
+  await demo.getByRole('button', { name: 'Reviews' }).click();
+  await demo.getByRole('button', { name: /Ravi Mehta/ }).click();
+  await expect(demo.getByText('4 of 5 reviews complete')).toBeVisible();
+  await demo.getByRole('button', { name: 'Decisions' }).click();
+  await demo.getByRole('button', { name: 'Revise' }).click();
+  await expect(demo.getByText(/Please revise your paper/)).toBeVisible();
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/account\/sign-in$/);
   await page.goto('/no-such-page');
   await expect(page.getByRole('heading', { name: "This page isn't here" })).toBeVisible();
 });

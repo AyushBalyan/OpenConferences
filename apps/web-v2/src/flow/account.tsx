@@ -8,6 +8,8 @@ import { authClient, authProblem } from '@/lib/auth';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { isSubmitToken } from '@/lib/submit-link';
 import { safeNext } from '@/shell/nav';
+import { Glyph } from '@/components/glyph';
+import ui from './account-entry.module.css';
 import flow from './flow.module.css';
 
 /** Where a new author's affiliation waits until their first paper is created. */
@@ -57,6 +59,52 @@ function useContinue(token: string | null) {
   };
 }
 
+function PasswordInput({
+  create = false,
+  value,
+  onChange,
+}: {
+  create?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={ui.secret}>
+      <TextField
+        label="Password"
+        type={visible ? 'text' : 'password'}
+        required
+        value={value}
+        autoComplete={create ? 'new-password' : 'current-password'}
+        placeholder={create ? 'At least 8 characters' : 'Enter your password'}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <button
+        type="button"
+        aria-label={visible ? 'Hide characters' : 'Show characters'}
+        title={visible ? 'Hide password' : 'Show password'}
+        onClick={() => setVisible(!visible)}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+          {visible && <path d="M3 3L21 21" />}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export function CreateAccount() {
   const token = useSubmitToken();
   const proceed = useContinue(token);
@@ -75,6 +123,10 @@ export function CreateAccount() {
     event.preventDefault();
     if (busy) return;
     setProblem(null);
+    if (!name.trim()) {
+      setProblem('Enter your name.');
+      return;
+    }
     if (password.length < 8) {
       setProblem('Choose a password of at least 8 characters.');
       return;
@@ -137,7 +189,9 @@ export function CreateAccount() {
   if (step === 'code') {
     return (
       <SectionCard>
-        <p className={flow.kicker}>Step 2 of 2</p>
+        <p className={ui.steps} data-confirm="">
+          Step 2 of 2
+        </p>
         <h1 className={flow.title}>Enter the code we emailed you</h1>
         <p className={flow.text}>
           We sent a 6-digit code to {email.trim()}. It works for 10 minutes.
@@ -170,11 +224,12 @@ export function CreateAccount() {
 
   return (
     <SectionCard>
-      <p className={flow.kicker}>Step 1 of 2</p>
+      <p className={ui.steps}>Step 1 of 2</p>
       <h1 className={flow.title}>Create your account</h1>
-      <form className={flow.stack} onSubmit={create} noValidate>
+      <form className={flow.stack} onSubmit={create}>
         <TextField
           label="Your name"
+          placeholder="Full name"
           autoComplete="name"
           required
           value={name}
@@ -182,6 +237,7 @@ export function CreateAccount() {
         />
         <TextField
           label="Email"
+          placeholder="you@example.org"
           type="email"
           autoComplete="email"
           required
@@ -190,26 +246,19 @@ export function CreateAccount() {
         />
         <TextField
           label="Affiliation (optional)"
+          placeholder="University or organisation"
           autoComplete="organization"
           value={affiliation}
           onChange={(event) => setAffiliation(event.target.value)}
         />
-        <TextField
-          label="Password"
-          type="password"
-          autoComplete="new-password"
-          required
-          hint="At least 8 characters."
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <PasswordInput create value={password} onChange={setPassword} />
         {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy} disabled={!name.trim() || !email.trim()}>
-          Create account
+        <Button kind="main" type="submit" busy={busy}>
+          Create account <Glyph name="Arrow" />
         </Button>
       </form>
       <p className={flow.text}>
-        Already have one? <Link href={`/account/sign-in${query}`}>Sign in</Link>
+        Already have an account? <Link href={`/account/sign-in${query}`}>Sign in</Link>
       </p>
     </SectionCard>
   );
@@ -322,7 +371,7 @@ export function SignIn() {
           {problem ? <Message tone="danger">{problem}</Message> : null}
           {notice ? <Message tone="good">{notice}</Message> : null}
           <Button kind="main" type="submit" busy={busy} disabled={!code.trim()}>
-            Sign in
+            Sign in <Glyph name="Arrow" />
           </Button>
         </form>
         <div className={flow.spread}>
@@ -338,34 +387,34 @@ export function SignIn() {
   return (
     <SectionCard>
       <h1 className={flow.title}>Sign in</h1>
+      <p className={ui.lead}>
+        {token
+          ? 'Sign in to start your paper submission.'
+          : 'Welcome back to your conference workspace.'}
+      </p>
       {wasReset ? (
         <Message tone="good">Your password is changed. Sign in with the new one.</Message>
       ) : null}
-      <form className={flow.stack} onSubmit={signIn} noValidate>
+      <form className={flow.stack} onSubmit={signIn}>
         <TextField
           label="Email"
+          placeholder="you@example.org"
           type="email"
           autoComplete="email"
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <TextField
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <PasswordInput value={password} onChange={setPassword} />
+        <Link className={ui.forgot} href="/account/forgot-password">
+          Forgot your password?
+        </Link>
         {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy} disabled={!email.trim() || !password}>
-          Sign in
+        <Button kind="main" type="submit" busy={busy}>
+          Sign in <Glyph name="Arrow" />
         </Button>
       </form>
-      <p className={flow.text}>
-        <Link href="/account/forgot-password">Forgot your password?</Link>
-      </p>
+
       <p className={flow.text}>
         New here? <Link href={`/account/create${query}`}>Create an account</Link>
       </p>

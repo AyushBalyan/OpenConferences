@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
+  Loading,
   Button,
   ButtonLink,
   Message,
@@ -16,7 +17,9 @@ import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn } from '@/shell/session';
 import shell from '@/shell/shell.module.css';
-import { TopBar } from '@/shell/top-bar';
+import { PersonalWorkspace } from '@/shell/personal';
+import s from '@/shell/personal.module.css';
+import { Initials } from '@/running/work-list';
 import flow from '@/flow/flow.module.css';
 
 async function myOrganisations() {
@@ -71,74 +74,101 @@ function Form() {
   };
 
   return (
-    <div className={shell.frame}>
-      <TopBar />
-      <main className={shell.main}>
-        <div className={`${shell.column} ${shell.narrow}`}>
-          <PageHeader
-            title="Create a conference"
-            lead="You become its organiser. Nothing is open to authors until you set the dates and open submissions."
-          />
-          {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-          <SectionCard>
-            <form className={flow.stack} onSubmit={(event) => void submit(event)}>
-              {organisations.length > 1 ? (
-                <SelectField
-                  label="Organisation"
-                  hint="The organisation that runs the conference. You must be one of its admins."
+    <PersonalWorkspace admin={organisations.length > 0}>
+      <div className={shell.column}>
+        <PageHeader
+          title="Create a conference"
+          lead="You’ll be the organiser. Submissions stay closed until you open them."
+        />
+        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+        {loaded.state === 'loading' && (
+          <Loading shape="lines" label="Loading organisations" count={4} />
+        )}
+        {loaded.state === 'ready' && !organisations.length && (
+          <Message tone="attention">
+            You need to be an organisation admin to create a conference.
+          </Message>
+        )}
+        {organisations.length > 0 && (
+          <div className={s.columns}>
+            <SectionCard title="Conference details">
+              <form className={flow.stack} onSubmit={(event) => void submit(event)}>
+                {organisations.length > 1 ? (
+                  <SelectField
+                    label="Organisation"
+                    hint="The organisation that runs the conference. You must be one of its admins."
+                    required
+                    value={organisation}
+                    onChange={(event) => setOrganisation(event.target.value)}
+                  >
+                    <option value="">Choose an organisation</option>
+                    {organisations.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                ) : organisations.length === 1 ? (
+                  <p className={flow.small}>It will be run by {organisations[0]!.name}.</p>
+                ) : null}
+                <TextField
+                  label="Name of the conference"
+                  hint="As authors and reviewers will see it, such as Symposium on Coastal Data 2027."
                   required
-                  value={organisation}
-                  onChange={(event) => setOrganisation(event.target.value)}
-                >
-                  <option value="">Choose an organisation</option>
-                  {organisations.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </SelectField>
-              ) : organisations.length === 1 ? (
-                <p className={flow.small}>It will be run by {organisations[0]!.name}.</p>
-              ) : null}
-              <TextField
-                label="Name of the conference"
-                hint="As authors and reviewers will see it, such as Symposium on Coastal Data 2027."
-                required
-                maxLength={255}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <TextField
-                label="Short name"
-                hint="Used in paper numbers. Lower-case letters, digits and hyphens."
-                maxLength={64}
-                value={short || (name ? slug : '')}
-                error={
-                  name.trim() && !slugOk
-                    ? 'Use lower-case letters, digits and hyphens only.'
-                    : undefined
-                }
-                onChange={(event) => setShort(event.target.value)}
-              />
-              {problem ? <Message tone="danger">{problem}</Message> : null}
-              <div className={flow.row}>
-                <Button
-                  kind="main"
-                  type="submit"
-                  busy={busy}
-                  disabled={!organisationId || !name.trim() || !slugOk}
-                >
-                  Create the conference
-                </Button>
-                <ButtonLink kind="quiet" href="/">
-                  Cancel
-                </ButtonLink>
+                  maxLength={255}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+                <TextField
+                  label="Short name"
+                  hint="Used in paper numbers. Lower-case letters, digits and hyphens."
+                  maxLength={64}
+                  value={short || (name ? slug : '')}
+                  error={
+                    name.trim() && !slugOk
+                      ? 'Use lower-case letters, digits and hyphens only.'
+                      : undefined
+                  }
+                  onChange={(event) => setShort(event.target.value)}
+                />
+                {problem ? <Message tone="danger">{problem}</Message> : null}
+                <div className={flow.row}>
+                  <Button
+                    kind="main"
+                    type="submit"
+                    busy={busy}
+                    disabled={!organisationId || !name.trim() || !slugOk}
+                  >
+                    Create the conference
+                  </Button>
+                  <ButtonLink kind="quiet" href="/">
+                    Cancel
+                  </ButtonLink>
+                </div>
+              </form>
+            </SectionCard>
+            <aside className={s.preview}>
+              <span>Conference preview</span>
+              <Initials name={name.trim() || 'New conference'} />
+              <h2>{name.trim() || 'New conference'}</h2>
+              <p>{organisations.find((item) => item.id === organisationId)?.name}</p>
+              {name.trim() && slugOk && (
+                <p>
+                  Short name · <strong>{slug}</strong>
+                </p>
+              )}
+              <div>
+                <strong>Next up</strong>
+                <p>
+                  Set the submission and review dates in Settings, then open submissions when you’re
+                  ready.
+                </p>
               </div>
-            </form>
-          </SectionCard>
-        </div>
-      </main>
-    </div>
+            </aside>
+          </div>
+        )}
+      </div>
+    </PersonalWorkspace>
   );
 }
 

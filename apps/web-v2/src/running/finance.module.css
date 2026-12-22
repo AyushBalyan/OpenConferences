@@ -35,7 +35,7 @@
   border-radius: 17px;
   min-width: 0;
   overflow-wrap: anywhere;
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 12%, var(--surface)));
+  background: var(--mint);
 }
 .balance,
 .fees,
@@ -107,15 +107,15 @@
 }
 .figures > div:nth-child(2),
 .prices > div:last-child > div:nth-child(2) {
-  background: light-dark(var(--powder), color-mix(in srgb, var(--powder) 14%, var(--surface)));
+  background: var(--powder);
 }
 .figures > div:nth-child(3),
 .prices > div:last-child > div:nth-child(3) {
-  background: light-dark(var(--peach), color-mix(in srgb, var(--peach) 14%, var(--surface)));
+  background: var(--peach);
 }
 .figures > div:last-child,
 .prices > div:last-child > div:nth-child(4) {
-  background: light-dark(var(--sand), color-mix(in srgb, var(--sand) 14%, var(--surface)));
+  background: var(--sand);
 }
 .figures > div > div > span:nth-child(2) {
   font-size: clamp(20px, 1.7vw, 27px);
@@ -145,7 +145,7 @@
   box-shadow: var(--card-shadow);
 }
 .prices > div:last-child > div {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 12%, var(--surface)));
+  background: var(--mint);
   border-radius: 14px;
   padding: 16px;
   overflow-wrap: anywhere;
@@ -295,7 +295,7 @@
   gap: 4px;
   padding: 16px 18px;
   border-radius: 16px;
-  background: light-dark(var(--peach), color-mix(in srgb, var(--peach) 15%, var(--surface)));
+  background: var(--peach);
   overflow-wrap: anywhere;
 }
 .refund strong {

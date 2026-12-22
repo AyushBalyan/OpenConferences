@@ -139,7 +139,7 @@
   background: var(--mint);
 }
 .person i {
-  color: light-dark(var(--ink), var(--page));
+  color: var(--ink);
 }
 .view {
   justify-content: center;
@@ -290,7 +290,7 @@
   }
 }
 .list [data-state='UNDER_REVIEW'] > span {
-  background: light-dark(var(--powder), color-mix(in srgb, var(--powder) 15%, var(--surface)));
+  background: var(--powder);
   color: var(--ink-2);
 }
 .list [data-state='SUBMITTED'] > span {

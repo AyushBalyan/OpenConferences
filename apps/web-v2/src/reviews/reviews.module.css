@@ -138,7 +138,7 @@
 }
 .privateNote {
   padding: 16px;
-  background: light-dark(var(--sand), color-mix(in srgb, var(--sand) 12%, var(--surface)));
+  background: var(--sand);
   border-radius: 16px;
 }
 .privateNote textarea {

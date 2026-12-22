@@ -99,14 +99,9 @@ export function Tabs<Key extends string>({
   current: Key;
   onChange: (key: Key) => void;
 }) {
-  const move = (step: number) => {
-    const index = options.findIndex((option) => option.key === current);
-    const next = options[(index + step + options.length) % options.length];
-    if (next) onChange(next.key);
-  };
   return (
     <div role="tablist" aria-label={label} className={styles.tabs}>
-      {options.map((option) => (
+      {options.map((option, index) => (
         <button
           key={option.key}
           type="button"
@@ -116,8 +111,19 @@ export function Tabs<Key extends string>({
           tabIndex={option.key === current ? 0 : -1}
           onClick={() => onChange(option.key)}
           onKeyDown={(event) => {
-            if (event.key === 'ArrowRight') move(1);
-            if (event.key === 'ArrowLeft') move(-1);
+            const next = {
+              ArrowRight: (index + 1) % options.length,
+              ArrowLeft: (index + options.length - 1) % options.length,
+              Home: 0,
+              End: options.length - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.currentTarget.parentElement
+              ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              .item(next)
+              ?.focus();
+            onChange(options[next]!.key);
           }}
         >
           {option.label}

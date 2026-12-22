@@ -34,16 +34,16 @@
   cursor: pointer;
   color: var(--ink);
   font: inherit;
-  background: light-dark(var(--peach), color-mix(in srgb, var(--peach) 17%, var(--surface)));
+  background-color: var(--peach);
 }
 .summary button:nth-child(2) {
-  background: light-dark(var(--powder), color-mix(in srgb, var(--powder) 17%, var(--surface)));
+  background-color: var(--powder);
 }
 .summary button:nth-child(3) {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 17%, var(--surface)));
+  background-color: var(--mint);
 }
 .summary button:nth-child(4) {
-  background: light-dark(var(--sand), color-mix(in srgb, var(--sand) 17%, var(--surface)));
+  background-color: var(--sand);
 }
 .summary button[aria-pressed='true'] {
   outline: 2px solid var(--action);
@@ -373,7 +373,7 @@
   flex: none;
   border-radius: 50%;
   background: var(--powder);
-  color: light-dark(var(--ink), var(--page));
+  color: var(--ink);
   text-transform: uppercase;
   font-size: 12px;
   font-weight: 700;
@@ -618,16 +618,16 @@
   margin: 0;
 }
 .workload > div:nth-child(1) {
-  background: light-dark(var(--powder), var(--page));
+  background: var(--powder);
 }
 .workload > div:nth-child(2) {
-  background: light-dark(var(--mint), var(--good-tint));
+  background: var(--mint);
 }
 .workload > div:nth-child(3) {
-  background: light-dark(var(--sand), var(--late-tint));
+  background: var(--sand);
 }
 .workload > div:nth-child(4) {
-  background: light-dark(var(--peach), var(--danger-tint));
+  background: var(--peach);
 }
 .workload dt {
   color: var(--ink);

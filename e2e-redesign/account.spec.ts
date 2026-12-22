@@ -175,7 +175,7 @@ test('a reset link that is not complete says so', async ({ page }) => {
 });
 
 test('an author opens Updates from the bell', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/account/sign-in');
   await page.getByLabel('Email').fill('author1@example.org');
   await page.getByLabel('Password').fill(demoPassword!);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -192,7 +192,7 @@ test('a chair signs in with an emailed code, sees conference activity, and canno
   page,
 }) => {
   const asked = new Date(Date.now() - 2000);
-  await page.goto('/');
+  await page.goto('/account/sign-in');
   await page.getByLabel('Email').fill('chair@example.org');
   await page.getByLabel('Password').fill(demoPassword!);
   await page.getByRole('button', { name: 'Sign in' }).click();

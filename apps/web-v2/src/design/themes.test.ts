@@ -86,6 +86,14 @@ describe('token stylesheet', () => {
     expect(css).toContain('--min-target: 44px;');
   });
 
+  it.each(THEME_KEYS)('keeps labels readable on every pastel in %s', (key) => {
+    const rule = css.split(`[data-theme='${key}'] {`)[1]!.split('}')[0]!;
+    for (const name of ['mint', 'peach', 'powder', 'sand']) {
+      const colour = rule.split('--' + name + ': ')[1]!.split(';')[0]!;
+      expect(contrast(THEMES[key].colours.ink, colour)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+    }
+  });
+
   it('defines how things move', () => {
     expect(css).toContain('--ease: cubic-bezier(0.22, 1, 0.36, 1);');
     expect(css).toContain('--dur-quick: 160ms;');

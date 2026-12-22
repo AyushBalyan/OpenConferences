@@ -6,6 +6,8 @@
  * docs/redesign/DESIGN_SYSTEM.md before changing one.
  */
 
+import { mix } from './colour';
+
 export const STYLE_KEYS = ['blocks', 'ink', 'soft'] as const;
 export type StyleKey = (typeof STYLE_KEYS)[number];
 
@@ -543,10 +545,18 @@ export function tokenCss(): string {
   });
   scales['paper-scrim'] = 'rgb(0 0 0 / 0.34)';
   scales.workspace = STYLES.soft.fontBody;
-  scales.peach = '#FADDCD';
-  scales.powder = '#D9E1EE';
-  scales.mint = '#D8EFDD';
-  scales.sand = '#EEE7CA';
+  Object.assign(scales, {
+    'landing-page': '#FAFBF6',
+    'landing-ink': '#142B24',
+    'landing-body': '#455951',
+    'landing-action': '#166849',
+    'landing-hover': '#105238',
+    'landing-line': '#D6E0D9',
+    'landing-shadow': '0 22px 75px -22px #16493333, 0 1px 3px #13322115',
+    'landing-button-shadow': '0 3px 6px #0E382411, inset 0 1px #FFFFFF24',
+    'landing-area': '#59BE8D',
+  });
+  const pastels = { peach: '#FADDCD', powder: '#D9E1EE', mint: '#D8EFDD', sand: '#EEE7CA' };
 
   const styles = STYLE_KEYS.map((key) => {
     const declarations = Object.fromEntries(
@@ -563,12 +573,19 @@ export function tokenCss(): string {
       'color-scheme': theme.dark ? 'dark' : 'light',
     };
     for (const [role, value] of Object.entries(theme.colours)) declarations[cssName(role)] = value;
+    // Resolve the tint at the theme boundary so nested previews inherit their own palette.
+    for (const [name, colour] of Object.entries(pastels)) {
+      declarations[name] = theme.dark ? mix(theme.colours.surface, colour, 0.16) : colour;
+    }
     return block(`[data-theme='${key}']`, declarations).replace('--color-scheme:', 'color-scheme:');
   });
 
   const workspace = block(
     "[data-workspace][data-theme='classic'],[data-workspace][data-theme='sage']",
     {
+      'radius-control': STYLES.soft.radiusControl,
+      'radius-card': STYLES.soft.radiusCard,
+      'card-shadow': STYLES.soft.cardShadow,
       page: '#ECEDF1',
       surface: '#FAFBFD',
       ink: '#11161A',

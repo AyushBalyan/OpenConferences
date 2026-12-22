@@ -10,13 +10,15 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--min-target);
-  padding: 0 var(--space-5);
-  border: 2px solid transparent;
+  padding: 8px var(--space-5);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   font: inherit;
   font-weight: var(--weight-medium);
   text-decoration: none;
   cursor: pointer;
+  line-height: 1.35;
+  text-align: center;
 }
 .button:focus-visible,
 .field:focus-visible,
@@ -37,8 +39,8 @@
   background: color-mix(in srgb, var(--action) 75%, var(--ink));
 }
 .buttonSecond {
-  border-color: var(--action);
-  background: transparent;
+  border-color: color-mix(in srgb, var(--action) 50%, var(--line));
+  background: var(--surface);
   color: var(--action-text);
 }
 .buttonSecond:hover,
@@ -119,7 +121,7 @@
   width: 100%;
   min-height: var(--min-target);
   padding: 0 var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--ink) 27%, var(--surface));
   border-radius: var(--radius-field);
   background: var(--surface);
   color: var(--ink);
@@ -255,9 +257,9 @@
   cursor: pointer;
 }
 .chip[aria-pressed='true'] {
-  border-color: var(--attention);
-  background: var(--attention);
-  color: var(--on-attention);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
   font-weight: var(--weight-strong);
 }
 .badge {
@@ -318,6 +320,8 @@
   display: flex;
   gap: var(--space-5);
   border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
 }
 .tab {
   position: relative;
@@ -328,11 +332,11 @@
   background: transparent;
   color: var(--ink-2);
   font: inherit;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   cursor: pointer;
 }
 .tab[aria-selected='true'] {
-  color: var(--ink);
+  color: var(--action-text);
   font-weight: var(--weight-strong);
 }
 /* The line under the current tab, drawn apart from the border so it can grow in. */
@@ -398,12 +402,15 @@
   font-size: var(--text-3xl);
   font-weight: var(--weight-strong);
   line-height: 1.12;
-  color: var(--action-text);
+  color: var(--ink);
+  letter-spacing: -0.035em;
 }
 .pageLead {
   margin: var(--space-1) 0 0;
   font-size: var(--text-lg);
   color: var(--ink-2);
+  line-height: 1.5;
+  max-width: 72ch;
 }
 .overview {
   display: flex;
@@ -1167,7 +1174,7 @@
 @keyframes titleRise {
   from {
     clip-path: inset(0 0 100% 0);
-    transform: translateY(45%);
+    transform: translateY(8px);
   }
   to {
     clip-path: inset(0 0 -20% 0);
@@ -1255,48 +1262,27 @@
   }
   .pageLead {
     animation: fadeIn var(--dur-enter) var(--ease) backwards;
-    animation-delay: 120ms;
-  }
-  /* The rows of a list arrive one after another, the first ten of them. */
-  .list tbody tr {
-    animation: rise var(--dur-enter) var(--ease) backwards;
-    animation-delay: 270ms;
-  }
-  .list tbody tr:nth-child(1) {
     animation-delay: 60ms;
   }
+  /* Limit the stagger to the leading rows so filtering stays immediate. */
+  .list tbody tr:nth-child(-n + 5) {
+    animation: rise 230ms var(--ease) backwards;
+  }
   .list tbody tr:nth-child(2) {
-    animation-delay: 90ms;
+    animation-delay: 24ms;
   }
   .list tbody tr:nth-child(3) {
-    animation-delay: 120ms;
+    animation-delay: 48ms;
   }
   .list tbody tr:nth-child(4) {
-    animation-delay: 150ms;
+    animation-delay: 72ms;
   }
   .list tbody tr:nth-child(5) {
-    animation-delay: 180ms;
+    animation-delay: 96ms;
   }
-  .list tbody tr:nth-child(6) {
-    animation-delay: 210ms;
-  }
-  .list tbody tr:nth-child(7) {
-    animation-delay: 240ms;
-  }
-  /* What is inside a panel or a modal follows it in, a little later. */
-  .panelBody > *,
+  .panelBody,
   .modalActions {
-    animation: rise var(--dur-enter) var(--ease) backwards;
-    animation-delay: 120ms;
-  }
-  .panelBody > :nth-child(2) {
-    animation-delay: 160ms;
-  }
-  .panelBody > :nth-child(3) {
-    animation-delay: 200ms;
-  }
-  .panelBody > :nth-child(n + 4) {
-    animation-delay: 240ms;
+    animation: fadeIn 200ms var(--ease) 70ms backwards;
   }
   .modal[open]::backdrop {
     animation: fadeIn var(--dur-enter) var(--ease) backwards;
@@ -1316,7 +1302,7 @@
     animation: slideIn var(--dur-enter) var(--ease) backwards;
   }
   .sheet {
-    animation: sheetIn var(--dur-enter) var(--ease) backwards;
+    animation: sheetIn 320ms var(--ease) backwards;
   }
   .scrim {
     animation: fadeIn var(--dur-enter) var(--ease) backwards;
@@ -1354,5 +1340,59 @@
     transform-origin: center bottom;
     animation: growUp var(--dur-grow) var(--ease) backwards;
     animation-delay: 200ms;
+  }
+}
+
+.cardTitle,
+.panelTitle {
+  letter-spacing: -0.018em;
+  line-height: 1.3;
+}
+.pageHeader > div,
+.card,
+.cardBody,
+.fieldWrap,
+.panelHead > div {
+  min-width: 0;
+}
+.button > svg,
+.navItem > svg {
+  flex: none;
+}
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+.field:focus:not([aria-invalid='true']) {
+  border-color: var(--action);
+}
+.field:read-only:not(select):not(:disabled) {
+  background: color-mix(in srgb, var(--page) 65%, var(--surface));
+}
+@media (hover: hover) {
+  .chip[aria-pressed='false']:hover,
+  .iconButton:enabled:hover {
+    background: var(--action-tint);
+    color: var(--action-text);
+  }
+  .buttonSecond:hover,
+  .field:hover:enabled:not([aria-invalid='true']) {
+    border-color: var(--action);
+  }
+  .tab:hover {
+    color: var(--action-text);
+  }
+}
+@media (max-width: 600px) {
+  .cardBody {
+    padding: var(--space-4);
+  }
+  .pageTitle {
+    font-size: 1.625rem;
+  }
+  .tabs {
+    column-gap: var(--space-4);
+  }
+  .button {
+    padding-inline: var(--space-3);
   }
 }

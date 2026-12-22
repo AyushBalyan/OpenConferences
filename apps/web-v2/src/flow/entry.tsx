@@ -5,7 +5,12 @@ import ui from './participant.module.css';
 
 export function ParticipantEntry({ children }: { children: ReactNode }) {
   return (
-    <main data-workspace="" data-theme="classic" className={flow.page + ' ' + ui.landing}>
+    <main
+      data-workspace=""
+      data-theme="sage"
+      data-style="soft"
+      className={flow.page + ' ' + ui.landing}
+    >
       <div className={flow.narrow}>
         <div className={ui.brand}>
           <span>

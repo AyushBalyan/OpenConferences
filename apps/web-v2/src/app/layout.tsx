@@ -8,8 +8,8 @@ import '@fontsource-variable/urbanist';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'OpenConferences redesign',
-  description: 'The new OpenConferences frontend. It only has a health page so far.',
+  title: 'OpenConferences',
+  description: 'Manage conferences, submit papers and complete reviews in OpenConferences.',
 };
 
 export const viewport: Viewport = {

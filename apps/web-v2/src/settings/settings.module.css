@@ -52,10 +52,10 @@
   grid-column: 1/-1;
 }
 .submission > section:first-child {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 14%, var(--surface)));
+  background: var(--mint);
 }
 .submission > section + section {
-  background: light-dark(var(--powder), color-mix(in srgb, var(--powder) 14%, var(--surface)));
+  background: var(--powder);
 }
 .link {
   background: var(--surface);

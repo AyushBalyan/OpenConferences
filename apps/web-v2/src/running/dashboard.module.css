@@ -609,7 +609,6 @@
 }
 @keyframes lift {
   from {
-    opacity: 0;
     transform: translateY(8px);
   }
 }
@@ -652,15 +651,23 @@
   }
   .tip,
   .point {
-    animation-name: fade;
-    animation-delay: 600ms;
+    animation: fade 190ms var(--ease) 240ms backwards;
+    transition:
+      left 145ms var(--ease),
+      top 145ms var(--ease);
+  }
+  .band {
+    transition: x 145ms var(--ease);
+  }
+  .plot:focus-visible :is(.tip, .point) {
+    animation: none;
   }
   .curve {
     stroke-dasharray: 1;
-    animation: draw 650ms var(--ease) 340ms backwards;
+    animation: draw 570ms var(--ease) 140ms backwards;
   }
   .area {
-    animation: reveal 660ms var(--ease) 420ms backwards;
+    animation: reveal 580ms var(--ease) 180ms backwards;
   }
   .column {
     transform-box: fill-box;

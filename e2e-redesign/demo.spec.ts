@@ -9,7 +9,7 @@ const password = process.env.DEMO_PASSWORD;
 const SYMPOSIUM = 'Example Symposium on Coastal Data';
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/');
+  await page.goto('/account/sign-in');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password!);

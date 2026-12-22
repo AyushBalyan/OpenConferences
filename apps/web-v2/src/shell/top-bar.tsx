@@ -10,6 +10,7 @@ export function AccountMenu() {
   const me = useMe();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
 
@@ -20,8 +21,10 @@ export function AccountMenu() {
         event instanceof KeyboardEvent
           ? event.key === 'Escape'
           : !box.current?.contains(event.target as Node)
-      )
+      ) {
         setOpen(false);
+        if (event instanceof KeyboardEvent) trigger.current?.focus();
+      }
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
@@ -32,9 +35,16 @@ export function AccountMenu() {
   }, [open]);
 
   return (
-    <div className={shell.account} ref={box}>
+    <div
+      className={shell.account}
+      ref={box}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         type="button"
+        ref={trigger}
         className={shell.accountButton}
         aria-expanded={open}
         aria-controls={id}

@@ -17,7 +17,7 @@ import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn } from '@/shell/session';
 import shell from '@/shell/shell.module.css';
-import { TopBar } from '@/shell/top-bar';
+import { PersonalWorkspace } from '@/shell/personal';
 import flow from '@/flow/flow.module.css';
 import { myOrganisations } from './create-conference';
 
@@ -186,44 +186,37 @@ function Page() {
   const organisation = organisations.find((item) => item.id === chosen) ?? organisations[0] ?? null;
 
   return (
-    <div className={shell.frame}>
-      <TopBar />
-      <main className={shell.main}>
-        <div className={`${shell.column} ${shell.narrow}`}>
-          <PageHeader
-            title="Organisation"
-            lead="What every conference of the organisation starts from. Only its admins can change it."
-          />
-          {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-          {loaded.state === 'loading' ? (
-            <Loading label="Loading the organisation" shape="lines" count={4} />
-          ) : null}
-          {loaded.state === 'ready' && organisations.length === 0 ? (
-            <Message tone="attention">You are not part of an organisation.</Message>
-          ) : null}
-          {organisations.length > 1 ? (
-            <SelectField
-              label="Organisation"
-              value={organisation?.id ?? ''}
-              onChange={(event) => setChosen(event.target.value)}
-            >
-              {organisations.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </SelectField>
-          ) : null}
-          {organisation ? (
-            <ProfileForm
-              key={organisation.id}
-              organisation={organisation}
-              onSaved={loaded.reload}
-            />
-          ) : null}
-        </div>
-      </main>
-    </div>
+    <PersonalWorkspace admin={organisations.length > 0}>
+      <div className={`${shell.column} ${shell.narrow}`}>
+        <PageHeader
+          title="Organisation"
+          lead="What every conference of the organisation starts from. Only its admins can change it."
+        />
+        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+        {loaded.state === 'loading' ? (
+          <Loading label="Loading the organisation" shape="lines" count={4} />
+        ) : null}
+        {loaded.state === 'ready' && organisations.length === 0 ? (
+          <Message tone="attention">You are not part of an organisation.</Message>
+        ) : null}
+        {organisations.length > 1 ? (
+          <SelectField
+            label="Organisation"
+            value={organisation?.id ?? ''}
+            onChange={(event) => setChosen(event.target.value)}
+          >
+            {organisations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </SelectField>
+        ) : null}
+        {organisation ? (
+          <ProfileForm key={organisation.id} organisation={organisation} onSaved={loaded.reload} />
+        ) : null}
+      </div>
+    </PersonalWorkspace>
   );
 }
 

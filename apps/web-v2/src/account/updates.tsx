@@ -6,18 +6,20 @@ import type { InboxItem, InboxKind } from '@openconferences/schemas';
 import {
   Badge,
   Button,
-  DataList,
+  Loading,
   EmptyState,
   Message,
   PageHeader,
   QueueChips,
   SectionCard,
   Tabs,
-  TextField,
-  type Column,
 } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
-import { useConference } from '@/shell/conference-shell';
+import list from '@/running/work-list.module.css';
+import { ListSearch } from '@/running/work-list';
+import { Glyph } from '@/components/glyph';
+import s from '@/shell/personal.module.css';
+import { useConference, useRefreshUpdates } from '@/shell/conference-shell';
 import { RUNS_REVIEWS, type Role } from '@/shell/nav';
 import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
@@ -74,6 +76,7 @@ function when(iso: string): string {
 /** Updates: what has happened in the conference, opened from the bell. */
 export function Updates() {
   const conference = useConference();
+  const refreshUpdates = useRefreshUpdates();
   const views = viewsFor(conference.myRoles);
   const [chosen, setChosen] = useState<View | null>(null);
   const view = chosen && views.includes(chosen) ? chosen : views[0]!;
@@ -160,6 +163,7 @@ export function Updates() {
         200,
         "We couldn't mark this as read. Try again.",
       );
+      refreshUpdates();
       setItems((rows) =>
         rows
           .map((row) => (row.id === item.id ? { ...row, unread: false } : row))
@@ -184,6 +188,7 @@ export function Updates() {
         200,
         "We couldn't mark these as read. Try again.",
       );
+      refreshUpdates();
       setTurn((value) => value + 1);
     } catch (error) {
       setProblem(problemText(error, "We couldn't mark these as read. Try again."));
@@ -199,40 +204,23 @@ export function Updates() {
     setSearch('');
   };
 
-  const columns: Column<InboxItem>[] = [
-    {
-      key: 'update',
-      heading: 'Update',
-      cell: (item) => {
-        const href = updateAddress(item, conference.id);
-        return (
-          <div>
-            <div className={flow.strong}>
-              {href ? <Link href={href}>{item.title}</Link> : item.title}
-            </div>
-            {item.subject ? <div className={flow.small}>{item.subject}</div> : null}
-          </div>
-        );
+  const more = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = more.current;
+    if (!target || !nextCursor || loading || problem || typeof IntersectionObserver === 'undefined')
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void latestLoad.current(nextCursor);
+        }
       },
-    },
-    { key: 'when', heading: 'When', cell: (item) => when(item.updatedAt) },
-    {
-      key: 'state',
-      heading: 'State',
-      cell: (item) =>
-        item.unread ? <Badge tone="attention">Not read</Badge> : <Badge>Read</Badge>,
-    },
-    {
-      key: 'action',
-      heading: '',
-      cell: (item) =>
-        item.unread ? (
-          <Button kind="quiet" busy={saving === item.id} onClick={() => void markRead(item)}>
-            Mark as read
-          </Button>
-        ) : null,
-    },
-  ];
+      { rootMargin: '180px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [nextCursor, loading, problem]);
 
   const empty = unreadOnly ? (
     <EmptyState
@@ -264,7 +252,7 @@ export function Updates() {
 
   return (
     <div className={shell.column}>
-      <PageHeader title="Updates" lead={`What has happened in ${conference.name}.`}>
+      <PageHeader title="Updates" lead={VIEWS[view].lead}>
         <Button kind="second" busy={loading} onClick={() => setTurn((value) => value + 1)}>
           Refresh
         </Button>
@@ -279,9 +267,8 @@ export function Updates() {
       ) : null}
       <SectionCard title={VIEWS[view].label}>
         <div className={flow.stack}>
-          <p className={shell.text}>{VIEWS[view].lead}</p>
           {wide ? (
-            <div className={flow.spread}>
+            <div className={list.filters}>
               <div className={flow.row}>
                 <QueueChips
                   label="Show"
@@ -308,35 +295,69 @@ export function Updates() {
               <Button
                 kind="quiet"
                 busy={saving === 'all'}
-                disabled={loading || !observedAt || !items.some((item) => item.unread)}
+                disabled={
+                  saving !== null || loading || !observedAt || !items.some((item) => item.unread)
+                }
                 onClick={() => void markAllRead()}
               >
                 Mark all as read
               </Button>
             </div>
           ) : null}
-          {wide ? (
-            <TextField
-              label="Search updates"
-              type="search"
-              maxLength={200}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          ) : null}
-          {problem ? <Message tone="danger">{problem}</Message> : null}
-          <DataList
-            caption={VIEWS[view].label}
-            columns={columns}
-            rows={items}
-            rowKey={(item) => `${item.id}:${item.version}`}
-            loading={loading}
-            hasMore={Boolean(nextCursor)}
-            onReachEnd={() => {
-              if (nextCursor) void load(nextCursor);
-            }}
-            empty={problem ? undefined : empty}
-          />
+          {wide ? <ListSearch label="Search updates" value={typed} onChange={setTyped} /> : null}
+          {problem && <Message tone="danger">{problem}</Message>}
+          {!loading && !problem && !items.length && !nextCursor && empty}
+          <ul className={s.feed} aria-label={VIEWS[view].label} aria-busy={loading}>
+            {items.map((item) => {
+              const href = updateAddress(item, conference.id);
+              return (
+                <li key={item.id + ':' + item.version} data-unread={item.unread}>
+                  <span className={s.symbol}>
+                    <Glyph
+                      name={
+                        {
+                          activity: 'Submissions',
+                          invitations: 'People',
+                          reviews: 'Reviews',
+                          responses: 'Messages',
+                        }[view]
+                      }
+                    />
+                  </span>
+                  <div className={s.name}>
+                    <strong>{href ? <Link href={href}>{item.title}</Link> : item.title}</strong>
+                    {item.subject && <span>{item.subject}</span>}
+                    <time dateTime={item.updatedAt}>{when(item.updatedAt)}</time>
+                  </div>
+                  <div className={s.actions}>
+                    {item.unread ? (
+                      <>
+                        <Badge tone="attention">Not read</Badge>
+                        <Button
+                          kind="quiet"
+                          busy={saving === item.id}
+                          disabled={saving !== null}
+                          onClick={() => void markRead(item)}
+                        >
+                          Mark as read
+                        </Button>
+                      </>
+                    ) : (
+                      <Badge>Read</Badge>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {loading && <Loading label="Loading updates" shape="lines" count={3} />}
+          {nextCursor && (
+            <div ref={more}>
+              <Button kind="second" busy={loading} onClick={() => void load(nextCursor)}>
+                Show more
+              </Button>
+            </div>
+          )}
         </div>
       </SectionCard>
     </div>

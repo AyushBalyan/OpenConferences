@@ -71,7 +71,7 @@
   box-shadow: var(--card-shadow);
 }
 .summary {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 16%, var(--surface)));
+  background: var(--mint);
   display: grid;
   gap: 5px;
   font-weight: 600;

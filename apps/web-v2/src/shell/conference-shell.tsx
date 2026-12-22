@@ -14,13 +14,18 @@ import { ScreenLoading } from './screen-loading';
 import { SignedIn } from './session';
 import { TopBar, UpdatesBell } from './top-bar';
 import { Overview } from '@/running/overview';
-import { Workspace } from './workspace';
+import { Workspace, useWorkspaceMode } from './workspace';
 import { THEMES } from '@/design/themes';
 import shell from './shell.module.css';
 
 export type Conference = z.infer<typeof conferenceSchema>;
 
 const ConferenceContext = createContext<Conference | null>(null);
+const UpdatesContext = createContext<() => void>(() => {});
+export function useRefreshUpdates() {
+  return useContext(UpdatesContext);
+}
+
 const RefreshContext = createContext<() => void>(() => {});
 
 /** Asks for the conference again, after a change that alters the menu, the dates or the look. */
@@ -44,7 +49,7 @@ interface Choice {
 }
 
 function Frame({ conferenceId, children }: { conferenceId: string; children: ReactNode }) {
-  const [override, setOverride] = useState<boolean | null>(null);
+  const [override, setOverride] = useWorkspaceMode();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -114,7 +119,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
 
   if (loaded.state !== 'ready') {
     return (
-      <div className={shell.frame}>
+      <div
+        className={shell.frame}
+        data-workspace=""
+        data-theme={override ? 'sagenight' : 'sage'}
+        data-style="soft"
+      >
         {bar(null)}
         <main className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
@@ -131,7 +141,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
 
   if (!loaded.data) {
     return (
-      <div className={shell.frame}>
+      <div
+        className={shell.frame}
+        data-workspace=""
+        data-theme={override ? 'sagenight' : 'sage'}
+        data-style="soft"
+      >
         {bar(null)}
         <main className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
@@ -216,39 +231,45 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
           data-theme={look.theme}
           style={look.brand ? brandStyle(look.brand) : undefined}
         >
-          <Workspace
-            links={groups.flatMap((group) => group.entries)}
-            current={
-              groups.flatMap((group) => group.entries).find((link) => link.href === current)
-                ?.label ?? 'Conference'
-            }
-            conference={conference.name}
-            role={rolesInWords(conference.myRoles)}
-            switcher={switcher}
-            bell={<UpdatesBell href={home + '/updates'} unread={updates.data ?? 0} />}
-            dark={dark}
-            toggle={() => setOverride(!dark)}
-            menu={
-              <>
-                {' '}
-                {groups.map((group) => (
-                  <div key={group.title ?? 'menu'}>
-                    <p className={shell.groupTitle}>{group.title ?? 'Conference'}</p>
-                    <NavMenu
-                      label={group.title ?? 'Conference'}
-                      entries={group.entries}
-                      currentHref={opening ?? current ?? ''}
-                      onNavigate={(href) => {
-                        if (href !== pathname) setPressed({ href, from: pathname });
-                      }}
-                    />
-                  </div>
-                ))}
-              </>
-            }
-          >
-            {opening && slow ? <ScreenLoading /> : children}
-          </Workspace>
+          <UpdatesContext.Provider value={updates.reload}>
+            <Workspace
+              links={[
+                ...groups.flatMap((group) => group.entries),
+                { href: home + '/updates', label: 'Updates' },
+                { href: '/account', label: 'My account' },
+                { href: '/', label: 'Home' },
+              ]}
+              current={
+                groups.flatMap((group) => group.entries).find((link) => link.href === current)
+                  ?.label ?? (pathname === home + '/updates' ? 'Updates' : 'Conference')
+              }
+              conference={conference.name}
+              role={rolesInWords(conference.myRoles)}
+              switcher={switcher}
+              bell={<UpdatesBell href={home + '/updates'} unread={updates.data ?? 0} />}
+              dark={dark}
+              toggle={() => setOverride(!dark)}
+              menu={
+                <>
+                  {groups.map((group) => (
+                    <div key={group.title ?? 'menu'}>
+                      <p className={shell.groupTitle}>{group.title ?? 'Conference'}</p>
+                      <NavMenu
+                        label={group.title ?? 'Conference'}
+                        entries={group.entries}
+                        currentHref={opening ?? current ?? ''}
+                        onNavigate={(href) => {
+                          if (href !== pathname) setPressed({ href, from: pathname });
+                        }}
+                      />
+                    </div>
+                  ))}
+                </>
+              }
+            >
+              {opening && slow ? <ScreenLoading /> : children}
+            </Workspace>
+          </UpdatesContext.Provider>
         </div>
       </ConferenceContext.Provider>
     </RefreshContext.Provider>

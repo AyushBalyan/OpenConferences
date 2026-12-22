@@ -7,7 +7,9 @@ import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn, useMe, useRefreshMe } from '@/shell/session';
 import shell from '@/shell/shell.module.css';
-import { TopBar } from '@/shell/top-bar';
+import { PersonalWorkspace } from '@/shell/personal';
+import s from '@/shell/personal.module.css';
+import { Initials } from '@/running/work-list';
 import flow from '@/flow/flow.module.css';
 
 const RESEARCH_FIELDS_MAX = 30;
@@ -291,7 +293,7 @@ function SignInCodes() {
   };
 
   return (
-    <SectionCard title="Sign-in codes">
+    <SectionCard id="codes" title="Sign-in codes">
       <div className={flow.stack}>
         <div className={flow.row}>
           <Badge tone={me.signInCodes ? 'good' : 'neutral'}>{me.signInCodes ? 'On' : 'Off'}</Badge>
@@ -420,26 +422,45 @@ function Devices() {
   );
 }
 
-/** Profile and security: opened from the account menu by anyone signed in. */
+function AccountSummary() {
+  const me = useMe();
+  return (
+    <div className={s.person}>
+      <Initials name={me.name || me.email} />
+      <div className={s.name}>
+        <strong>{me.name || me.email}</strong>
+        <span>{me.email}</span>
+      </div>
+      <a href="#codes">
+        Sign-in codes{' '}
+        <Badge tone={me.signInCodes ? 'good' : 'neutral'}>{me.signInCodes ? 'On' : 'Off'}</Badge>
+      </a>
+    </div>
+  );
+}
 export function Profile() {
   return (
     <SignedIn>
-      <div className={shell.frame}>
-        <TopBar />
-        <main className={shell.main}>
-          <div className={`${shell.column} ${shell.narrow}`}>
-            <PageHeader
-              title="Profile and security"
-              lead="Your details are the same in every conference you take part in."
-            />
-            <Details />
-            <ResearchFields />
-            <Password />
-            <SignInCodes />
-            <Devices />
+      <PersonalWorkspace>
+        <div className={shell.column}>
+          <PageHeader
+            title="Profile and security"
+            lead="These settings apply to every conference you join."
+          />
+          <AccountSummary />
+          <div className={s.columns}>
+            <div className={s.stack}>
+              <Details />
+              <ResearchFields />
+            </div>
+            <div className={s.stack}>
+              <Password />
+              <SignInCodes />
+              <Devices />
+            </div>
           </div>
-        </main>
-      </div>
+        </div>
+      </PersonalWorkspace>
     </SignedIn>
   );
 }

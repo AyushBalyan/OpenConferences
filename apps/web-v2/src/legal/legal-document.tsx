@@ -22,7 +22,7 @@ export function LegalDocument({
   sections: LegalSection[];
 }) {
   return (
-    <div className={legal.page}>
+    <div className={legal.page} data-workspace="" data-theme="sage" data-style="soft">
       <header className={legal.bar}>
         <Link href="/" className={legal.name}>
           {productName}

@@ -32,7 +32,7 @@ async function invite(browser: Browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const asked = new Date(Date.now() - 2000);
-  await page.goto('/');
+  await page.goto('/account/sign-in');
   await page.getByLabel('Email').fill('organiser@example.org');
   await page.getByLabel('Password').fill(demoPassword!);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -187,7 +187,7 @@ test('an invitation is declined without an account, and its links then say so', 
   await page.goto(links.accept);
   await expect(page.getByRole('heading', { name: 'This invitation was declined' })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create an account' })).toBeVisible();
 });
 
 test('someone who signs in without a link answers their invitation on Home', async ({ page }) => {

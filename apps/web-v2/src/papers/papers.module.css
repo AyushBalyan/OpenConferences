@@ -114,7 +114,7 @@
   color: var(--on-action);
 }
 .timeline li[data-stage='now'] {
-  background: light-dark(var(--mint), color-mix(in srgb, var(--mint) 14%, var(--surface)));
+  background: var(--mint);
   box-shadow: inset 0 0 0 1px var(--action);
 }
 .detail .next {

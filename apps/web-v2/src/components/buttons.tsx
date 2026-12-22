@@ -47,7 +47,7 @@ export function Button({
       disabled={disabled}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
-      onClick={busy ? undefined : rest.onClick}
+      onClick={busy ? (event) => event.preventDefault() : rest.onClick}
       className={cx(styles.button, KIND_CLASS[kind], className)}
     >
       {busy ? <Spinner /> : null}

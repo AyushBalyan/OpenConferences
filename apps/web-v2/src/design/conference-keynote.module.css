@@ -1,0 +1,112 @@
+.scene {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(760px, 100%);
+  height: auto;
+  mask-image: linear-gradient(transparent, black 30%);
+}
+.base {
+  position: relative;
+  isolation: isolate;
+  background: #154f44;
+  color: #fff9e7;
+}
+.base a:hover {
+  color: #ffda98;
+}
+.foliage {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  bottom: 0;
+  width: min(8vw, 124px);
+}
+.foliage:first-child {
+  left: 0;
+}
+.foliage:last-child {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 650px) {
+  .speaker {
+    transform: translate(350px, 131px) scale(0.7);
+  }
+  .slide {
+    transform: translate(111px, 131px) scale(0.7);
+  }
+  .foliage {
+    width: 15vw;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-entered] .gesture {
+    transform-origin: 35px 82px;
+    animation: present 1.65s var(--ease) both;
+  }
+  .scene[data-entered] .bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow 0.78s var(--ease) both;
+  }
+  .scene[data-entered] .arc {
+    animation: trace 1s var(--ease) 0.24s both;
+  }
+  .foliage[data-entered] .leaves {
+    transform-origin: left bottom;
+    animation: sway 1.6s ease-in-out both;
+  }
+  .beam {
+    transition: opacity 0.4s var(--ease);
+  }
+  .scene:has(~ div a:is(:hover, :focus-visible)) .beam {
+    opacity: 0.9;
+  }
+}
+@keyframes present {
+  38% {
+    transform: rotate(-7deg);
+  }
+  68% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0.18);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sway {
+  40% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@media (min-width: 651px) and (max-width: 1400px) {
+  .slide {
+    translate: 76px 0;
+  }
+  .speaker {
+    translate: -60px 0;
+  }
+}

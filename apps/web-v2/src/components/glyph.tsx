@@ -1,4 +1,7 @@
 const paths: Record<string, string> = {
+  'My account': 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
+  Organisation: 'M3 21h18 M5 21V4h14v17 M9 8h1m4 0h1 M9 12h1m4 0h1 M11 21v-5h2v5',
+  'Create a conference': 'M12 4v16M4 12h16',
   Analytics: 'M3 20h18M6 16v-4m6 4V4m6 12V8',
   Calendar: 'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18',
   Previous: 'M15 6l-6 6 6 6',
