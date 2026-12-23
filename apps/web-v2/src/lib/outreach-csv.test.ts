@@ -26,6 +26,11 @@ describe('an outreach list', () => {
     });
   });
 
+  it('preserves spreadsheet row numbers across blank rows', () => {
+    const result = readOutreachList('name,email,topic,paper\n\nAda,,Water,Flow');
+    expect('rows' in result && result.rows[0]?.rowNumber).toBe(3);
+    expect(readOutreachList('name,email,topic,paper\n,,,')).toHaveProperty('problem');
+  });
   it('says what is wrong with a file', () => {
     expect(readOutreachList('name,email\n')).toHaveProperty('problem');
     const missing = readOutreachList('name,email,topic\nA,a@example.org,T\n');

@@ -78,6 +78,8 @@ Agree the structure and the visual system before building screens.
 
 ## Phase 4: New frontend
 
+See the [Ferna visual roadmap](FERNA_ROADMAP.md) for the web-v2 screen audit, remaining workflows and proposed design iterations within this phase.
+
 Build `apps/web-v2` one role at a time, each one complete before the next.
 
 1. Sign-in, sign-up and account, including profile and security screens, which do not exist today.

@@ -133,6 +133,9 @@ export const paperSchema = z.object({
   submittedAt: z.string().datetime().nullable().optional(),
   version: z.number().int(),
   authorships: z.array(authorshipSchema).optional(),
+  versionHistory: z
+    .array(paperVersionSchema.pick({ id: true, kind: true, versionNumber: true, createdAt: true }))
+    .optional(),
   currentVersion: paperVersionSchema.nullable().optional(),
   latestVersion: paperVersionSchema.nullable().optional(),
   cameraReadyVersion: paperVersionSchema.nullable().optional(),

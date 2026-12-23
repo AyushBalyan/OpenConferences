@@ -160,7 +160,7 @@ export function nextStepFor(facts: StageFacts): NextStep {
       'late',
     );
 
-  if (facts.responseOpen && !facts.decision)
+  if (facts.responseOpen && (!facts.decision || facts.decision.roundId !== facts.latestCycleId))
     return {
       title: 'Respond to the reviews',
       text: 'The reviews of your paper are in. You may answer them before the decision is made.',
@@ -202,6 +202,11 @@ export function nextStepFor(facts: StageFacts): NextStep {
       };
     }
     if (needsFinalVersion(facts)) {
+      if (!facts.finalVersionDueAt)
+        return nothing(
+          'Waiting for the final version deadline',
+          'You can upload the final PDF once the organisers set a deadline.',
+        );
       if (passed(facts.finalVersionDueAt, facts.now))
         return nothing(
           'The date for the final version has passed',

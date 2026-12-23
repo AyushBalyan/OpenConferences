@@ -108,6 +108,28 @@ describe('where a paper is', () => {
     expect(states(done)).toContain('final:done');
   });
 
+  it('does not offer an upload before a final deadline is set', () => {
+    const next = nextStepFor(
+      facts({
+        status: 'DECISION_MADE',
+        decision: { outcome: 'ACCEPT', roundId: 'cycle-1' },
+        finalVersionDueAt: null,
+      }),
+    );
+    expect(next.action).toBeNull();
+    expect(next.title).toContain('deadline');
+  });
+  it('offers a response in a new cycle after revision', () => {
+    expect(
+      nextStepFor(
+        facts({
+          decision: { outcome: 'MAJOR_REVISION', roundId: 'cycle-1' },
+          latestCycleId: 'cycle-2',
+          responseOpen: true,
+        }),
+      ).action?.section,
+    ).toBe('response');
+  });
   it('shows no step for a module that is off', () => {
     const input = facts({
       status: 'DECISION_MADE',

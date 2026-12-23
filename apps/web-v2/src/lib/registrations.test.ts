@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deadlineNote, needsReview, registrationsCsv, type RegistrationRow } from './registrations';
+import {
+  refundable,
+  refundInput,
+  deadlineNote,
+  needsReview,
+  registrationsCsv,
+  type RegistrationRow,
+} from './registrations';
 
 const now = new Date('2026-12-10T12:00:00.000Z');
 const row = (over: Partial<RegistrationRow>): RegistrationRow =>
@@ -55,4 +62,19 @@ describe('the export', () => {
     expect(line).toContain(`"'=HYPERLINK(""x"")"`);
     expect(line).toContain('Waiting for payment,200.00,EUR');
   });
+});
+it('reserves provider requests and ignores failed refunds', () => {
+  expect(
+    refundable([
+      { kind: 'INITIAL', status: 'CAPTURED', amountMinor: 10000 },
+      { kind: 'REFUND', status: 'CREATED', amountMinor: 2500 },
+      { kind: 'REFUND', status: 'REFUNDED', amountMinor: 1000 },
+      { kind: 'REFUND', status: 'FAILED', amountMinor: 200 },
+    ] as Parameters<typeof refundable>[0]),
+  ).toEqual({ available: 6500, captured: 10000, returned: 1000, reserved: 2500 });
+});
+it('does not round an invalid refund into a valid one', () => {
+  expect(refundInput('1.01')).toBe(101);
+  for (const value of ['0.009', '1e2', '-1', '1.999', 'Infinity', ''])
+    expect(refundInput(value)).toBe(0);
 });

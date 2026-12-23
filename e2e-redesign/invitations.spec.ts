@@ -105,6 +105,8 @@ test('the button in an invitation email signs a new reviewer in and accepts', as
   ).toBeVisible();
   await expect(page.getByText(`You are now a reviewer for ${SYMPOSIUM}`)).toBeVisible();
 
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await expect(page.locator('svg[data-illustration="manuscript"]')).toBeVisible();
   // The first visit asks for a name; a password is optional.
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await page.getByLabel('Your name').fill('Ada Okafor');
@@ -117,6 +119,10 @@ test('the button in an invitation email signs a new reviewer in and accepts', as
     page.getByRole('heading', { name: `You are a reviewer for ${SYMPOSIUM}` }),
   ).toBeVisible();
 
+  await expect(page.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
+    'href',
+    /\/my-reviews$/,
+  );
   await page.getByRole('link', { name: 'Open the conference' }).click();
   await expect(page.getByText('You are a reviewer')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ada Okafor' })).toBeVisible();
@@ -132,6 +138,14 @@ test('the button in an invitation email signs a new reviewer in and accepts', as
   await expect(
     page.getByRole('heading', { name: 'This invitation is for another email address' }),
   ).toBeVisible();
+  // The organiser's share link redirects to the canonical invitation URL.
+  const token = new URL(issued.shared.shared, page.url()).searchParams.get('reviewerInvite');
+  await page.getByRole('button', { name: 'Sign out and use another account' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  const next = new URL(page.url()).searchParams.get('next');
+  const destination = new URL(next ?? '', page.url());
+  expect(destination.pathname).toBe('/invitation');
+  expect(!!token && destination.searchParams.get('invitationToken') === token).toBe(true);
 });
 
 test('a shared invitation link asks for an account with the invited address', async ({ page }) => {
@@ -141,6 +155,8 @@ test('a shared invitation link asks for an account with the invited address', as
   ).toBeVisible();
   await page.getByRole('link', { name: 'Create an account' }).click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.locator('svg[data-illustration="letter"]')).toBeVisible();
+  await expect(page.getByText('Use the invited email address to accept.')).toBeVisible();
   await createAccount(page, 'Bela Kovacs', address('shared'));
 
   // Back on the invitation, which is now accepted. The name is known, so it is not asked for.
@@ -169,7 +185,13 @@ test('an invitation is declined without an account, and its links then say so', 
 }) => {
   const links = await emailedInvitationLinks(address('declined'), issuedAt);
 
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(links.decline);
+  await expect(page.locator('svg[data-illustration="postbox"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Your invitation is still open' })).toBeVisible();
+  await page.getByRole('button', { name: 'Return to invitation' }).click();
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Decline this invitation?' })).toBeVisible();
   await expect(page.getByText(`You were invited to review for ${SYMPOSIUM}`)).toBeVisible();
   await page.getByLabel('Reason (optional)').fill('I am away during the review period.');
@@ -187,7 +209,7 @@ test('an invitation is declined without an account, and its links then say so', 
   await page.goto(links.accept);
   await expect(page.getByRole('heading', { name: 'This invitation was declined' })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Create an account' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
 test('someone who signs in without a link answers their invitation on Home', async ({ page }) => {
@@ -201,6 +223,9 @@ test('someone who signs in without a link answers their invitation on Home', asy
     has: page.getByRole('heading', { name: 'Invitations', exact: true }),
   });
   await expect(waiting.getByText(SYMPOSIUM)).toBeVisible();
+  await waiting.getByRole('button', { name: 'Decline' }).click();
+  await page.getByRole('button', { name: 'Keep invitation' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await waiting.getByRole('button', { name: 'Accept' }).click();
   await expect(waiting.getByText(`You are now a reviewer for ${SYMPOSIUM}.`)).toBeVisible();
 
@@ -213,4 +238,10 @@ test('a link with no invitation in it says so', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: "We couldn't find this invitation" }),
   ).toBeVisible();
+});
+
+test('an expired invitation offers a way back without accepting', async ({ page }) => {
+  await page.goto('/invitation?error=INVITATION_EXPIRED');
+  await expect(page.getByRole('heading', { name: 'This invitation has expired' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
 });

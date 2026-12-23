@@ -1,16 +1,14 @@
-import { ParticipantEntry } from '@/flow/entry';
 import type { Metadata } from 'next';
-import { ButtonLink, Illustration, Message, SectionCard } from '@/components';
+import Link from 'next/link';
+import { AccountEntry } from '@/flow/account-entry';
+import { SubmissionActions } from '@/flow/submission-entry';
+import { Glyph } from '@/components/glyph';
+import { formatDeadline, readSubmitLink, safeWebsite } from '@/lib/submit-link';
+import s from '@/flow/submission-entry.module.css';
 
-import flow from '@/flow/flow.module.css';
-import { formatDay, readSubmitLink, safeWebsite } from '@/lib/submit-link';
-
-export const metadata: Metadata = { title: 'Submit a paper' };
-
-// Read on every visit: whether submissions are open changes with the clock.
+export const metadata: Metadata = { title: 'Submit a paper', referrer: 'no-referrer' };
 export const dynamic = 'force-dynamic';
 
-/** The page behind a conference's submit link. Anyone may open it; it names the conference. */
 export default async function SubmitLandingPage({
   params,
 }: {
@@ -18,88 +16,105 @@ export default async function SubmitLandingPage({
 }) {
   const { token } = await params;
   const result = await readSubmitLink(token);
-
   if (!result.ok) {
+    const invalid = result.reason === 'invalid';
     return (
-      <ParticipantEntry>
-        <SectionCard>
-          <div className={flow.center}>
-            <Illustration name="notFound" />
-          </div>
-          <h1 className={flow.title}>
-            {result.reason === 'invalid'
-              ? "This submit link isn't valid"
-              : "We couldn't open this submit link"}
-          </h1>
-          <p className={flow.text}>
-            {result.reason === 'invalid'
-              ? 'It may have been replaced. Ask the conference organisers for the current link.'
-              : 'Something went wrong on our side. Try again in a minute.'}
+      <AccountEntry showContext={false}>
+        <div className={s.entry}>
+          <span className={s.symbol}>
+            <Glyph name={invalid ? 'Submissions' : 'Clock'} size={26} />
+          </span>
+          <h1>{invalid ? "This submit link isn't valid" : "We couldn't open this submit link"}</h1>
+          <p>
+            {invalid
+              ? 'This link may have been replaced. Ask the organisers for the latest submission link.'
+              : 'We couldn’t reach the conference. Please try again in a moment.'}
           </p>
-        </SectionCard>
-      </ParticipantEntry>
+          {invalid ? (
+            <Link className={s.primary} href="/">
+              Go to Home <Glyph name="Arrow" />
+            </Link>
+          ) : (
+            <a className={s.primary} href={`/submit/${token}`}>
+              Try again <Glyph name="Arrow" />
+            </a>
+          )}
+        </div>
+      </AccountEntry>
     );
   }
-
   const { link } = result;
   const website = safeWebsite(link.websiteUrl);
-  const opens = formatDay(link.submissionsOpenAt, link.timeZone);
-  const closes = formatDay(link.submissionsCloseAt, link.timeZone);
-  const query = `?submit=${encodeURIComponent(token)}`;
-
+  const open = link.state === 'OPEN';
+  const upcoming = link.state === 'NOT_OPEN_YET';
+  const date = formatDeadline(
+    upcoming ? link.submissionsOpenAt : link.submissionsCloseAt,
+    link.timeZone,
+  );
   return (
-    <ParticipantEntry>
-      <SectionCard>
-        <div className={flow.spread}>
-          <div className={flow.grow}>
-            <p className={flow.kicker}>{link.organizationName} invites submissions to</p>
-            <h1 className={flow.title}>{link.conferenceName}</h1>
-          </div>
-          <Illustration name="paperSubmitted" />
-        </div>
-
-        {link.state === 'OPEN' ? (
-          <>
-            {closes ? (
-              <dl className={flow.facts}>
-                <div className={`${flow.fact} ${flow.factNow}`}>
-                  <dt>Submissions close</dt>
-                  <dd>{closes}</dd>
-                </div>
-              </dl>
-            ) : null}
-            <p className={flow.text}>
-              You submit one PDF with a title, an abstract and your co-authors. You can save a draft
-              and come back before the deadline.
+    <AccountEntry showContext={false}>
+      <div className={s.entry}>
+        <div className={s.heading}>
+          <span className={s.status} data-open={open}>
+            {open ? 'Open for submissions' : upcoming ? 'Opening soon' : 'Submissions closed'}
+          </span>
+          {link.organizationName && (
+            <p>
+              {link.organizationName}
+              {open ? ' invites submissions to' : ''}
             </p>
-            <div className={flow.row}>
-              <ButtonLink kind="main" href={`/account/create${query}`}>
-                Create an account to submit
-              </ButtonLink>
-              <ButtonLink href={`/account/sign-in${query}`}>I have an account</ButtonLink>
+          )}
+          <h1>{link.conferenceName}</h1>
+        </div>
+        {date && (
+          <div className={s.date}>
+            <span className={s.symbol}>
+              <Glyph name="Calendar" size={22} />
+            </span>
+            <div>
+              <span>
+                {open ? 'Submissions close' : upcoming ? 'Submissions open' : 'Submissions closed'}
+              </span>
+              <strong>{date}</strong>
             </div>
+          </div>
+        )}
+        {open ? (
+          <>
+            <div className={s.prepare}>
+              <h2>What you’ll need</h2>
+              <ul>
+                <li>
+                  <Glyph name="My papers" /> A title and abstract to start your draft
+                </li>
+                <li>
+                  <Glyph name="People" /> Your co-authors’ names and emails
+                </li>
+                <li>
+                  <Glyph name="Submissions" /> One manuscript PDF before you submit
+                </li>
+              </ul>
+            </div>
+            <SubmissionActions token={token} />
           </>
         ) : (
-          <Message tone="attention">
-            {link.state === 'NOT_OPEN_YET'
-              ? opens
-                ? `Submissions open on ${opens}. Come back to this link then.`
-                : 'Submissions are not open yet. Come back to this link later.'
-              : closes
-                ? `Submissions closed on ${closes}.`
-                : 'Submissions are closed.'}
-          </Message>
+          <>
+            <p>
+              {upcoming
+                ? 'Return to this link when submissions open.'
+                : 'This conference is no longer accepting new papers. If you’ve already submitted, you can follow your paper from Home.'}
+            </p>
+            <Link className={s.primary} href="/">
+              Go to Home <Glyph name="Arrow" />
+            </Link>
+          </>
         )}
-
-        {website ? (
-          <p className={flow.text}>
-            The call for papers, topics and fees are on the conference&apos;s own site:{' '}
-            <a href={website.href} rel="noreferrer">
-              {website.label}
-            </a>
-          </p>
-        ) : null}
-      </SectionCard>
-    </ParticipantEntry>
+        {website && (
+          <a className={s.website} href={website.href} rel="noreferrer">
+            Conference website · {website.label} <Glyph name="Arrow" size={16} />
+          </a>
+        )}
+      </div>
+    </AccountEntry>
   );
 }

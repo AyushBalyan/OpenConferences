@@ -5,6 +5,9 @@ import type { z } from 'zod';
 import type { trackSchema } from '@openconferences/schemas';
 import {
   Button,
+  ButtonLink,
+  IconButton,
+  PencilIcon,
   LockedSection,
   Message,
   Modal,
@@ -18,7 +21,8 @@ import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import flow from '@/flow/flow.module.css';
-import styles from '@/running/running.module.css';
+import { Glyph } from '@/components/glyph';
+import s from './editors.module.css';
 
 type Track = z.infer<typeof trackSchema>;
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
@@ -60,9 +64,28 @@ export function Tracks() {
     { remember: 'settings-tracks' },
   );
   const tracks = loaded.data ?? [];
+  const original = tracks.find((t) => t.id === editing?.id);
+  const changed =
+    editing &&
+    (editing.name.trim() !== original?.name ||
+      (editing.description?.trim() || '') !== (original?.description ?? ''));
+  const duplicate = (value: string, except?: string) =>
+    tracks.some(
+      (t) => t.id !== except && t.name.trim().toLowerCase() === value.trim().toLowerCase(),
+    )
+      ? 'Choose a different name so authors can tell the tracks apart.'
+      : undefined;
+  const nameError = duplicate(name);
+  const editError =
+    editing && original?.name !== editing.name ? duplicate(editing.name, editing.id) : undefined;
+  const reset = () => {
+    setProblem(null);
+    setNote(null);
+  };
 
   const run = async (work: () => Promise<Note>, fallback: string) => {
     if (busy) return;
+    setNote(null);
     setProblem(null);
     setBusy(true);
     try {
@@ -78,6 +101,7 @@ export function Tracks() {
 
   const add = (event: FormEvent) => {
     event.preventDefault();
+    if (!several || !name.trim() || nameError || editing) return;
     void run(async () => {
       const made = expectStatus(
         await api.conferences.createTrack({
@@ -101,7 +125,7 @@ export function Tracks() {
   };
 
   const saveEdit = () => {
-    if (!editing) return;
+    if (!editing || !changed || !editing.name.trim() || editError) return;
     void run(async () => {
       expectStatus(
         await api.conferences.updateTrack({
@@ -116,7 +140,7 @@ export function Tracks() {
   };
 
   const remove = () => {
-    if (!removing) return;
+    if (!removing || tracks.length <= 1) return;
     void run(async () => {
       expectStatus(
         await api.conferences.deleteTrack({ params: { id, trackId: removing.id } }),
@@ -127,151 +151,246 @@ export function Tracks() {
     }, "We couldn't remove the track. Try again.");
   };
 
+  if (loaded.state === 'loading') return <Loading label="Loading the tracks" shape="lines" />;
+  if (loaded.state === 'failed')
+    return (
+      <Message tone="danger">
+        {loaded.problem} <Button onClick={loaded.reload}>Retry</Button>
+      </Message>
+    );
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-      <LockedSection title="Tracks" editing={unlocked} onEdit={() => setUnlocked(true)}>
-        <div className={flow.stack}>
-          <p className={flow.small}>
-            {several
-              ? 'Authors choose one of these when they submit.'
-              : 'Every paper goes into the one track. To let authors choose between several, switch on Multiple tracks under Features.'}
-          </p>
-          {loaded.state === 'loading' ? <Loading label="Loading the tracks" shape="lines" /> : null}
-          <ul className={styles.lines}>
-            {tracks.map((track) =>
-              editing?.id === track.id ? (
-                <li key={track.id} className={styles.line}>
-                  <div className={flow.stack}>
-                    <TextField
-                      label="Name"
-                      maxLength={255}
-                      value={editing.name}
-                      onChange={(event) => setEditing({ ...editing, name: event.target.value })}
-                    />
-                    <TextArea
-                      label="What it is for (optional)"
-                      rows={2}
-                      maxLength={2000}
-                      value={editing.description ?? ''}
-                      onChange={(event) =>
-                        setEditing({ ...editing, description: event.target.value })
-                      }
-                    />
-                    {problem && !removing ? <Message tone="danger">{problem}</Message> : null}
-                    <div className={flow.row}>
-                      <Button
-                        kind="main"
-                        busy={busy}
-                        disabled={!editing.name.trim()}
-                        onClick={saveEdit}
-                      >
-                        Save track
-                      </Button>
-                      <Button kind="quiet" onClick={() => setEditing(null)}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                </li>
-              ) : (
-                <li key={track.id} className={styles.line}>
-                  <div className={flow.spread}>
-                    <div>
-                      <span className={flow.strong}>{track.name}</span>
-                      {track.description ? (
-                        <span className={styles.load}>{track.description}</span>
-                      ) : null}
-                    </div>
-                    <div className={flow.row}>
-                      <Button
-                        kind="quiet"
-                        aria-label={`Change ${track.name}`}
-                        onClick={() => {
-                          setProblem(null);
-                          setEditing(track);
-                        }}
-                      >
-                        Change
-                      </Button>
-                      {tracks.length > 1 ? (
+      <div className={s.layout}>
+        <div className={s.main}>
+          <LockedSection
+            title="Tracks"
+            editing={unlocked}
+            onEdit={() => {
+              reset();
+              setUnlocked(true);
+            }}
+          >
+            <p className={s.hint}>
+              {several
+                ? 'Authors select a track when they submit their paper.'
+                : 'Every submission goes to the same track.'}
+            </p>
+            {tracks.length === 0 ? <p className={s.empty}>No tracks are available yet.</p> : null}
+            <ul className={s.list}>
+              {tracks.map((track, i) => (
+                <li className={s.item} key={track.id}>
+                  {editing?.id === track.id ? (
+                    <form
+                      className={s.editor}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        saveEdit();
+                      }}
+                    >
+                      <div>
+                        <strong>Edit track</strong>
+                        <small>
+                          Renaming updates the label for existing papers. Their track assignment
+                          stays the same.
+                        </small>
+                      </div>
+                      <TextField
+                        autoFocus
+                        label="Name"
+                        maxLength={255}
+                        value={editing.name}
+                        disabled={busy}
+                        error={editError}
+                        onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                      />
+                      <TextArea
+                        label="What it is for (optional)"
+                        rows={3}
+                        maxLength={2000}
+                        value={editing.description ?? ''}
+                        disabled={busy}
+                        onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                      />
+                      {problem ? <Message tone="danger">{problem}</Message> : null}
+                      <div className={flow.row}>
+                        <Button
+                          kind="main"
+                          type="submit"
+                          busy={busy}
+                          disabled={!editing.name.trim() || !changed || !!editError}
+                        >
+                          Save track
+                        </Button>
                         <Button
                           kind="quiet"
-                          aria-label={`Remove ${track.name}`}
+                          disabled={busy}
                           onClick={() => {
-                            setProblem(null);
-                            setRemoving(track);
+                            reset();
+                            setEditing(null);
                           }}
                         >
-                          Remove
+                          Cancel
                         </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className={s.row}>
+                      <span className={s.number}>{String(i + 1).padStart(2, '0')}</span>
+                      <div className={s.grow}>
+                        <strong>{track.name}</strong>
+                        {track.description ? <small>{track.description}</small> : null}
+                      </div>
+                      {unlocked ? (
+                        <div className={s.tools}>
+                          <IconButton
+                            label={`Change ${track.name}`}
+                            title="Edit track"
+                            disabled={busy || !!editing}
+                            onClick={() => {
+                              reset();
+                              setEditing(track);
+                            }}
+                          >
+                            <PencilIcon />
+                          </IconButton>
+                          {tracks.length > 1 ? (
+                            <Button
+                              kind="quiet"
+                              aria-label={`Remove ${track.name}`}
+                              disabled={busy || !!editing}
+                              onClick={() => {
+                                reset();
+                                setRemoving(track);
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
-                  </div>
+                  )}
                 </li>
-              ),
-            )}
-          </ul>
-          {tracks.length === 1 ? (
-            <p className={flow.small}>A conference keeps at least one track.</p>
-          ) : null}
-          {unlocked ? (
-            <div>
+              ))}
+            </ul>
+            {tracks.length === 1 ? (
+              <div className={s.rule}>
+                <Glyph name="Decisions" />
+                <span>A conference keeps at least one track.</span>
+              </div>
+            ) : null}
+            {unlocked && !editing ? (
+              <div>
+                <Button
+                  kind="second"
+                  disabled={busy}
+                  onClick={() => {
+                    reset();
+                    setUnlocked(false);
+                  }}
+                >
+                  Done
+                </Button>
+              </div>
+            ) : null}
+          </LockedSection>
+        </div>
+        <div role="complementary" aria-label="Track settings" className={s.rail}>
+          <div className={s.summary}>
+            <div className={s.spread}>
+              <Glyph name="My papers" size={22} />
+              <span className={s.pill}>
+                {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}
+              </span>
+            </div>
+            <h2>{several ? 'Author selection' : 'Single track'}</h2>
+            <p>
+              {several
+                ? 'Add tracks for different topics or paper types. Each paper belongs to one track.'
+                : 'Turn on Multiple tracks in Features to let authors choose where to submit.'}
+            </p>
+            {!unlocked ? (
               <Button
-                kind="second"
+                kind="main"
                 onClick={() => {
-                  setEditing(null);
-                  setUnlocked(false);
+                  reset();
+                  setUnlocked(true);
                 }}
               >
-                Done
+                <Glyph name="My reviews" />
+                Manage tracks
               </Button>
-            </div>
+            ) : null}
+            {!several && !editing ? (
+              <ButtonLink href={`/c/${id}/settings?section=features`}>
+                Open Features <Glyph name="Arrow" />
+              </ButtonLink>
+            ) : null}
+          </div>
+          {several && unlocked && !editing ? (
+            <SectionCard title="Add a track">
+              <form className={flow.stack} onSubmit={add}>
+                <TextField
+                  label="Name"
+                  required
+                  maxLength={255}
+                  placeholder="Short papers"
+                  disabled={busy}
+                  value={name}
+                  error={nameError}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <TextArea
+                  label="What it is for (optional)"
+                  rows={3}
+                  maxLength={2000}
+                  disabled={busy}
+                  value={about}
+                  onChange={(e) => setAbout(e.target.value)}
+                />
+                {problem && !removing ? <Message tone="danger">{problem}</Message> : null}
+                <div>
+                  <Button
+                    kind="main"
+                    type="submit"
+                    busy={busy && !removing}
+                    disabled={!name.trim() || !!nameError}
+                  >
+                    <Glyph name="Create a conference" />
+                    Add track
+                  </Button>
+                </div>
+              </form>
+            </SectionCard>
           ) : null}
         </div>
-      </LockedSection>
-
-      {several && unlocked ? (
-        <SectionCard title="Add a track">
-          <form className={flow.stack} onSubmit={add}>
-            <TextField
-              label="Name"
-              required
-              maxLength={255}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <TextArea
-              label="What it is for (optional)"
-              rows={2}
-              maxLength={2000}
-              value={about}
-              onChange={(event) => setAbout(event.target.value)}
-            />
-            {problem && !editing && !removing ? <Message tone="danger">{problem}</Message> : null}
-            <div>
-              <Button kind="main" type="submit" busy={busy} disabled={!name.trim()}>
-                Add track
-              </Button>
-            </div>
-          </form>
-        </SectionCard>
-      ) : null}
-
+      </div>
       {removing ? (
         <Modal
           open
           warning
           kicker="Authors can no longer choose it"
           title={`Remove “${removing.name}”?`}
-          onClose={() => setRemoving(null)}
+          onClose={() => {
+            if (!busy) {
+              setRemoving(null);
+              setProblem(null);
+            }
+          }}
           actions={
             <>
-              <Button kind="second" onClick={() => setRemoving(null)}>
+              <Button
+                kind="second"
+                disabled={busy}
+                onClick={() => {
+                  setRemoving(null);
+                  setProblem(null);
+                }}
+              >
                 Keep it
               </Button>
-              <Button kind="main" busy={busy} onClick={remove}>
+              <Button kind="danger" disabled={tracks.length <= 1} busy={busy} onClick={remove}>
                 Remove the track
               </Button>
             </>

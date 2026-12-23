@@ -135,6 +135,7 @@
   color: var(--action-text);
   background: var(--action-tint);
 }
+.content .retry a,
 .content button[type='submit'] {
   width: 100%;
   min-height: 52px;
@@ -142,11 +143,15 @@
   font-weight: 650;
   letter-spacing: -0.2px;
 }
-.content button[type='submit']:not(:disabled):not([aria-disabled='true']) {
+.content .retry a,
+.content button[type='submit']:not([data-decline]):not(:disabled):not([aria-disabled='true']) {
   background: var(--landing-action);
   box-shadow: var(--landing-button-shadow);
 }
-.content button[type='submit']:not(:disabled):not([aria-disabled='true']):hover {
+.content .retry a:hover,
+.content
+  button[type='submit']:not([data-decline]):not(:disabled):not([aria-disabled='true']):hover {
+  text-decoration: none;
   background: var(--landing-hover);
 }
 .content a {
@@ -157,6 +162,49 @@
 .footer a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.content .symbol {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  color: var(--action-text);
+  background: var(--mint);
+  border-radius: 17px;
+}
+.content .lead strong {
+  color: var(--landing-ink);
+}
+.content .lead {
+  overflow-wrap: anywhere;
+}
+.content h1:focus {
+  outline: none;
+}
+.content .back,
+.resend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+  min-height: 44px;
+}
+.content .back {
+  align-self: center;
+}
+.resend {
+  flex-wrap: wrap;
+  color: var(--landing-body);
+}
+.resend button {
+  padding-inline: 6px;
+  font-weight: 650;
+}
+.content a:focus-visible,
+.secret button:focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 3px;
 }
 .forgot {
   margin-top: -8px;
@@ -205,6 +253,7 @@
   .plane {
     animation: glide 4.6s var(--ease) both;
   }
+  .content .symbol,
   .content form {
     animation: arrive 380ms var(--ease) both;
   }

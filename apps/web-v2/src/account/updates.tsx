@@ -59,13 +59,10 @@ export function viewsFor(roles: ReadonlyArray<string>): View[] {
   return views.length > 0 ? views : ['reviews', 'responses'];
 }
 
-/**
- * Where an update leads in the new app. Only the author's paper page exists so
- * far; the others gain an address as their screens are built.
- */
+/** Review alerts take authors directly to the released comments. */
 export function updateAddress(item: InboxItem, conferenceId: string): string | null {
   return item.kind === 'REVIEW' && item.paperId
-    ? `/c/${conferenceId}/papers/${item.paperId}`
+    ? `/c/${conferenceId}/papers/${item.paperId}#reviews`
     : null;
 }
 

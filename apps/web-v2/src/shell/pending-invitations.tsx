@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import type { MyPendingInvitation } from '@openconferences/schemas';
-import { Button, Message, SectionCard } from '@/components';
+import { Button, Message, SectionCard, Modal } from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
-import shell from './shell.module.css';
+import { Glyph } from '@/components/glyph';
+import s from './pending-invitations.module.css';
 import { rolesAsNouns } from './nav';
 
 function day(iso: string): string {
@@ -18,7 +19,8 @@ function day(iso: string): string {
  * so each one has Accept and Decline. Nothing is shown when there are none.
  */
 export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<MyPendingInvitation | null>(null);
+  const [busy, setBusy] = useState<{ id: string; accept: boolean } | null>(null);
   const [note, setNote] = useState<{ tone: 'good' | 'danger'; text: string } | null>(null);
   const invitations = useLoad(
     async () =>
@@ -33,7 +35,8 @@ export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
   const answer = async (invitation: MyPendingInvitation, accept: boolean) => {
     if (busy) return;
     setNote(null);
-    setBusy(invitation.id);
+    setConfirm(null);
+    setBusy({ id: invitation.id, accept });
     try {
       const call = accept ? api.review.acceptMyInvitation : api.review.declineMyInvitation;
       expectStatus(
@@ -60,39 +63,79 @@ export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
   };
 
   const waiting = invitations.data ?? [];
+  if (invitations.state === 'failed')
+    return (
+      <SectionCard title="Invitations">
+        {note && <Message tone={note.tone}>{note.text}</Message>}
+        <Message tone="danger">
+          {invitations.problem}{' '}
+          <Button kind="quiet" onClick={invitations.reload}>
+            Try again
+          </Button>
+        </Message>
+      </SectionCard>
+    );
   if (waiting.length === 0 && !note) return null;
 
   return (
     <SectionCard title="Invitations">
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {waiting.map((invitation) => (
-        <div key={invitation.id} className={shell.cardRow}>
-          <div>
-            <p className={shell.strong}>{invitation.conferenceName}</p>
-            <p className={shell.text}>
-              To be {rolesAsNouns(invitation.roles ?? ['REVIEWER']) || 'a reviewer'}, from{' '}
-              {invitation.organizationName}. Answer by {day(invitation.expiresAt)}.
-            </p>
+      <div className={s.list}>
+        {waiting.map((invitation) => (
+          <div key={invitation.id} className={s.row}>
+            <div className={s.details}>
+              <span>
+                {invitation.organizationName} invites you to be{' '}
+                {rolesAsNouns(invitation.roles ?? []) || 'a reviewer'}
+              </span>
+              <strong>{invitation.conferenceName}</strong>
+              <span className={s.due}>
+                <Glyph name="Calendar" size={16} /> Answer by{' '}
+                <time dateTime={invitation.expiresAt}>{day(invitation.expiresAt)}</time>
+              </span>
+            </div>
+            <div className={s.options}>
+              <Button
+                kind="main"
+                busy={busy?.id === invitation.id && busy.accept}
+                disabled={!!busy}
+                onClick={() => void answer(invitation, true)}
+              >
+                Accept
+              </Button>
+              <Button
+                kind="quiet"
+                busy={busy?.id === invitation.id && !busy.accept}
+                disabled={!!busy}
+                onClick={() => setConfirm(invitation)}
+              >
+                Decline
+              </Button>
+            </div>
           </div>
-          <div className={shell.barGroup}>
-            <Button
-              kind="second"
-              busy={busy === invitation.id}
-              disabled={busy !== null && busy !== invitation.id}
-              onClick={() => void answer(invitation, true)}
-            >
-              Accept
+        ))}
+      </div>
+      <Modal
+        warning
+        open={!!confirm}
+        title="Decline this invitation?"
+        onClose={() => setConfirm(null)}
+        actions={
+          <>
+            <Button onClick={() => setConfirm(null)}>Keep invitation</Button>
+            <Button kind="danger" onClick={() => confirm && void answer(confirm, false)}>
+              Decline the invitation
             </Button>
-            <Button
-              kind="quiet"
-              disabled={busy !== null}
-              onClick={() => void answer(invitation, false)}
-            >
-              Decline
-            </Button>
-          </div>
-        </div>
-      ))}
+          </>
+        }
+      >
+        {confirm && (
+          <p>
+            You’ll decline the invitation to join <strong>{confirm.conferenceName}</strong>. If you
+            change your mind, {confirm.organizationName} will need to invite you again.
+          </p>
+        )}
+      </Modal>
     </SectionCard>
   );
 }

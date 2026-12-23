@@ -300,7 +300,27 @@ export class PapersService {
 
   async get(userId: string, conferenceId: string, paperId: string, roles: RoleKind[]) {
     const paper = await this.loadPaper(userId, conferenceId, paperId, roles);
-    return mapPaper(paper);
+    const detail = mapPaper(paper);
+    if (!paper.submittedAt) return detail;
+    // Only the last clean submission went to review. Earlier draft replacements stay out.
+    const versions = await withTenantContext(
+      { userId, conferenceId, organizationId: paper.organizationId },
+      async (tx) =>
+        tx.paperVersion.findMany({
+          where: {
+            paperId,
+            fileAsset: { scanStatus: 'CLEAN' },
+            kind: { in: ['SUBMISSION', 'REVISION', 'CAMERA_READY'] },
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, kind: true, versionNumber: true, createdAt: true },
+        }),
+    );
+    const original = versions.find((v) => v.kind === 'SUBMISSION');
+    detail.versionHistory = versions
+      .filter((v) => v.kind !== 'SUBMISSION' || v === original)
+      .map((v) => ({ ...v, createdAt: v.createdAt.toISOString() }));
+    return detail;
   }
 
   async update(

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import type { decisionSchema, rebuttalSchema, reviewSchema } from '@openconferences/schemas';
 import {
@@ -25,12 +25,12 @@ import {
   nextStepFor,
   revisionPending,
   stepsFor,
-  type SectionId,
   type StageFacts,
 } from '@/lib/paper-stage';
 import type { Registration } from '@/lib/registration';
 import { megabytes, pdfProblem, type Paper } from '@/lib/submission';
-import { formatDay } from '@/lib/submit-link';
+import { Glyph } from '@/components/glyph';
+import { formatDeadline, formatDay } from '@/lib/submit-link';
 import { uploadPaperPdf } from '@/lib/upload';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
@@ -291,17 +291,28 @@ function PdfUpload({
 
   return (
     <div className={flow.stack}>
-      <FileDrop
-        key={round}
-        label={label}
-        hint="PDF only, up to 50 MB."
-        accept="application/pdf,.pdf"
-        onFile={(chosen) => {
-          const refused = pdfProblem(chosen);
-          setProblem(refused);
-          setFile(refused ? null : chosen);
-        }}
-      />
+      {progress !== null ? (
+        <div className={styles.uploading} role="status">
+          <Glyph name="Submit a paper" />
+          {file?.name} · {progress === 1 ? 'Finishing upload…' : Math.round(progress * 100) + '%'}
+        </div>
+      ) : (
+        <FileDrop
+          key={round}
+          label={file?.name ?? label}
+          hint={
+            problem && file
+              ? 'Retry with this file or choose a different PDF.'
+              : 'PDF only, up to 50 MB.'
+          }
+          accept="application/pdf,.pdf"
+          onFile={(chosen) => {
+            const refused = pdfProblem(chosen);
+            setProblem(refused);
+            setFile(refused ? null : chosen);
+          }}
+        />
+      )}
       {progress !== null ? <ProgressBar label="Uploading" value={progress} /> : null}
       {problem ? <Message tone="danger">{problem}</Message> : null}
       <div className={flow.row}>
@@ -311,7 +322,7 @@ function PdfUpload({
           disabled={!file || disabled}
           onClick={() => void send()}
         >
-          {button}
+          {problem && file ? 'Retry upload' : button}
         </Button>
         {!file ? (
           <span className={flow.small}>Choose a PDF first.</span>
@@ -366,39 +377,48 @@ function RevisionSection({
     paper.revisionVersion && paper.revisionVersion.createdAt >= decision.createdAt
       ? paper.revisionVersion
       : null;
-  const [note, setNote] = useState('');
-  const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-  const loadedNote = useRef(false);
-  const lastSaved = useRef('');
-
-  // What was written before, on this or another device.
+  const draft = useLoad(
+    async () =>
+      pending && !late
+        ? expectStatus(
+            await api.submission.getRevisionNoteDraft({ params: { conferenceId, paperId } }),
+            200,
+            'We couldn’t load your revision note.',
+          ).note
+        : '',
+    [pending, late, conferenceId, paperId],
+  );
+  const [edit, setEdit] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [sending, setSending] = useState(false);
+  const note = edit ?? draft.data ?? '';
+  const checking = scanOf(sent) === 'PENDING_SCAN';
+  const dirty = note !== (saved ?? draft.data);
+  // Serialise writes. If typing continues, only acknowledge the snapshot sent.
   useEffect(() => {
-    if (!pending || loadedNote.current) return;
-    loadedNote.current = true;
-    void api.submission
-      .getRevisionNoteDraft({ params: { conferenceId, paperId } })
-      .then((answer) => {
-        if (answer.status !== 200 || !answer.body.note) return;
-        lastSaved.current = answer.body.note;
-        setNote((typed) => typed || answer.body.note);
-      });
-  }, [pending, conferenceId, paperId]);
-
-  // The note is saved a moment after the typing stops.
-  useEffect(() => {
-    if (!pending || late || note === lastSaved.current) return;
-    const timer = window.setTimeout(() => {
-      setSaved('saving');
-      void api.submission
-        .saveRevisionNoteDraft({ params: { conferenceId, paperId }, body: { note } })
-        .then((answer) => {
-          if (answer.status === 200) lastSaved.current = note;
-          setSaved(answer.status === 200 ? 'saved' : 'failed');
-        })
-        .catch(() => setSaved('failed'));
+    if (!pending || late || saving || failed || !dirty || draft.state !== 'ready') return;
+    const timer = window.setTimeout(async () => {
+      setSaving(true);
+      try {
+        expectStatus(
+          await api.submission.saveRevisionNoteDraft({
+            params: { conferenceId, paperId },
+            body: { note },
+          }),
+          200,
+          'We couldn’t save your note.',
+        );
+        setSaved(note);
+      } catch {
+        setFailed(true);
+      } finally {
+        setSaving(false);
+      }
     }, SAVE_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [note, pending, late, conferenceId, paperId]);
+  }, [conferenceId, paperId, note, dirty, draft.state, saving, failed, pending, late]);
 
   if (!pending) {
     return (
@@ -425,7 +445,7 @@ function RevisionSection({
     <SectionCard id="revision" title="Your revision">
       <p className={flow.text}>
         {paper.revisionDueAt
-          ? `Upload your revised paper by ${formatDay(paper.revisionDueAt, timeZone)}.`
+          ? `Upload your revised paper by ${formatDeadline(paper.revisionDueAt, timeZone)}.`
           : 'Upload your revised paper.'}{' '}
         The reviewers read your note together with the new PDF.
       </p>
@@ -439,32 +459,71 @@ function RevisionSection({
           {sent ? (
             <FileLine version={sent} conferenceId={paper.conferenceId} paperId={paper.id} />
           ) : null}
-          <TextArea
-            label="What changed"
-            hint={
-              saved === 'saving'
-                ? 'Saving…'
-                : saved === 'saved'
-                  ? 'Saved. You can leave and come back.'
-                  : saved === 'failed'
-                    ? "We couldn't save this just now. Keep the page open and try typing again."
-                    : 'Say how you answered each point the reviewers raised. It is saved as you type.'
-            }
-            rows={8}
-            maxLength={NOTE_MAX}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <PdfUpload
-            label="Drop your revised PDF here, or choose it"
-            button="Send the revised paper"
-            disabled={!note.trim()}
-            why="Write what changed first."
-            onUpload={async (file, onProgress) => {
-              await uploadPaperPdf({ ...params, kind: 'REVISION', file, note, onProgress });
-              await reload();
-            }}
-          />
+          {checking ? (
+            <Message tone="attention">
+              Checking the revised PDF. This page will update automatically.
+            </Message>
+          ) : draft.state === 'loading' ? (
+            <Loading label="Loading your revision note" shape="lines" count={2} />
+          ) : draft.state === 'failed' ? (
+            <Message tone="danger">
+              {draft.problem} <Button onClick={draft.reload}>Try again</Button>
+            </Message>
+          ) : (
+            <>
+              <div className={styles.task}>
+                <span>1</span>Explain the changes
+                <Button kind="quiet" onClick={() => visitSection('decision')}>
+                  Read decision <Glyph name="Arrow" size={16} />
+                </Button>
+              </div>
+              <TextArea
+                label="What changed"
+                hint="Describe how you addressed each point. Include page or section numbers."
+                rows={6}
+                maxLength={NOTE_MAX}
+                value={note}
+                readOnly={sending}
+                onChange={(event) => {
+                  setEdit(event.target.value);
+                  setFailed(false);
+                }}
+              />
+              <div className={styles.save} role="status">
+                {failed ? (
+                  <Message tone="danger">
+                    We couldn’t save your note. Keep this page open.{' '}
+                    <Button onClick={() => setFailed(false)}>Retry save</Button>
+                  </Message>
+                ) : saving || dirty ? (
+                  'Saving…'
+                ) : note.trim() ? (
+                  'Saved. You can leave and come back.'
+                ) : (
+                  'Your note saves automatically.'
+                )}
+                <small>{note.length.toLocaleString()} / 10,000</small>
+              </div>
+              <div className={styles.task}>
+                <span>2</span>Attach your revised paper
+              </div>
+              <PdfUpload
+                label="Drop your revised PDF here, or choose it"
+                button="Send the revised paper"
+                disabled={!note.trim() || saving || dirty || failed}
+                why={!note.trim() ? 'Write what changed first.' : 'Save your note before sending.'}
+                onUpload={async (file, onProgress) => {
+                  setSending(true);
+                  try {
+                    await uploadPaperPdf({ ...params, kind: 'REVISION', file, note, onProgress });
+                    await reload();
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+              />
+            </>
+          )}
         </>
       )}
     </SectionCard>
@@ -487,7 +546,7 @@ function FinalVersionSection({
   const params = { conferenceId: paper.conferenceId, paperId: paper.id };
   const current = paper.cameraReadyVersion ?? null;
   const late = dueAt ? new Date(dueAt) < now : false;
-  const day = formatDay(dueAt, timeZone);
+  const day = formatDeadline(dueAt, timeZone);
   return (
     <SectionCard id="final-version" title="Final version">
       <p className={flow.text}>
@@ -502,10 +561,20 @@ function FinalVersionSection({
               ? `You can replace it until ${day}.`
               : `Upload it by ${day}.`}
       </p>
+      {current && scanOf(current) === 'CLEAN' && !late && dueAt && (
+        <div className={styles.uploading}>
+          <Glyph name="My papers" />
+          Choose a new PDF to replace this file. Earlier checked files stay in Paper versions.
+        </div>
+      )}
       {current ? (
         <FileLine version={current} conferenceId={paper.conferenceId} paperId={paper.id} />
       ) : null}
-      {dueAt && !late ? (
+      {scanOf(current) === 'PENDING_SCAN' ? (
+        <Message tone="attention">
+          Checking the final PDF. This page will update automatically.
+        </Message>
+      ) : dueAt && !late ? (
         <PdfUpload
           label={
             current
@@ -548,6 +617,7 @@ function ResponseSection({
 }) {
   const key = responseKey(paper.id, paper.latestCycleId ?? '');
   const [body, setBody] = useState(rebuttal?.body ?? '');
+  const [stored, setStored] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'good' | 'danger'; text: string } | null>(null);
 
@@ -555,17 +625,22 @@ function ResponseSection({
   useEffect(() => {
     try {
       const kept = window.localStorage.getItem(key);
-      if (kept) setBody(kept);
+      if (kept !== null && readable && corresponding && open) {
+        setBody(kept);
+        setStored(true);
+      }
     } catch {
       // Storage can be unavailable; the form still works without it.
     }
-  }, [key]);
+  }, [key, readable, corresponding, open]);
   const type = (text: string) => {
     setBody(text);
+    setNote(null);
     try {
       window.localStorage.setItem(key, text);
+      setStored(true);
     } catch {
-      // As above.
+      setStored(false);
     }
   };
 
@@ -585,11 +660,18 @@ function ResponseSection({
       );
       try {
         window.localStorage.removeItem(key);
+        setStored(null);
       } catch {
-        // As above.
+        setStored(false);
       }
+      setBody(body.trim());
       await reload();
-      setNote({ tone: 'good', text: 'Your response is sent. You can change it until the date.' });
+      setNote({
+        tone: 'good',
+        text: day
+          ? `Your response is sent. You can change it until ${day}.`
+          : 'Your response is sent.',
+      });
     } catch (error) {
       setNote({
         tone: 'danger',
@@ -602,7 +684,7 @@ function ResponseSection({
     setBusy(false);
   };
 
-  const day = formatDay(dueAt, timeZone);
+  const day = formatDeadline(dueAt, timeZone);
   const unsent = body.trim() !== (rebuttal?.body ?? '').trim();
 
   if (!readable) {
@@ -636,15 +718,27 @@ function ResponseSection({
         Answer the reviews below{day ? ` by ${day}` : ''}. The reviewers and the people deciding
         read it before the decision is made.
       </p>
+      <div className={styles.task}>
+        <Glyph name="Messages" />
+        Author response
+        <Button kind="quiet" onClick={() => visitSection('reviews')}>
+          Read reviews <Glyph name="Arrow" size={16} />
+        </Button>
+      </div>
       <form className={flow.stack} onSubmit={send} noValidate>
         <TextArea
           label="Your response to the reviews"
+          readOnly={busy}
           hint={
-            rebuttal?.submittedAt
-              ? unsent
-                ? 'You have changes that are not sent yet. They are kept on this device.'
-                : `Sent on ${formatDay(rebuttal.submittedAt, timeZone)}. You can still change it.`
-              : 'What you type is kept on this device until you send it.'
+            stored === false
+              ? 'Device storage is unavailable. Keep this tab open until you send.'
+              : stored && unsent
+                ? 'Draft saved on this device. Your changes have not been sent.'
+                : rebuttal?.submittedAt
+                  ? unsent
+                    ? 'You have changes that are not sent yet. They are kept on this device.'
+                    : `Sent on ${formatDay(rebuttal.submittedAt, timeZone)}. You can still change it.`
+                  : 'What you type is kept on this device until you send it.'
           }
           rows={10}
           maxLength={RESPONSE_MAX}
@@ -652,7 +746,8 @@ function ResponseSection({
           onChange={(event) => type(event.target.value)}
         />
         {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-        <div>
+        <div className={flow.spread}>
+          <small>{body.length.toLocaleString()} / 50,000</small>
           <Button kind="main" type="submit" busy={busy} disabled={!body.trim() || !unsent}>
             {rebuttal ? 'Send the changed response' : 'Send your response'}
           </Button>
@@ -687,7 +782,9 @@ function ReviewsSection({
       <div key={review.id} className={flow.box}>
         <div className={flow.row}>
           <span className={flow.strong}>
-            {review.reviewerName ? `Review by ${review.reviewerName}` : `Review ${index + 1}`}
+            {staff && review.reviewerName
+              ? `Review by ${review.reviewerName}`
+              : `Review ${index + 1}`}
           </span>
           {review.recommendation ? (
             <Badge>{RECOMMENDATION_WORDS[review.recommendation] ?? review.recommendation}</Badge>
@@ -703,7 +800,7 @@ function ReviewsSection({
         <p className={styles.prose}>
           {review.commentsToAuthors?.trim() || 'This reviewer left no comments for the authors.'}
         </p>
-        {review.commentsToChairs?.trim() ? (
+        {staff && review.commentsToChairs?.trim() ? (
           <p className={flow.small}>For the people deciding: {review.commentsToChairs}</p>
         ) : null}
       </div>
@@ -780,6 +877,7 @@ function Withdraw({
       );
       setOpen(false);
       await reload();
+      if (!staff) visitSection('next-step');
     } catch (error) {
       setProblem(problemText(error, "We couldn't withdraw the paper. Try again."));
     }
@@ -788,9 +886,19 @@ function Withdraw({
 
   return (
     <div>
-      <Button kind="quiet" onClick={() => setOpen(true)}>
-        Withdraw this paper
-      </Button>
+      <div className={styles.exit}>
+        <div>
+          <strong>Withdrawal</strong>
+          <p>
+            {staff
+              ? 'Withdraw this paper on behalf of the authors.'
+              : 'You can withdraw this submission before review begins.'}
+          </p>
+        </div>
+        <Button kind="second" onClick={() => setOpen(true)}>
+          Withdraw this paper
+        </Button>
+      </div>
       <Modal
         open={open}
         warning
@@ -854,7 +962,20 @@ function ReviewersSection({
     return { row: answer.data[0] ?? null, minimum: answer.minimumReviews };
   }, [conferenceId, paper.id]);
 
-  if (loaded.state !== 'ready' || !loaded.data.row) return null;
+  if (loaded.state !== 'ready' || !loaded.data.row)
+    return (
+      <SectionCard id="reviewers" title="Reviewers">
+        {loaded.state === 'loading' ? (
+          <Loading label="Loading reviewers" shape="lines" count={2} />
+        ) : loaded.state === 'failed' ? (
+          <Message tone="danger">
+            {loaded.problem} <Button onClick={loaded.reload}>Try again</Button>
+          </Message>
+        ) : (
+          <p className={flow.text}>No reviewer assignments to show.</p>
+        )}
+      </SectionCard>
+    );
   const { row, minimum } = loaded.data;
   const active = row.assignments.filter((a) => a.status !== 'REPLACED' && a.status !== 'DECLINED');
   const declined = row.assignments.filter((a) => a.status === 'DECLINED' && a.declinedAt);
@@ -901,17 +1022,57 @@ function ReviewersSection({
   );
 }
 
-const NEXT_TONE: Record<string, string | undefined> = {
-  attention: styles.nextAttention,
-  good: styles.nextGood,
-  late: styles.nextLate,
+function visitSection(id: string, smooth = true) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (smooth) window.history.replaceState(window.history.state, '', '#' + id);
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({
+    behavior:
+      smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'smooth'
+        : 'instant',
+  });
+}
+
+const versionNames = {
+  SUBMISSION: 'Submission',
+  REVISION: 'Revision',
+  CAMERA_READY: 'Final version',
+  SUPPLEMENTARY: 'Supplement',
 };
 
-/**
- * The paper page as an author sees it: where the paper is, the one next step,
- * then only the sections that apply, and the submission last
- * (docs/redesign/INFORMATION_ARCHITECTURE.md, section 3).
- */
+function Versions({ paper, timeZone }: { paper: Paper; timeZone: string | null }) {
+  const pdf = useOpenPdf(paper.conferenceId, paper.id);
+  const versions = paper.versionHistory ?? [];
+  if (!versions.length) return null;
+  return (
+    <div className={styles.versions}>
+      <h2>Paper versions</h2>
+      {versions.map((v) => (
+        <button
+          type="button"
+          key={v.id}
+          disabled={!!pdf.busy}
+          aria-busy={pdf.busy === v.id}
+          onClick={() => void pdf.open(v.id)}
+        >
+          <span className={styles.pdf}>PDF</span>
+          <span>
+            <strong>
+              {versionNames[v.kind]} {v.kind !== 'SUBMISSION' && v.versionNumber}
+            </strong>
+            <small>{pdf.busy === v.id ? 'Opening…' : formatDay(v.createdAt, timeZone)}</small>
+          </span>
+          <Glyph name="Arrow" size={16} />
+        </button>
+      ))}
+      {pdf.problem && <Message tone="danger">{pdf.problem}</Message>}
+    </div>
+  );
+}
+
 export function PaperPage({ conferenceId, paperId }: { conferenceId: string; paperId: string }) {
   const conference = useConference();
   const me = useMe();
@@ -929,11 +1090,19 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
     if (!loaded || jumped.current) return;
     jumped.current = true;
     const target = window.location.hash.slice(1);
-    if (target) document.getElementById(target)?.scrollIntoView();
+    if (target === 'follow-up') {
+      const section = document.getElementById('next-step')?.dataset.followUp;
+      if (section) visitSection(section, false);
+    } else if (target) visitSection(target, false);
   }, [loaded]);
 
   if (!loaded) {
-    if (problem) return <Message tone="danger">{problem}</Message>;
+    if (problem)
+      return (
+        <Message tone="danger">
+          {problem} <Button onClick={() => void reload()}>Try again</Button>
+        </Message>
+      );
     return <Loading label="Opening your paper" shape="page" />;
   }
 
@@ -966,7 +1135,7 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
     revisionDueAt: paper.revisionDueAt ?? null,
     finalVersionDueAt: conference.cameraReadyDueAt ?? null,
     finalVersionIn: scanOf(paper.cameraReadyVersion) === 'CLEAN',
-    responseOpen: responseOpen && corresponding,
+    responseOpen: responseOpen && corresponding && rebuttalReadable,
     responseDueAt,
     registration: registration
       ? {
@@ -987,147 +1156,246 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
     decision?.outcome === 'MINOR_REVISION' || decision?.outcome === 'MAJOR_REVISION';
   const submission = paper.currentVersion ?? paper.latestVersion ?? null;
 
-  const jump = (section: SectionId) =>
-    document.getElementById(section)?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth',
-    });
-
+  const action = isAuthor ? next.action : null;
+  const sections = [
+    {
+      id: 'reviewers',
+      label: 'Reviewers',
+      icon: 'People',
+      content: staff ? (
+        <ReviewersSection conferenceId={conferenceId} paper={paper} timeZone={timeZone} />
+      ) : null,
+    },
+    {
+      id: 'decision',
+      label: 'Decision',
+      icon: 'Decisions',
+      content: decision ? <DecisionSection decision={decision} timeZone={timeZone} /> : null,
+    },
+    {
+      id: 'revision',
+      label: 'Your revision',
+      icon: 'My papers',
+      content:
+        isAuthor && decision && revisionAsked && modules.revisions && !isWithdrawn(paper) ? (
+          <RevisionSection
+            paper={paper}
+            decision={decision}
+            facts={facts}
+            timeZone={timeZone}
+            reload={reload}
+          />
+        ) : null,
+    },
+    {
+      id: 'response',
+      label: 'Your response',
+      icon: 'Messages',
+      content:
+        isAuthor && modules.authorResponse && (responseOpen || rebuttal || !rebuttalReadable) ? (
+          <ResponseSection
+            paper={paper}
+            rebuttal={rebuttal}
+            readable={rebuttalReadable}
+            open={responseOpen}
+            corresponding={corresponding}
+            dueAt={responseDueAt}
+            timeZone={timeZone}
+            reload={reload}
+          />
+        ) : null,
+    },
+    {
+      id: 'registration',
+      label: 'Registration',
+      icon: 'Registration',
+      content:
+        isAuthor &&
+        modules.registration &&
+        decision?.outcome === 'ACCEPT' &&
+        !isWithdrawn(paper) ? (
+          <RegistrationSection
+            paper={paper}
+            registration={registration}
+            studentRate={modules.studentRate}
+            conferenceName={conference.name}
+            timeZone={timeZone}
+            reload={reload}
+          />
+        ) : null,
+    },
+    {
+      id: 'final-version',
+      label: 'Final version',
+      icon: 'Submit a paper',
+      content:
+        isAuthor && isAccepted(facts) && modules.finalVersions ? (
+          <FinalVersionSection
+            paper={paper}
+            dueAt={conference.cameraReadyDueAt ?? null}
+            now={now}
+            timeZone={timeZone}
+            reload={reload}
+          />
+        ) : null,
+    },
+    {
+      id: 'reviews',
+      label: 'Reviews',
+      icon: 'Reviews',
+      content:
+        reviews.length > 0 ? (
+          <ReviewsSection
+            reviews={reviews}
+            latestCycleId={paper.latestCycleId ?? null}
+            staff={staff}
+          />
+        ) : null,
+    },
+    {
+      id: 'submission',
+      label: 'The submission',
+      icon: 'Submissions',
+      content: (
+        <SectionCard id="submission" title="The submission">
+          <p className={styles.prose}>{paper.abstract}</p>
+          {paper.keywords.length > 0 ? (
+            <div className={ui.tags}>
+              {paper.keywords.map((keyword, i) => (
+                <span key={i}>{keyword}</span>
+              ))}
+            </div>
+          ) : null}
+          {submission ? (
+            <FileLine version={submission} conferenceId={conferenceId} paperId={paperId} />
+          ) : null}
+        </SectionCard>
+      ),
+    },
+  ].filter((item) => item.content !== null);
+  // Stable keys keep unsaved fields mounted when the next task changes.
+  const ordered = sections.sort(
+    (a, b) => Number(b.id === action?.section) - Number(a.id === action?.section),
+  );
+  const followUp =
+    paper.status === 'SUBMITTED'
+      ? 'submission'
+      : paper.status === 'CAMERA_READY' && ordered.some((item) => item.id === 'final-version')
+        ? 'final-version'
+        : paper.status === 'DECISION_MADE' && decision
+          ? 'decision'
+          : (action?.section ?? 'next-step');
+  const back = staff ? 'submissions' : 'papers';
   return (
     <div className={work.page + ' ' + ui.page + ' ' + styles.detail}>
-      <PageHeader title={paper.title} lead={authors.map((author) => author.fullName).join(', ')}>
-        <div className={flow.row}>
-          {paper.submissionNumber ? <Badge>{paper.submissionNumber}</Badge> : null}
-          <Badge tone={status.tone}>{status.label}</Badge>
-        </div>
-      </PageHeader>
-
-      {isWithdrawn(paper) ? null : (
-        <ol className={flow.steps + ' ' + styles.timeline} aria-label="Where this paper is">
-          {steps.map((step) => (
-            <li
-              key={step.key}
-              data-stage={step.state}
-              className={`${flow.step} ${step.state === 'done' ? flow.stepDone : step.state === 'now' ? flow.stepNow : ''}`}
-              aria-current={step.state === 'now' ? 'step' : undefined}
-            >
-              <span className={flow.strong}>{step.label}</span>
-              <span>
-                {step.key === 'submitted'
-                  ? (formatDay(paper.submittedAt ?? null, timeZone) ?? 'Done')
-                  : step.state === 'done'
-                    ? 'Done'
-                    : step.state === 'now'
-                      ? 'Now'
-                      : 'Later'}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {isAuthor ? (
-        <section className={`${styles.next} ${NEXT_TONE[next.tone] ?? ''}`} aria-label="Next step">
-          <div className={flow.grow}>
-            <p className={flow.kicker}>Next step</p>
-            <h2 className={styles.nextTitle}>{next.title}</h2>
-            <p className={styles.nextText}>
-              {next.text}
-              {next.dueAt ? ` Due ${formatDay(next.dueAt, timeZone)}.` : ''}
-            </p>
-          </div>
-          {next.action ? (
-            <Button kind="main" onClick={() => jump(next.action!.section)}>
-              {next.action.label}
-            </Button>
-          ) : null}
-        </section>
-      ) : null}
-
-      {staff ? (
-        <ReviewersSection conferenceId={conferenceId} paper={paper} timeZone={timeZone} />
-      ) : null}
-
-      {decision ? <DecisionSection decision={decision} timeZone={timeZone} /> : null}
-
-      {isAuthor && decision && revisionAsked && modules.revisions && !isWithdrawn(paper) ? (
-        <RevisionSection
-          paper={paper}
-          decision={decision}
-          facts={facts}
-          timeZone={timeZone}
-          reload={reload}
-        />
-      ) : null}
-
-      {isAuthor && modules.authorResponse && (responseOpen || rebuttal || !rebuttalReadable) ? (
-        <ResponseSection
-          paper={paper}
-          rebuttal={rebuttal}
-          readable={rebuttalReadable}
-          open={responseOpen}
-          corresponding={corresponding}
-          dueAt={responseDueAt}
-          timeZone={timeZone}
-          reload={reload}
-        />
-      ) : null}
-
-      {isAuthor && modules.registration && decision?.outcome === 'ACCEPT' && !isWithdrawn(paper) ? (
-        <RegistrationSection
-          paper={paper}
-          registration={registration}
-          studentRate={modules.studentRate}
-          conferenceName={conference.name}
-          timeZone={timeZone}
-          reload={reload}
-        />
-      ) : null}
-
-      {isAuthor && isAccepted(facts) && modules.finalVersions ? (
-        <FinalVersionSection
-          paper={paper}
-          dueAt={conference.cameraReadyDueAt ?? null}
-          now={now}
-          timeZone={timeZone}
-          reload={reload}
-        />
-      ) : null}
-
-      {reviews.length > 0 ? (
-        <ReviewsSection
-          reviews={reviews}
-          latestCycleId={paper.latestCycleId ?? null}
-          staff={staff}
-        />
-      ) : null}
-
-      <SectionCard id="submission" title="The submission">
-        <p className={styles.prose}>{paper.abstract}</p>
-        {paper.keywords.length > 0 ? (
-          <div className={ui.tags}>
-            {paper.keywords.map((keyword, i) => (
-              <span key={i}>{keyword}</span>
-            ))}
-          </div>
-        ) : null}
-        {submission ? (
-          <FileLine version={submission} conferenceId={conferenceId} paperId={paperId} />
-        ) : null}
-      </SectionCard>
-
       <div className={flow.spread}>
-        <ButtonLink
-          kind="quiet"
-          href={staff ? `/c/${conferenceId}/submissions` : `/c/${conferenceId}/papers`}
-        >
+        <ButtonLink kind="quiet" href={`/c/${conferenceId}/${back}`}>
+          <Glyph name="Previous" size={16} />
           {staff ? 'Back to submissions' : 'Back to my papers'}
         </ButtonLink>
-        {(isAuthor || staff) && !isWithdrawn(paper) ? (
-          <Withdraw paper={paper} staff={staff} reload={reload} />
-        ) : null}
+        <div className={flow.row}>
+          {paper.submissionNumber && <Badge>{paper.submissionNumber}</Badge>}
+          <Badge tone={status.tone}>{status.label}</Badge>
+        </div>
       </div>
+      <PageHeader title={paper.title} lead={authors.map((a) => a.fullName).join(', ')} />
+      {problem && (
+        <Message tone="danger">
+          {problem} <Button onClick={() => void reload()}>Try again</Button>
+        </Message>
+      )}
+      <div className={styles.layout}>
+        <div className={styles.summary}>
+          {isAuthor && (
+            <section
+              id="next-step"
+              data-follow-up={followUp}
+              className={styles.next}
+              data-tone={next.tone}
+              aria-label="Next step"
+            >
+              <div className={flow.grow}>
+                <div className={styles.caption}>
+                  <Glyph name={action ? 'Clock' : 'Decisions'} /> Next step
+                </div>
+                <h2 className={styles.nextTitle}>{next.title}</h2>
+                <p className={styles.nextText}>{next.text}</p>
+                {next.dueAt && (
+                  <time dateTime={next.dueAt}>Due {formatDeadline(next.dueAt, timeZone)}</time>
+                )}
+              </div>
+              {action && (
+                <Button kind="main" onClick={() => visitSection(action.section)}>
+                  {action.label}
+                  <Glyph name="Arrow" />
+                </Button>
+              )}
+            </section>
+          )}
+          {!isWithdrawn(paper) && (
+            <ol className={styles.timeline} aria-label="Where this paper is">
+              {steps.map((step, i) => (
+                <li
+                  key={step.key}
+                  data-stage={step.state}
+                  aria-current={step.state === 'now' ? 'step' : undefined}
+                >
+                  <span>
+                    {step.state === 'done' ? <Glyph name="Decisions" size={19} /> : i + 1}
+                  </span>
+                  <div>
+                    {step.label}
+                    <small>
+                      {step.key === 'submitted'
+                        ? (formatDay(paper.submittedAt ?? null, timeZone) ?? 'Done')
+                        : step.state === 'done'
+                          ? 'Done'
+                          : step.state === 'now'
+                            ? 'Now'
+                            : 'Later'}
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div role="complementary" aria-label="Paper tools" className={styles.side}>
+          {ordered.length > 1 && (
+            <nav aria-label="Paper sections">
+              {ordered.map((item) => (
+                <a
+                  key={item.id}
+                  href={'#' + item.id}
+                  data-task={item.id === action?.section}
+                  onClick={(event) => {
+                    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                      event.preventDefault();
+                      visitSection(item.id);
+                    }
+                  }}
+                >
+                  <Glyph name={item.icon} />
+                  {item.label}
+                  {item.id === 'reviews' && <strong>{reviews.length}</strong>}
+                  <Glyph name="Next" size={15} />
+                </a>
+              ))}
+            </nav>
+          )}
+          <Versions paper={paper} timeZone={timeZone} />
+        </div>
+        <div className={ui.form + ' ' + styles.sections}>
+          {ordered.map((item) => (
+            <Fragment key={item.id}>{item.content}</Fragment>
+          ))}
+        </div>
+      </div>
+      {(isAuthor || staff) && !isWithdrawn(paper) && (
+        <div className={styles.withdraw}>
+          <Withdraw paper={paper} staff={staff} reload={reload} />
+        </div>
+      )}
     </div>
   );
 }

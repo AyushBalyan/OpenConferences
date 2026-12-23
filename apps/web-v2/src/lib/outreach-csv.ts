@@ -11,7 +11,7 @@ export const OUTREACH_FILE_MAX_BYTES = 2 * 1024 * 1024;
 export const OUTREACH_ROWS_MAX = 500;
 
 /** Splits CSV text into rows of cells. Quoted cells may hold commas, quotes and line breaks. */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, keepBlankRows = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -42,7 +42,7 @@ export function parseCsv(text: string): string[][] {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((cells) => cells.some((value) => value.trim() !== ''));
+  return keepBlankRows ? rows : rows.filter((cells) => cells.some((value) => value.trim() !== ''));
 }
 
 const HEADINGS: Record<keyof Omit<OutreachRow, 'rowNumber'>, string[]> = {
@@ -58,12 +58,13 @@ const HEADINGS: Record<keyof Omit<OutreachRow, 'rowNumber'>, string[]> = {
  * wrong with the file.
  */
 export function readOutreachList(text: string): { rows: OutreachRow[] } | { problem: string } {
-  const lines = parseCsv(text);
-  if (lines.length < 2)
+  const lines = parseCsv(text, true);
+  const headerIndex = lines.findIndex((row) => row.some((cell) => cell.trim()));
+  if (headerIndex < 0 || headerIndex === lines.length - 1)
     return {
       problem: 'The file needs a first row with the column names, and at least one person.',
     };
-  const head = lines[0]!.map((value) => value.trim().toLowerCase());
+  const head = lines[headerIndex]!.map((value) => value.trim().toLowerCase());
   const column = {} as Record<keyof typeof HEADINGS, number>;
   for (const key of Object.keys(HEADINGS) as (keyof typeof HEADINGS)[]) {
     column[key] = head.findIndex((value) => HEADINGS[key].includes(value));
@@ -72,19 +73,24 @@ export function readOutreachList(text: string): { rows: OutreachRow[] } | { prob
         problem: `The file has no “${key}” column. It needs four columns: name, email, topic and paper.`,
       };
   }
-  const people = lines.slice(1);
+  const people = lines
+    .map((cells, index) => ({ cells, rowNumber: index + 1 }))
+    .filter(
+      ({ cells, rowNumber }) => rowNumber > headerIndex + 1 && cells.some((cell) => cell.trim()),
+    );
+  if (!people.length) return { problem: 'Add at least one person below the column names.' };
   if (people.length > OUTREACH_ROWS_MAX)
     return {
       problem: `The file has ${people.length} people. One campaign takes at most ${OUTREACH_ROWS_MAX}; split the list.`,
     };
   return {
-    rows: people.map((cells, index) => ({
+    rows: people.map(({ cells, rowNumber }) => ({
       name: (cells[column.name] ?? '').trim(),
       email: (cells[column.email] ?? '').trim(),
       topic: (cells[column.topic] ?? '').trim(),
       paper: (cells[column.paper] ?? '').trim(),
       // The row as a spreadsheet numbers it, counting the heading row.
-      rowNumber: index + 2,
+      rowNumber,
     })),
   };
 }

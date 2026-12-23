@@ -1,0 +1,317 @@
+.workspace {
+  min-width: 0;
+  --radius-control: 11px;
+}
+.workspace > div:first-child {
+  margin-bottom: 12px;
+}
+.workspace .tools {
+  margin: 0 0 14px;
+  gap: 10px;
+}
+.workspace .tools > label:has(input[type='search']) {
+  flex: 1 1 250px;
+  max-width: none;
+}
+.workspace .tools > div {
+  max-width: min(230px, 100%);
+}
+.workspace .tools select {
+  max-width: 100%;
+}
+.table {
+  min-width: 0;
+}
+.table.table th:first-child {
+  width: 39%;
+}
+.table.table td:nth-child(3) > span:before {
+  display: none;
+}
+.table.table td button > span > span {
+  gap: 4px;
+}
+.table td strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tag {
+  display: inline-block;
+  background: var(--powder);
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.workspace > .meta {
+  margin: 0 3px 12px;
+}
+.empty,
+.more {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 24px;
+  gap: 10px;
+}
+.empty p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.sheet,
+.info,
+.warning,
+.secret,
+.manage,
+.permissions section,
+.keys,
+.keys li,
+.grants,
+.facts,
+.changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sheet {
+  gap: 16px;
+}
+.sheet p,
+.warning,
+.secret p,
+.grants,
+.facts,
+.changes,
+.permissions p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.sheet .meta strong,
+.secret strong,
+.info strong {
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.info,
+.warning,
+.secret {
+  padding: 16px 18px;
+  border-radius: 16px;
+  gap: 7px;
+  background: var(--mint);
+}
+.info[data-muted='true'],
+.permissions .info {
+  background: var(--powder);
+}
+.secret,
+.warning {
+  background: var(--sand);
+  color: var(--ink);
+}
+.secret {
+  gap: 16px;
+}
+.secret input {
+  min-width: 0;
+  width: 100%;
+  padding: 13px;
+  border-radius: 11px;
+  color: var(--ink);
+  background: var(--surface);
+  font:
+    14px/1.4 ui-monospace,
+    monospace;
+}
+.keys,
+.grants {
+  padding: 0;
+  list-style: none;
+  gap: 8px;
+}
+.keys li {
+  background: var(--page);
+  border-radius: 14px;
+  padding: 14px 16px;
+  gap: 6px;
+}
+.keys .meta button,
+.manage button:last-child {
+  color: var(--danger-text);
+}
+.grants li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.grants svg {
+  color: var(--action-text);
+  margin-top: 3px;
+  flex: none;
+}
+.manage {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.permissions {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.permissions legend {
+  font-size: 17px;
+  font-weight: 650;
+  padding: 0;
+  margin-bottom: 12px;
+}
+.permissions section {
+  margin-top: 18px;
+  gap: 6px;
+}
+.permissions h4 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 3px;
+}
+.sheet .permissions label {
+  display: flex;
+  align-items: flex-start;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.sheet .permissions label:has(:checked) {
+  border-color: color-mix(in srgb, var(--action) 60%, var(--line));
+  background: var(--action-tint);
+}
+.sheet .permissions label:hover {
+  border-color: var(--action);
+}
+.sheet .permissions input {
+  flex-shrink: 0;
+}
+.sheet dl.facts,
+.sheet dl.changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+.facts > div,
+.changes > div {
+  display: grid;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts > div {
+  grid-template-columns: 90px minmax(0, 1fr);
+}
+.sheet dt {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.sheet dl dd {
+  margin: 0;
+  min-width: 0;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.changes summary {
+  cursor: pointer;
+  color: var(--action-text);
+  font-weight: 600;
+}
+.changes pre {
+  margin: 8px 0 0;
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--page);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .workspace .tools > div {
+    max-width: 100%;
+  }
+  .workspace .tools > button {
+    flex-grow: 1;
+  }
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace .table td:nth-child(3) {
+    max-width: 42vw;
+  }
+  .secret,
+  .info,
+  .warning {
+    padding: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet,
+  .secret,
+  .changes details[open] pre {
+    animation: enter 220ms var(--ease) backwards;
+  }
+  .permissions label {
+    transition:
+      background-color 160ms var(--ease),
+      border-color 160ms var(--ease);
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
+.sheet .meta h3,
+.sheet .manage h3 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sheet .manage {
+  border-top: 1px solid var(--line);
+}
+.sheet .permissions .info {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet .meta:has(h3) {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.workspace .sheet .meta button {
+  min-height: 40px;
+}

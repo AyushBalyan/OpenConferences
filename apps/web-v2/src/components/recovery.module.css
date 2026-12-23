@@ -1,0 +1,54 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-control);
+  background: var(--powder);
+  color: var(--ink);
+}
+.panel[data-tone='attention'] {
+  background: var(--sand);
+}
+.panel[data-tone='good'] {
+  background: var(--action-tint);
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+}
+.copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: var(--text-sm);
+}
+.copy strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.copy > div {
+  color: var(--ink-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    transition: background-color 220ms var(--ease);
+  }
+  .mark {
+    animation: appear 280ms var(--ease) both;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+}

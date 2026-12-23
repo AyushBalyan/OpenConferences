@@ -1,8 +1,11 @@
 'use client';
 
+import x from './exceptions.module.css';
+import { figureRows, reportCsv, financeRows } from '@/lib/reports';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  Button,
   ButtonLink,
   Loading,
   Message,
@@ -27,6 +30,26 @@ import { RUNS_CONFERENCE, RUNS_REVIEWS } from '@/shell/nav';
 import shell from '@/shell/shell.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
+
+function Download({ name, rows }: { name: string; rows: () => Parameters<typeof reportCsv>[0] }) {
+  return (
+    <Button
+      className={x.download}
+      kind="second"
+      onClick={() => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(
+          new Blob([reportCsv(rows())], { type: 'text/csv;charset=utf-8' }),
+        );
+        link.download = name.toLowerCase() + '.csv';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }}
+    >
+      <Glyph name="Submissions" size={16} /> Download CSV
+    </Button>
+  );
+}
 
 /** One thing that needs somebody's attention, as a link to where it is handled. */
 function Attention({
@@ -87,7 +110,15 @@ function Dashboard({ analytics }: { analytics: boolean }) {
     { remember: 'overview' },
   );
 
-  if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
+  if (loaded.state === 'failed')
+    return (
+      <Message tone="danger">
+        {loaded.problem}{' '}
+        <Button kind="quiet" onClick={loaded.reload}>
+          Try again
+        </Button>
+      </Message>
+    );
   if (loaded.state === 'loading') {
     return (
       <div className={shell.column}>
@@ -208,6 +239,26 @@ function Dashboard({ analytics }: { analytics: boolean }) {
       ) : null}
       {analytics ? (
         <div className={s.stack} key={tab}>
+          {tab !== 'Registration' ? (
+            <div className={x.summary}>
+              <div>
+                <strong>
+                  {tab === 'Submissions'
+                    ? submissions.total + ' submitted papers'
+                    : tab === 'Reviews'
+                      ? reviews.underCoveredPapers +
+                        (reviews.underCoveredPapers === 1
+                          ? ' paper needs reviewers'
+                          : ' papers need reviewers')
+                      : figures.decisions.total + ' recorded decisions'}
+                </strong>
+                <small>
+                  Full conference · All dates · Updated {formatDay(figures.computedAt, timeZone)}
+                </small>
+              </div>
+              <Download name={tab} rows={() => figureRows(tab, figures)} />
+            </div>
+          ) : null}
           {tab === 'Submissions' ? (
             <>
               {activity}
@@ -322,7 +373,12 @@ export function Money({
   if (loaded.state === 'failed') {
     return (
       <SectionCard title="Registration and money">
-        <Message tone="danger">{loaded.problem}</Message>
+        <Message tone="danger">
+          {loaded.problem}{' '}
+          <Button kind="quiet" onClick={loaded.reload}>
+            Try again
+          </Button>
+        </Message>
       </SectionCard>
     );
   }
@@ -364,10 +420,38 @@ export function Money({
               ))}
             </SelectField>
           ) : null}
-          <Link href={base + '/registration'} aria-label="Registration">
-            <Glyph name="Arrow" />
-          </Link>
+          {expanded ? (
+            <Download
+              name={'registration-' + report.currency}
+              rows={() => financeRows(registrations, report)}
+            />
+          ) : null}
+          {!expanded ? (
+            <Link href={base + '/registration'} aria-label="Registration">
+              <Glyph name="Arrow" />
+            </Link>
+          ) : null}
         </div>
+        {report.excludedCurrencyPayments > 0 || (!conversion && expanded) ? (
+          <div className={x.alert}>
+            <div>
+              <strong>
+                {report.excludedCurrencyPayments > 0
+                  ? 'Partial totals in ' + report.currency
+                  : 'Breakdown unavailable'}
+              </strong>
+              <small>
+                {report.excludedCurrencyPayments > 0
+                  ? `${report.excludedCurrencyPayments} ${report.excludedCurrencyPayments === 1 ? 'payment' : 'payments'} excluded because an exchange rate is missing. `
+                  : ''}
+                {!conversion ? 'Received and refunded amounts are unavailable.' : ''}
+              </small>
+            </div>
+            <Button kind="quiet" onClick={loaded.reload}>
+              Refresh figures
+            </Button>
+          </div>
+        ) : null}
         <div className={expanded ? f.figures : styles.statRow}>
           <div>
             <Stat
@@ -432,8 +516,8 @@ export function Money({
             ))}
           </div>
         ) : null}
-        {conversion && conversion.byCurrency.length > 1 ? (
-          <ul className={flow.list}>
+        {conversion && (conversion.byCurrency.length > 1 || report.excludedCurrencyPayments > 0) ? (
+          <ul className={x.history}>
             {conversion.byCurrency.map((line) => (
               <li key={line.currency}>
                 Paid in {line.currency}: {money(line.netMinor, line.currency)} net from{' '}
@@ -447,13 +531,6 @@ export function Money({
               </li>
             ))}
           </ul>
-        ) : null}
-        {report.excludedCurrencyPayments > 0 ? (
-          <Message tone="attention">
-            {report.excludedCurrencyPayments}{' '}
-            {report.excludedCurrencyPayments === 1 ? 'payment is' : 'payments are'} left out of the
-            totals because no exchange rate is set for that currency.
-          </Message>
         ) : null}
         <p className={flow.small}>
           Net receipts are what was received less what was refunded, and include money from papers

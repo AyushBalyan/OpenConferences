@@ -208,3 +208,29 @@
     outline: 2px solid Highlight;
   }
 }
+
+.review .bar[data-state='failed'] {
+  background: var(--sand);
+  border-color: transparent;
+}
+.review .bar[data-state='saving'] {
+  border-color: color-mix(in srgb, var(--action) 35%, var(--line));
+}
+.scale label:has(input:disabled):not([data-selected='true']) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scale label,
+  .review .bar {
+    transition:
+      background-color 180ms var(--ease),
+      border-color 180ms var(--ease),
+      color 180ms var(--ease),
+      transform 180ms var(--ease);
+  }
+  .scale label:has(input:enabled):active {
+    transform: scale(0.96);
+  }
+}

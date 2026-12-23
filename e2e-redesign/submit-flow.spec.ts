@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { emailedCode } from './support/emails';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -8,20 +8,6 @@ import { expect, test } from '@playwright/test';
  */
 
 const submitLink = process.env.E2E_SUBMIT_LINK;
-
-/** No email is sent in tests. The code is read from the row the API keeps of every email. */
-function emailedCode(email: string): string {
-  const [command, ...args] = (process.env.E2E_PSQL ?? 'infra/redesign/db.sh psql').split(' ');
-  const sql =
-    `select "renderedHtml" from notification_logs ` +
-    `where "templateKey" = 'auth.email_verify' and "toEmail" = '${email}' ` +
-    `order by "createdAt" desc limit 1`;
-  const html = execFileSync(command!, [...args, '-Atc', sql], { encoding: 'utf8' });
-  const text = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]*>/g, ' ');
-  const code = text.match(/(?<![\d#])\d{6}(?!\d)/)?.[0];
-  if (!code) throw new Error(`No sign-up code found for ${email}`);
-  return code;
-}
 
 // The smallest file a PDF reader accepts.
 const PDF = Buffer.from(
@@ -50,14 +36,21 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await expect(page.getByText('Submissions close')).toBeVisible();
   await page.getByRole('link', { name: 'Create an account to submit' }).click();
 
+  const context = page.getByRole('link', { name: /Example Conference on Open Research/ });
+  await expect(context).toContainText('Example Research Society');
+  await expect(context).toContainText('Submissions close');
   // 2. Account details, then the emailed code, on one page.
   await page.getByLabel('Your name').fill('Nora Varga');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Affiliation (optional)').fill('Delta University');
   await page.getByLabel('Password').fill(password);
+  const started = new Date(Date.now() - 2000);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
-  await page.getByLabel('Code').fill(emailedCode(email));
+  await expect(context).toBeVisible();
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.email_verify', email, started));
   await page.getByRole('button', { name: 'Confirm and start my submission' }).click();
 
   // 3. Straight to the form, signed in. The draft is saved as it is typed.
@@ -67,6 +60,8 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await expect(page.getByText('Add your PDF', { exact: true })).toBeVisible();
 
   await page.getByLabel('Title').fill(title);
+  await expect(page.getByText('Start with a title and abstract')).toBeVisible();
+  await expect(page).not.toHaveURL(/\?paper=/);
   await page.getByLabel('Abstract').fill('We detect anomalies in tide-gauge records.');
   await page.getByLabel('Keywords').fill('tide gauges');
   await page.getByLabel('Keywords').press('Enter');
@@ -129,6 +124,13 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await expect(page.getByText(/^EXAMPLECONFERENCE-[2-9A-Z]{4}$/)).toBeVisible();
   await expect(page.getByText(`We emailed a confirmation to ${email}.`)).toBeVisible();
 
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy number' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'My papers', exact: true }).last()).toHaveAttribute(
+    'href',
+    /\/papers$/,
+  );
   // 5. The paper page says nothing is needed from the author.
   await page.getByRole('link', { name: "Go to the paper's page" }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -172,6 +174,18 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(paperUrl);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  // Return with an active session, then switch accounts without losing the link.
+  const path = new URL(submitLink!).pathname;
+  await page.goto(path);
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start a draft' }).click();
+  await expect(page.getByText('Start with a title and abstract')).toBeVisible();
+  await expect(page.getByLabel('Title')).toHaveValue('');
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Sign out and use another account' }).click();
+  await expect(page).toHaveURL(/\/account\/sign-in\?submit=/);
+  await expect(context).toHaveAttribute('href', path);
 });
 
 test('the flow works on a phone', async ({ page }) => {

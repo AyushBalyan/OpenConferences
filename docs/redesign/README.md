@@ -13,6 +13,7 @@ SaaS features (self-serve sign-up, per-organisation payments, plans, public conf
 | ----------------- | -------------------------------------------------------------------- |
 | Rules we work by  | [GROUND_RULES.md](GROUND_RULES.md)                                   |
 | Phases and order  | [PLAN.md](PLAN.md)                                                   |
+| Visual roadmap    | [FERNA_ROADMAP.md](FERNA_ROADMAP.md)                                 |
 | Decisions and why | [DECISIONS.md](DECISIONS.md)                                         |
 | Task board        | Private page, link kept in [DECISIONS.md](DECISIONS.md#board)        |
 | Live product      | `main` branch, deployed to `app.fresi.org` and `api.fresi.org`       |

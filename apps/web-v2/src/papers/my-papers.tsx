@@ -126,7 +126,10 @@ export function MyPapers() {
             {paper.title || 'Untitled draft'}
           </Link>
           {paper.submissionNumber ? (
-            <div className={flow.small}>{paper.submissionNumber}</div>
+            <div className={styles.reference}>
+              {paper.submissionNumber}
+              <Link href={paperAddress(paper) + '/submitted'}>Receipt</Link>
+            </div>
           ) : null}
         </div>
       ),
@@ -160,8 +163,17 @@ export function MyPapers() {
             </Button>
           </div>
         ) : (
-          <ButtonLink kind="quiet" href={paperAddress(paper)}>
-            Open
+          <ButtonLink kind="quiet" href={paperAddress(paper) + '#follow-up'}>
+            {paper.status === 'DECISION_MADE'
+              ? 'Decision'
+              : paper.status === 'CAMERA_READY'
+                ? 'Final version'
+                : paper.status === 'SUBMITTED'
+                  ? 'Submission'
+                  : paper.status === 'UNDER_REVIEW'
+                    ? 'Next step'
+                    : 'Details'}{' '}
+            <Glyph name="Arrow" size={16} />
           </ButtonLink>
         ),
     },

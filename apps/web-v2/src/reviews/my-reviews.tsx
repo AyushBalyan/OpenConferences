@@ -1,4 +1,5 @@
 'use client';
+import { Recovery } from '@/components/recovery';
 
 import { useState } from 'react';
 import {
@@ -351,11 +352,12 @@ export function MyReviews() {
           </>
         }
       >
-        <p className={flow.text}>
-          “{declining?.paperTitle}” leaves your list
-          {declining && reviewState(declining) === 'draft' ? ', with the draft you saved' : ''}, and
-          the people running reviews find another reviewer.
-        </p>
+        <Recovery title={declining?.paperTitle ?? 'This paper'} tone="attention" icon="Reviews">
+          {declining && reviewState(declining) === 'draft'
+            ? 'You’ll lose access to your saved draft. '
+            : null}
+          The paper will leave your list so the organisers can assign another reviewer.
+        </Recovery>
         <TextArea
           label="Why can you not review it?"
           hint="The people running reviews see this. The authors do not."

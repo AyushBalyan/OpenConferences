@@ -1,4 +1,5 @@
 'use client';
+import { Recovery } from '@/components/recovery';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { BILLING_COUNTRIES } from '@openconferences/schemas';
@@ -81,6 +82,7 @@ async function openProviderWindow(
     });
   }
   if (!scope.Razorpay) throw new Error('script');
+  let completed = false;
   const provider = new scope.Razorpay({
     key: checkout.keyId,
     amount: checkout.amountMinor,
@@ -88,13 +90,18 @@ async function openProviderWindow(
     order_id: checkout.orderId,
     name: labels.name,
     description: labels.description,
-    handler: done,
+    handler: (result: ProviderResult) => {
+      completed = true;
+      done(result);
+    },
     modal: {
-      ondismiss: () => closed('You closed the payment window. Nothing was paid.'),
+      ondismiss: () =>
+        !completed && closed('If you were charged, refresh your registration before trying again.'),
     },
   });
-  provider.on('payment.failed', () =>
-    closed('The payment did not go through. Nothing was taken. You can try again.'),
+  provider.on(
+    'payment.failed',
+    () => !completed && closed('Payment failed. Check your payment details before trying again.'),
   );
   provider.open();
 }
@@ -375,10 +382,18 @@ function StudentProof({
     <div className={flow.stack}>
       <span className={flow.strong}>Proof that you are a student</span>
       {state ? (
-        <Message tone={state.tone}>
-          {state.text}
-          {proof?.note ? ` They wrote: “${proof.note}”` : ''}
-        </Message>
+        <Recovery
+          icon="Registration"
+          title={state.text}
+          tone={state.tone === 'good' ? 'good' : 'attention'}
+        >
+          {proof?.note ? <div>Organiser feedback · {proof.note}</div> : null}
+          {mayUpload && needsNew
+            ? 'Choose a new student card or a letter from your institution below.'
+            : proof?.status === 'APPROVED'
+              ? 'Your student rate is confirmed.'
+              : 'You can return here to check the status.'}
+        </Recovery>
       ) : (
         <p className={flow.text}>
           Upload a student card or a letter from your institution. The organisers check it.
@@ -403,7 +418,11 @@ function StudentProof({
               disabled={!file}
               onClick={() => void upload()}
             >
-              Upload the document
+              {problem && file
+                ? 'Retry upload'
+                : proof
+                  ? 'Upload replacement'
+                  : 'Upload the document'}
             </Button>
           </div>
         </>
@@ -413,6 +432,7 @@ function StudentProof({
 }
 
 function Pay({
+  onStart,
   paper,
   registration,
   conferenceName,
@@ -420,6 +440,7 @@ function Pay({
 }: {
   paper: Paper;
   registration: Registration;
+  onStart: (active: boolean) => void;
   conferenceName: string;
   reload: () => Promise<void>;
 }) {
@@ -427,10 +448,17 @@ function Pay({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [test, setTest] = useState<Checkout | null>(null);
+  const [pending, setPending] = useState<ProviderResult | null>(null);
+  const authorized = registration.payments?.some(
+    (payment) => payment.status === 'AUTHORIZED' && payment.kind !== 'REFUND',
+  );
   const due = amountDue(registration);
   const more = registration.status === 'ADDITIONAL_PAYMENT_REQUIRED';
 
   const confirm = async (result: ProviderResult) => {
+    setPending(result);
+    setBusy(true);
+    setNote(null);
     try {
       const verified = expectStatus(
         await api.billing.verifyPayment({ params, body: result }),
@@ -443,7 +471,7 @@ function Pay({
           ? { tone: 'good', text: 'Payment received. Thank you.' }
           : {
               tone: 'attention',
-              text: 'The payment is being confirmed. Reload this page in a minute.',
+              text: 'The provider is still confirming your payment. Check again in a minute.',
             },
       );
     } catch (error) {
@@ -459,7 +487,9 @@ function Pay({
   };
 
   const start = async () => {
-    if (busy) return;
+    if (busy || pending || authorized) return;
+    onStart(true);
+    let started = false;
     setNote(null);
     setBusy(true);
     try {
@@ -472,6 +502,7 @@ function Pay({
         200,
         "We couldn't start the payment. Try again.",
       );
+      started = true;
       // Locally and in tests there is no provider: the app shows a test payment that moves no money.
       if (checkout.provider === 'mock') {
         setTest(checkout);
@@ -490,12 +521,23 @@ function Pay({
         },
       );
     } catch (error) {
+      if (!started) onStart(false);
       setNote({
         tone: 'danger',
         text: problemText(error, "We couldn't open the payment window. Try again."),
       });
       setBusy(false);
     }
+  };
+
+  const cancelTest = () => {
+    if (!test) return;
+    setTest(null);
+    setBusy(false);
+    setNote({
+      tone: 'attention',
+      text: 'No test payment was made. Your billing details are saved.',
+    });
   };
 
   const payTest = async () => {
@@ -527,36 +569,74 @@ function Pay({
           </div>
         </div>
       ) : null}
-      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <div className={flow.row}>
-        <Button
-          kind="main"
-          busy={busy}
-          disabled={!due || Boolean(registration.paymentQuoteError)}
-          onClick={() => void start()}
+      {pending || authorized ? (
+        <Recovery
+          title="Payment confirmation"
+          tone="attention"
+          action={
+            <Button
+              busy={busy}
+              kind="second"
+              onClick={async () => {
+                if (pending) await confirm(pending);
+                else {
+                  setBusy(true);
+                  try {
+                    await reload();
+                  } finally {
+                    setBusy(false);
+                  }
+                }
+              }}
+            >
+              Check payment status
+            </Button>
+          }
         >
-          <Glyph name="Registration" /> {more ? 'Pay the difference' : 'Pay now'}
-        </Button>
-        <span className={flow.small}>The payment opens in the payment provider&apos;s window.</span>
-      </div>
+          {busy
+            ? 'Checking the original payment…'
+            : (note?.text ?? 'Your payment is authorised and awaiting confirmation.')}{' '}
+          Please don’t pay again.
+        </Recovery>
+      ) : (
+        <>
+          {note ? (
+            <Recovery
+              title={note.tone === 'danger' ? 'Checkout unavailable' : 'Checkout closed'}
+              tone="attention"
+              icon="Registration"
+              action={
+                <Button kind="second" onClick={() => void reload()}>
+                  Refresh registration
+                </Button>
+              }
+            >
+              {note.text}
+            </Recovery>
+          ) : null}
+          <div className={flow.row}>
+            <Button
+              kind="main"
+              busy={busy}
+              disabled={!due || Boolean(registration.paymentQuoteError)}
+              onClick={() => void start()}
+            >
+              <Glyph name="Registration" /> {more ? 'Pay the difference' : 'Pay now'}
+            </Button>
+            <span className={flow.small}>
+              The payment opens in the payment provider&apos;s window.
+            </span>
+          </div>
+        </>
+      )}
       <Modal
         open={test !== null}
         kicker="Test payment"
         title="No money moves"
-        onClose={() => {
-          setTest(null);
-          setBusy(false);
-          setNote({ tone: 'attention', text: 'You closed the payment window. Nothing was paid.' });
-        }}
+        onClose={cancelTest}
         actions={
           <>
-            <Button
-              kind="second"
-              onClick={() => {
-                setTest(null);
-                setBusy(false);
-              }}
-            >
+            <Button kind="second" onClick={cancelTest}>
               Cancel
             </Button>
             <Button kind="main" onClick={() => void payTest()}>
@@ -575,11 +655,41 @@ function Pay({
   );
 }
 
-function Invoice({ paper, registration }: { paper: Paper; registration: Registration }) {
+function Invoice({
+  paper,
+  registration,
+  reload,
+}: {
+  paper: Paper;
+  registration: Registration;
+  reload: () => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!registration.invoice)
-    return <p className={flow.small}>Your invoice is being prepared. Reload this page shortly.</p>;
+    return (
+      <Recovery
+        title="Preparing your invoice"
+        action={
+          <Button
+            kind="second"
+            busy={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await reload();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Check invoice
+          </Button>
+        }
+      >
+        Your payment is recorded. Check back here for your PDF.
+      </Recovery>
+    );
   const open = async () => {
     if (busy) return;
     setBusy(true);
@@ -593,20 +703,25 @@ function Invoice({ paper, registration }: { paper: Paper; registration: Registra
         "We couldn't open the invoice. Try again shortly.",
       );
       if (invoice.downloadUrl) window.open(invoice.downloadUrl, '_blank', 'noopener');
+      else setProblem('The PDF is still being prepared. Try again in a minute.');
     } catch (error) {
       setProblem(problemText(error, "We couldn't open the invoice. Try again shortly."));
     }
     setBusy(false);
   };
   return (
-    <>
-      <div>
+    <Recovery
+      title={problem ? 'Invoice unavailable' : 'Invoice ready'}
+      tone={problem ? 'attention' : 'good'}
+      icon="Registration"
+      action={
         <Button kind="second" busy={busy} onClick={() => void open()}>
-          Open invoice {registration.invoice.number}
+          {problem ? 'Retry invoice' : `Open invoice ${registration.invoice.number}`}
         </Button>
-      </div>
-      {problem ? <Message tone="danger">{problem}</Message> : null}
-    </>
+      }
+    >
+      {problem ?? 'Keep a PDF for your records or reimbursement.'}
+    </Recovery>
   );
 }
 
@@ -630,6 +745,7 @@ export function RegistrationSection({
   timeZone: string | null;
   reload: () => Promise<void>;
 }) {
+  const [checkoutStarted, setCheckoutStarted] = useState(false);
   const [editing, setEditing] = useState(false);
 
   // A student document is checked for viruses after upload; look again until that is done.
@@ -656,7 +772,8 @@ export function RegistrationSection({
   const stage = registrationStage(registration, new Date());
   const closes = formatDay(registration.additionalGraceUntil ?? registration.deadlineAt, timeZone);
   // Details can be changed until the first payment is started.
-  const editable = registration.status === 'PENDING' && !registration.lockedTiming;
+  const editable =
+    !checkoutStarted && registration.status === 'PENDING' && !registration.lockedTiming;
   const showForm = stage === 'details' || (editable && editing);
 
   const steps = [
@@ -701,7 +818,7 @@ export function RegistrationSection({
               .
             </Message>
             <SavedDetails registration={registration} />
-            <Invoice paper={paper} registration={registration} />
+            <Invoice paper={paper} registration={registration} reload={reload} />
           </>
         ) : stage === 'paid-awaiting-proof' ? (
           <>
@@ -710,7 +827,7 @@ export function RegistrationSection({
               your student status.
             </Message>
             <StudentProof paper={paper} registration={registration} reload={reload} />
-            <Invoice paper={paper} registration={registration} />
+            <Invoice paper={paper} registration={registration} reload={reload} />
           </>
         ) : stage === 'over' ? (
           <Message tone="attention">
@@ -762,6 +879,7 @@ export function RegistrationSection({
                 ) : null}
                 {stage === 'pay' ? (
                   <Pay
+                    onStart={setCheckoutStarted}
                     paper={paper}
                     registration={registration}
                     conferenceName={conferenceName}

@@ -137,7 +137,7 @@ test('a reviewer sees what is due, reads what a paper is about, and declines it 
   const page = await asReviewer(browser);
   await page.goto('/');
   await expect(page.getByText('2 reviews to do', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Open' }).click();
+  await page.getByRole('link', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^To do\s*2\b/ })).toBeVisible();
   await expect(row(page, titles.review).getByText('Not started')).toBeVisible();
@@ -153,6 +153,8 @@ test('a reviewer sees what is due, reads what a paper is about, and declines it 
   // Declining asks for a reason, and the paper then leaves the list.
   await panel.getByRole('button', { name: 'Decline this paper' }).click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Keep the paper' }).click();
+  await panel.getByRole('button', { name: 'Decline this paper' }).click();
   const confirm = dialog.getByRole('button', { name: 'Decline the paper' });
   await expect(confirm).toBeDisabled();
   await dialog.getByLabel('Why can you not review it?').fill('It is outside my field.');
@@ -205,10 +207,37 @@ test('a reviewer writes a review that saves itself, sends it, and changes it aft
   // A change after sending is kept privately until it is sent again.
   const again = page.getByRole('button', { name: 'Send the changes' });
   await expect(again).toBeDisabled();
+  await page.context().setOffline(true);
   await page.getByLabel('For the authors').fill('Sound method. Units are needed on every axis.');
+  await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await expect(again).toBeHidden();
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('link', { name: 'Back to my reviews' }).click();
+  await expect(page.getByLabel('For the authors')).toHaveValue(
+    'Sound method. Units are needed on every axis.',
+  );
+  await page.context().setOffline(false);
   await expect(page.getByText('Changes saved, not sent')).toBeVisible();
   await again.click();
   await expect(page.getByText('Your changes are sent.')).toBeVisible();
+
+  await page.route(
+    '**/assignments/*/review',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), canEdit: false } });
+    },
+    { times: 1 },
+  );
+  await page.reload();
+  await expect(page.getByText('Read-only review')).toBeVisible();
+  await expect(page.getByLabel('For the authors')).toHaveJSProperty('readOnly', true);
+  await expect(again).toHaveCount(0);
 
   // With nothing left to do, the list opens on what was sent.
   await page.getByRole('link', { name: 'Back to my reviews' }).click();

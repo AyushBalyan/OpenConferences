@@ -43,27 +43,53 @@ function scale(min: string, max: string, name: string): string | null {
 }
 
 /** What stops the form from being saved, in sentences. Empty when it can be saved. */
-export function formProblems(
+export function formIssues(
   criteria: ReadonlyArray<CriterionDraft>,
   confidence: { min: string; max: string },
-): string[] {
-  const problems: string[] = [];
+) {
+  const problems: { id: string | null; field: 'name' | 'range'; message: string }[] = [];
   const seen = new Set<string>();
   criteria.forEach((criterion, index) => {
     const name = criterion.label.trim() || `Criterion ${index + 1}`;
-    if (!criterion.label.trim()) problems.push(`Criterion ${index + 1} needs a name.`);
-    else if (criterion.label.trim().length > 80) problems.push(`${name}: use at most 80 letters.`);
+    if (!criterion.label.trim())
+      problems.push({
+        id: criterion.id,
+        field: 'name',
+        message: `Criterion ${index + 1} needs a name.`,
+      });
+    else if (criterion.label.trim().length > 80)
+      problems.push({
+        id: criterion.id,
+        field: 'name',
+        message: `${name}: use at most 80 letters.`,
+      });
     const lower = criterion.label.trim().toLowerCase();
-    if (lower && seen.has(lower)) problems.push(`Two criteria are called “${name}”.`);
+    if (lower && seen.has(lower))
+      problems.push({
+        id: criterion.id,
+        field: 'name',
+        message: `Two criteria are called “${name}”.`,
+      });
     seen.add(lower);
     const wrong = scale(criterion.min, criterion.max, name);
-    if (wrong) problems.push(wrong);
+    if (wrong) problems.push({ id: criterion.id, field: 'range', message: wrong });
   });
   if (criteria.length > CRITERIA_LIMIT)
-    problems.push(`A form can have at most ${CRITERIA_LIMIT} criteria.`);
+    problems.push({
+      id: null,
+      field: 'name',
+      message: `A form can have at most ${CRITERIA_LIMIT} criteria.`,
+    });
   const wrong = scale(confidence.min, confidence.max, 'Confidence');
-  if (wrong) problems.push(wrong);
+  if (wrong) problems.push({ id: null, field: 'range', message: wrong });
   return problems;
+}
+
+export function formProblems(
+  criteria: ReadonlyArray<CriterionDraft>,
+  confidence: { min: string; max: string },
+) {
+  return formIssues(criteria, confidence).map((issue) => issue.message);
 }
 
 /** The criteria as they are stored. A criterion that exists keeps its key, so its scores stay readable. */

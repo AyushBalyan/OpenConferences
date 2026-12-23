@@ -30,7 +30,7 @@ let signedIn: Awaited<ReturnType<BrowserContext['storageState']>>;
 /** Fills the open submission form and submits; returns the new paper's id. */
 async function submitPaper(page: Page, title: string): Promise<string> {
   await expect(page.getByRole('heading', { name: 'Submit a paper' })).toBeVisible();
-  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('Abstract').fill('An abstract written by a test.');
   await expect(page.getByText('Draft saved')).toBeVisible();
   await page
@@ -114,7 +114,7 @@ test.beforeAll(async ({ browser }) => {
 test('My papers lists what the author submitted, and Home opens it', async ({ browser }) => {
   const page = await asAuthor(browser);
   await page.goto('/');
-  await page.getByRole('link', { name: 'Open' }).click();
+  await page.getByRole('link', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My papers', level: 1 })).toBeVisible();
 
   const row = (title: string) => page.getByRole('row', { name: new RegExp(title) });
@@ -125,12 +125,16 @@ test('My papers lists what the author submitted, and Home opens it', async ({ br
   const search = page.getByLabel('Search by title, number or status');
   await search.fill(titles.revise);
   await expect(row(titles.accept)).toHaveCount(0);
+  await expect(row(titles.revise).getByRole('link', { name: 'Receipt' })).toHaveAttribute(
+    'href',
+    /\/submitted$/,
+  );
   await search.clear();
   await expect(row(titles.accept)).toBeVisible();
 
   // A draft is continued or deleted from here.
   await page.getByRole('link', { name: 'Submit a paper' }).first().click();
-  await page.getByLabel('Title').fill(`Draft ${run}`);
+  await page.getByLabel('Title', { exact: true }).fill(`Draft ${run}`);
   await page.getByLabel('Abstract').fill('Not finished.');
   await expect(page.getByText('Draft saved')).toBeVisible();
   await page.goto(`/c/${conferenceId}/papers`);
@@ -144,17 +148,28 @@ test('an author asked to revise writes a note that is kept, and uploads the revi
   browser,
 }) => {
   const page = await asAuthor(browser);
-  await page.goto(`/c/${conferenceId}/papers/${papers.revise}`);
+  await page.goto(`/c/${conferenceId}/papers/${papers.revise}#follow-up`);
+  await expect(page.locator('#revision')).toBeFocused();
   await expect(page.getByRole('heading', { name: titles.revise })).toBeVisible();
 
   await expect(nextStep(page).getByText('Upload your revised paper')).toBeVisible();
+  const links = page.getByRole('navigation', { name: 'Paper sections' });
+  await expect(links.getByRole('link').first()).toHaveText('Your revision');
+  await links.getByRole('link', { name: 'Decision' }).click();
+  await expect(page.locator('#decision')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#decision')).toBeFocused();
+  await nextStep(page).getByRole('button', { name: 'Go to your revision' }).click();
+  await expect(page.locator('#revision')).toBeFocused();
   const decision = section(page, 'Decision');
   await expect(decision.getByText('Minor revision')).toBeVisible();
   await expect(decision.getByText('Please add the seasonal baseline.')).toBeVisible();
 
   // The note is saved as it is typed and is still there after leaving.
   const revision = section(page, 'Your revision');
+  await page.route('**/revision-note', (route) => route.abort(), { times: 1 });
   await revision.getByLabel('What changed').fill('We added the seasonal baseline in section 4.');
+  await revision.getByRole('button', { name: 'Retry save' }).click();
   await expect(revision.getByText('Saved. You can leave and come back.')).toBeVisible();
   await page.reload();
   await expect(revision.getByLabel('What changed')).toHaveValue(
@@ -167,10 +182,22 @@ test('an author asked to revise writes a note that is kept, and uploads the revi
   await revision
     .locator('input[type="file"]')
     .setInputFiles({ name: 'revised.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await page.route('**/versions/initiate', (route) => route.abort(), { times: 1 });
   await send.click();
+  await expect(revision.getByLabel('What changed')).toHaveValue(
+    'We added the seasonal baseline in section 4.',
+  );
+  await revision.getByRole('button', { name: 'Retry upload' }).click();
   await expect(revision.getByText('You sent your revised paper on')).toBeVisible({
     timeout: 90_000,
   });
+  const history = page.getByRole('complementary').filter({ hasText: 'Paper versions' });
+  await expect(history.getByRole('button', { name: /PDF Submission/ })).toBeVisible();
+  await expect(history.getByRole('button', { name: /PDF Revision/ })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
   await expect(revision.getByText('We added the seasonal baseline in section 4.')).toBeVisible();
   await expect(nextStep(page).getByText('Nothing for you to do right now')).toBeVisible();
 });
@@ -197,10 +224,46 @@ test('an accepted author registers, pays, and uploads the final version', async 
   await expect(registration.getByText('To pay')).toBeVisible();
   await expect(registration.getByText(/120[.,]00/)).toBeVisible();
   await expect(registration.getByText('Early rate')).toBeVisible();
-  await registration.getByRole('button', { name: 'Pay now' }).click();
+  await page.route(
+    '**/papers/*/registration',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: {
+          ...(await response.json()),
+          audience: 'STUDENT',
+          latestVerification: {
+            status: 'REJECTED',
+            scanStatus: 'CLEAN',
+            note: 'Show the current academic year.',
+          },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await page.reload();
+  await expect(registration.getByText(/Show the current academic year/)).toBeVisible();
+  await expect(registration.getByRole('button', { name: 'Upload replacement' })).toBeDisabled();
+  await expect(registration.getByRole('button', { name: 'Pay now' })).toHaveCount(0);
+  await page.reload();
+  const pay = registration.getByRole('button', { name: 'Pay now' });
+  await pay.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'No money moves' })).toBeVisible();
+  await dialog.getByText('Cancel', { exact: true }).click();
+  await expect(registration.getByText('Checkout closed', { exact: true })).toBeVisible();
+  await pay.click();
+  await page.route('**/registration/payment/verify', (route) => route.abort(), { times: 1 });
   await dialog.getByRole('button', { name: 'Complete the test payment' }).click();
+  await expect(pay).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await registration.getByRole('button', { name: 'Check payment status' }).click();
   await expect(registration.getByText('This paper is registered')).toBeVisible();
   await expect(registration.getByText('1 Quay Street, Rotterdam')).toBeVisible();
   await expect(registration.getByRole('button', { name: 'Pay now' })).toHaveCount(0);
@@ -217,6 +280,17 @@ test('an accepted author registers, pays, and uploads the final version', async 
   await expect(nextStep(page).getByText('You are all set')).toBeVisible();
   await expect(final.getByRole('button', { name: 'Replace the final version' })).toBeVisible();
 
+  await final
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'replacement.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await final.getByRole('button', { name: 'Replace the final version' }).click();
+  await expect(final.getByText('replacement.pdf', { exact: true })).toBeVisible({ timeout: 90000 });
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Paper tools' })
+      .getByRole('button', { name: /PDF Final version/ }),
+  ).toHaveCount(2, { timeout: 90000 });
+
   // The invoice is made in the background and then offered.
   await expect(async () => {
     await page.reload();
@@ -224,6 +298,9 @@ test('an accepted author registers, pays, and uploads the final version', async 
       timeout: 5_000,
     });
   }).toPass({ timeout: 60_000 });
+  await page.route('**/registration/invoice', (route) => route.abort(), { times: 1 });
+  await registration.getByRole('button', { name: /^Open invoice / }).click();
+  await expect(registration.getByRole('button', { name: 'Retry invoice' })).toBeVisible();
 });
 
 test('an author withdraws a paper that is not in review yet, with a reason', async ({
@@ -241,6 +318,8 @@ test('an author withdraws a paper that is not in review yet, with a reason', asy
   await expect(nextStep(page).getByText('This paper was withdrawn')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Withdraw this paper' })).toHaveCount(0);
 
+  await page.goto(`/c/${conferenceId}/papers/${papers.withdraw}/submitted`);
+  await expect(page.getByRole('heading', { name: 'This paper was withdrawn' })).toBeVisible();
   // Once reviewing has started, withdrawing goes through the organisers.
   await page.goto(`/c/${conferenceId}/papers/${papers.accept}`);
   await expect(page.getByText('To withdraw this paper now, write to the organisers')).toBeVisible();
@@ -251,7 +330,7 @@ test('an author reads the reviews and answers them while the response is open', 
 }) => {
   await signIn(page, 'author1@example.org', demoPassword!);
   const card = page.locator('section', { has: page.getByRole('heading', { name: WORKSHOP }) });
-  await card.getByRole('link', { name: 'Open' }).click();
+  await card.getByRole('link', { name: 'Open', exact: true }).click();
   await page.getByRole('link', { name: 'Sediment load estimates from turbidity sensors' }).click();
 
   await expect(nextStep(page).getByText('Respond to the reviews')).toBeVisible();
@@ -263,11 +342,40 @@ test('an author reads the reviews and answers them while the response is open', 
   const response = section(page, 'Your response');
   const text = `We thank the reviewers. Units are added to every axis. (${run})`;
   await response.getByLabel('Your response to the reviews').fill(text);
+  await expect(response.getByText(/Draft saved on this device/)).toBeVisible();
+  await page.reload();
+  await expect(response.getByLabel('Your response to the reviews')).toHaveValue(text);
   await response.getByRole('button', { name: /Send (your|the changed) response/ }).click();
   await expect(response.getByText('Your response is sent.')).toBeVisible();
   await page.reload();
   await expect(response.getByLabel('Your response to the reviews')).toHaveValue(text);
 
+  // Provide a released-review alert independent of the demo inbox's read state.
+  const address = new URL(page.url());
+  const id = address.pathname.split('/').pop()!;
+  await page.route('**/inbox?*', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id,
+            kind: 'REVIEW',
+            version: 1,
+            paperId: id,
+            roundId: null,
+            title: 'Read the released reviews',
+            updatedAt: new Date().toISOString(),
+            unread: false,
+            href: address.pathname,
+          },
+        ],
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.goto(address.pathname.replace(/\/papers\/.*$/, '/updates'));
+  await page.getByRole('link', { name: 'Read the released reviews' }).click();
+  await expect(page.locator('#reviews')).toBeFocused();
   // A paper that was not accepted shows the decision and the reviews, and asks for nothing.
   await page.goto(page.url().replace(/\/papers\/.*$/, '/papers'));
   await page.getByRole('link', { name: 'A survey of open river temperature datasets' }).click();

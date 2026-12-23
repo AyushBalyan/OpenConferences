@@ -1,120 +1,154 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import ui from './participant.module.css';
-import { ButtonLink, Illustration, Message, SectionCard, Loading } from '@/components';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
-import type { Paper } from '@/lib/submission';
-import { formatDay } from '@/lib/submit-link';
-import flow from './flow.module.css';
+import { Button, ButtonLink, Message, Loading } from '@/components';
+import { Glyph } from '@/components/glyph';
+import { ProcessIllustration } from '@/design/process-illustration';
+import { api, expectStatus } from '@/lib/browser-api';
+import { isWithdrawn } from '@/lib/paper-stage';
+import { formatDeadline } from '@/lib/submit-link';
+import { useLoad } from '@/lib/use-load';
+import { useConference } from '@/shell/conference-shell';
+import s from './receipt.module.css';
 
-interface Loaded {
-  paper: Paper;
-  conferenceName: string;
-  timeZone: string | null;
-  closes: string | null;
-}
-
-function usePaper(conferenceId: string, paperId: string) {
-  const router = useRouter();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
+function ReceiptNumber({ number }: { number: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const conferenceResult = await api.conferences.get({ params: { id: conferenceId } });
-        if (conferenceResult.status === 401) {
-          router.replace('/account/sign-in');
-          return;
-        }
-        const conference = expectStatus(conferenceResult, 200, "We couldn't open this conference.");
-        const paper = expectStatus(
-          await api.submission.getPaper({ params: { conferenceId, paperId } }),
-          200,
-          "We couldn't find this paper.",
-        );
-        if (cancelled) return;
-        if (paper.status === 'DRAFT') {
-          router.replace(`/c/${conferenceId}/submit?paper=${paper.id}`);
-          return;
-        }
-        setLoaded({
-          paper,
-          conferenceName: conference.name,
-          timeZone: conference.timeZone ?? null,
-          closes: formatDay(conference.cfpClosesAt ?? null, conference.timeZone ?? null),
-        });
-      } catch (error) {
-        if (!cancelled) setProblem(problemText(error, "We couldn't open this paper."));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [conferenceId, paperId, router]);
-
-  return { loaded, problem };
-}
-
-function Waiting({ problem }: { problem: string | null }) {
-  if (problem) return <Message tone="danger">{problem}</Message>;
-  return <Loading label="Opening your paper" shape="page" />;
-}
-
-function correspondingEmail(paper: Paper): string | null {
-  return paper.authorships?.find((author) => author.isCorresponding)?.email ?? null;
-}
-
-/** What an author sees straight after submitting: the number, and what happens next. */
-export function Submitted({ conferenceId, paperId }: { conferenceId: string; paperId: string }) {
-  const { loaded, problem } = usePaper(conferenceId, paperId);
-  if (!loaded) return <Waiting problem={problem} />;
-  const { paper, conferenceName, timeZone, closes } = loaded;
-  const email = correspondingEmail(paper);
-
+    if (state !== 'copied') return;
+    const timer = setTimeout(() => setState('idle'), 3000);
+    return () => clearTimeout(timer);
+  }, [state]);
   return (
-    <div className={ui.receipt}>
-      <SectionCard>
-        <div className={flow.spread}>
-          <div className={flow.grow}>
-            <p className={flow.kicker}>
-              Submitted{paper.submittedAt ? ` · ${formatDay(paper.submittedAt, timeZone)}` : ''}
-            </p>
-            <h1 className={flow.title}>Your paper is in</h1>
-            <p className={flow.text}>{paper.title}</p>
-          </div>
-          <Illustration name="paperSubmitted" />
-        </div>
-        {paper.submissionNumber ? (
-          <dl className={flow.facts}>
-            <div className={flow.fact}>
-              <dt>Your submission number</dt>
-              <dd className={flow.number}>{paper.submissionNumber}</dd>
-            </div>
-          </dl>
-        ) : null}
-        <div className={flow.stack}>
-          <span className={flow.strong}>What happens next</span>
-          <ul className={flow.list}>
-            {email ? <li>We emailed a confirmation to {email}.</li> : null}
-            <li>
-              {closes
-                ? `Reviewers read it after submissions to ${conferenceName} close on ${closes}.`
-                : `Reviewers read it after submissions to ${conferenceName} close.`}
-            </li>
-            <li>You hear the decision by email and on the paper&apos;s page.</li>
-          </ul>
-        </div>
-        <div className={flow.row}>
-          <ButtonLink kind="main" href={`/c/${conferenceId}/papers/${paperId}`}>
-            Go to the paper&apos;s page
-          </ButtonLink>
-          <ButtonLink href={`/c/${conferenceId}/submit`}>Submit another</ButtonLink>
-        </div>
-      </SectionCard>
+    <div className={s.number}>
+      <div>
+        <span>Your submission number</span>
+        <strong>{number}</strong>
+      </div>
+      <Button
+        kind="second"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(number);
+            setState('copied');
+          } catch {
+            setState('manual');
+          }
+        }}
+      >
+        <Glyph name={state === 'copied' ? 'Decisions' : 'Submissions'} />
+        <span aria-live="polite">{state === 'copied' ? 'Copied' : 'Copy number'}</span>
+      </Button>
+      {state === 'manual' && <span role="status">Select the number to copy it manually.</span>}
     </div>
+  );
+}
+
+export function Submitted({ conferenceId, paperId }: { conferenceId: string; paperId: string }) {
+  const router = useRouter();
+  const conference = useConference();
+  const loaded = useLoad(
+    async () =>
+      expectStatus(
+        await api.submission.getPaper({ params: { conferenceId, paperId } }),
+        200,
+        "We couldn't open this receipt.",
+      ),
+    [conferenceId, paperId],
+  );
+  const paper = loaded.data;
+  const home = `/c/${conferenceId}`;
+  const papers = home + '/papers';
+  useEffect(() => {
+    if (paper?.status === 'DRAFT') router.replace(home + '/submit?paper=' + paper.id);
+  }, [paper, home, router]);
+  if (loaded.state === 'failed')
+    return (
+      <Message tone="danger">
+        {loaded.problem} <Button onClick={loaded.reload}>Try again</Button>
+      </Message>
+    );
+  if (!paper || paper.status === 'DRAFT')
+    return <Loading label="Opening your receipt" shape="page" />;
+  const email = paper.authorships?.find((a) => a.isCorresponding)?.email;
+  const zone = conference.timeZone ?? null;
+  const closes = formatDeadline(conference.cfpClosesAt ?? null, zone);
+  const withdrawn = isWithdrawn(paper);
+  const fresh = paper.status === 'SUBMITTED';
+  const base = papers + '/' + paper.id;
+  const open =
+    conference.status === 'CFP_OPEN' &&
+    (!conference.cfpClosesAt || Date.parse(conference.cfpClosesAt) > Date.now());
+  return (
+    <article className={s.receipt}>
+      <header>
+        <div>
+          <span className={s.label}>
+            <Glyph name={withdrawn ? 'Clock' : 'Decisions'} /> Submission receipt
+          </span>
+          <h1>
+            {withdrawn
+              ? 'This paper was withdrawn'
+              : fresh
+                ? 'Your paper is in'
+                : 'Submission received'}
+          </h1>
+          <p>{conference.name}</p>
+        </div>
+        <div className={s.art}>
+          <ProcessIllustration stage="submission" />
+        </div>
+      </header>
+      <div className={s.body}>
+        <div>
+          <h2>{paper.title}</h2>
+          {paper.submittedAt && (
+            <p>
+              Submitted{' '}
+              <time dateTime={paper.submittedAt}>{formatDeadline(paper.submittedAt, zone)}</time>
+            </p>
+          )}
+        </div>
+        {paper.submissionNumber && <ReceiptNumber number={paper.submissionNumber} />}
+        <div className={s.follow}>
+          <h2>What happens next</h2>
+          {fresh && email && (
+            <p>
+              <Glyph name="Messages" />
+              We emailed a confirmation to {email}.
+            </p>
+          )}
+          <p>
+            <Glyph name={withdrawn ? 'Clock' : 'Reviews'} />
+            {withdrawn
+              ? 'Contact the organisers if you have questions about this withdrawal.'
+              : fresh && open && closes
+                ? `Review begins after submissions close on ${closes}.`
+                : 'Open the paper to check its progress, deadlines and any action you need to take.'}
+          </p>
+          {!withdrawn && (
+            <p>
+              <Glyph name="Decisions" />
+              <span>
+                Find released reviews in <Link href={home + '/updates'}>Updates</Link> and the
+                decision on your paper’s page.
+              </span>
+            </p>
+          )}
+        </div>
+        <div className={s.actions}>
+          <ButtonLink kind="main" href={base}>
+            Go to the paper&apos;s page <Glyph name="Arrow" />
+          </ButtonLink>
+          <ButtonLink href={papers}>My papers</ButtonLink>
+          {open && (
+            <ButtonLink kind="quiet" href={home + '/submit'}>
+              Submit another
+            </ButtonLink>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }

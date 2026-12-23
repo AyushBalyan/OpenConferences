@@ -91,6 +91,9 @@ test('a chair explores submission activity and review analytics without registra
   const tabs = page.getByRole('group', { name: 'Analytics view' });
   await expect(tabs.getByRole('button', { name: 'Registration' })).toHaveCount(0);
   await tabs.getByRole('button', { name: 'Reviews' }).click();
+  const report = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  expect((await report).suggestedFilename()).toBe('reviews.csv');
   await expect(page.getByRole('img', { name: /Reviews by how far they are/ })).toBeVisible();
 });
 
@@ -222,7 +225,7 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
   // One confirmation, grouped by reviewer, with the count on the button.
   await bar.getByRole('button', { name: 'Review and confirm' }).click();
   const confirm = page.getByRole('dialog', { name: 'Confirm these assignments' });
-  await expect(confirm.getByText('Rosa Pereira')).toBeVisible();
+  await expect(confirm.getByText('Rosa Pereira', { exact: true })).toBeVisible();
   await expect(
     confirm.getByText('Has 2 papers to review. This gives them 1 more, 3 in all.'),
   ).toBeVisible();
@@ -267,7 +270,7 @@ test('a chair reads a reminder before sending it, from the reviewer view', async
   await expect(page).toHaveURL(/view=reviewers/);
 
   // The queue of reviewers with something overdue.
-  await page.getByRole('button', { name: /^Overdue\s*1$/ }).click();
+  await page.getByRole('button', { name: /^Overdue\s*\d+$/ }).click();
   const name = 'Rana Lindqvist';
   await page
     .getByRole('row', { name: new RegExp(name) })
@@ -383,4 +386,47 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   await page.getByRole('button', { name: /^Everyone/ }).click();
   await page.getByLabel('Search by name or email').fill('reviewer1@');
   await expect(page.getByRole('row', { name: /Rana Lindqvist/ })).toContainText('Reviewer');
+});
+
+test('a chair retries only unconfirmed decisions after a partial batch', async ({ browser }) => {
+  const page = await asChair(browser);
+  const entries = ['Sunlight and coastal wetlands', 'Monitoring tidal flows'].map(
+    (paperTitle, index) => ({
+      id: 'decision-' + index,
+      paperId: 'paper-' + index,
+      roundId: 'cycle-' + index,
+      submissionNumber: 'C-10' + index,
+      paperTitle,
+      outcome: 'ACCEPT',
+      createdAt: new Date().toISOString(),
+      notifiedAt: null,
+    }),
+  );
+  await page.route('**/conferences/*/decisions?limit=*', (route) =>
+    route.fulfill({ json: { data: entries, nextCursor: null } }),
+  );
+  await page.route('**/notification-logs?*', (route) =>
+    route.fulfill({ json: { data: [], nextCursor: null } }),
+  );
+  const attempts: string[] = [];
+  await page.route('**/rounds/*/decisions/notify', (route) => {
+    const paper = route.request().postDataJSON().paperIds[0];
+    attempts.push(paper);
+    return route.fulfill({
+      json: { notifiedCount: attempts.length === 2 ? 0 : 1, message: 'Simulated delivery' },
+    });
+  });
+  await openSymposium(page);
+  await page
+    .getByRole('navigation', { name: 'Conference' })
+    .getByRole('link', { name: 'Decisions' })
+    .click();
+  await page.getByRole('button', { name: /^Recorded 2$/ }).click();
+  await page.getByRole('button', { name: 'Send all 2' }).click();
+  await page.getByRole('button', { name: 'Send 2', exact: true }).click();
+  await expect(page.getByText('1 accepted for delivery · 1 unconfirmed')).toBeVisible();
+  await page.getByRole('button', { name: 'Review and retry 1' }).click();
+  await page.getByRole('button', { name: 'Send 1', exact: true }).click();
+  await expect(page.getByText('1 accepted for delivery · 0 unconfirmed')).toBeVisible();
+  expect(attempts).toEqual(['paper-0', 'paper-1', 'paper-1']);
 });

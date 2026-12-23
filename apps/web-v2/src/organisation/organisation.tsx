@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import type { organizationSchema } from '@openconferences/schemas';
 import {
+  Modal,
   Button,
   Message,
   PageHeader,
@@ -16,6 +17,8 @@ import {
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn } from '@/shell/session';
+import a from '@/shell/admin.module.css';
+import { Glyph } from '@/components/glyph';
 import shell from '@/shell/shell.module.css';
 import { PersonalWorkspace } from '@/shell/personal';
 import flow from '@/flow/flow.module.css';
@@ -35,19 +38,22 @@ function timeZones(): string[] {
 /** The fields of one organisation. Remounted when another organisation is chosen. */
 function ProfileForm({
   organisation,
+  organisations,
+  onSwitch,
   onSaved,
 }: {
   organisation: Organisation;
+  organisations: Organisation[];
+  onSwitch: (id: string) => void;
   onSaved: () => void;
 }) {
-  const [name, setName] = useState(organisation.name);
-  const [legalName, setLegalName] = useState(organisation.legalName ?? '');
-  const [address, setAddress] = useState(organisation.address ?? '');
-  const [taxNumber, setTaxNumber] = useState(organisation.taxNumber ?? '');
-  const [contactEmail, setContactEmail] = useState(organisation.contactEmail ?? '');
-  const [senderName, setSenderName] = useState(organisation.senderName ?? '');
-  const [timeZone, setTimeZone] = useState(organisation.timeZone);
-  const [locale, setLocale] = useState(organisation.locale);
+  const [saved, setSaved] = useState(organisation);
+  const [draft, setDraft] = useState(organisation);
+  const [pending, setPending] = useState('');
+  const { name, timeZone, locale } = draft;
+  const dirty = (Object.keys(draft) as (keyof Organisation)[]).some(
+    (key) => (draft[key] ?? '') !== (saved[key] ?? ''),
+  );
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const zones = timeZones();
@@ -57,16 +63,16 @@ function ProfileForm({
     setNote(null);
     setBusy(true);
     try {
-      expectStatus(
+      const result = expectStatus(
         await api.organizations.update({
           params: { id: organisation.id },
           body: {
             name: name.trim(),
-            legalName: legalName.trim() || null,
-            address: address.trim() || null,
-            taxNumber: taxNumber.trim() || null,
-            contactEmail: contactEmail.trim() || null,
-            senderName: senderName.trim() || null,
+            legalName: draft.legalName?.trim() || null,
+            address: draft.address?.trim() || null,
+            taxNumber: draft.taxNumber?.trim() || null,
+            contactEmail: draft.contactEmail?.trim() || null,
+            senderName: draft.senderName?.trim() || null,
             timeZone,
             locale: locale.trim(),
           },
@@ -74,6 +80,8 @@ function ProfileForm({
         200,
         "We couldn't save the organisation. Only its admins can change it.",
       );
+      setSaved(result);
+      setDraft(result);
       setNote({ tone: 'good', text: 'The organisation is saved.' });
       onSaved();
     } catch (error) {
@@ -90,91 +98,198 @@ function ProfileForm({
 
   return (
     <>
-      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <SectionCard title="Profile">
-        <div className={flow.stack}>
-          <TextField
-            label="Name"
-            hint="As people see it in the product and in emails."
-            maxLength={255}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <TextField
-            label="Name emails are sent from (optional)"
-            hint="Empty means the organisation's name."
-            maxLength={120}
-            value={senderName}
-            onChange={(event) => setSenderName(event.target.value)}
-          />
-          <TextField
-            label="Contact email (optional)"
-            hint="Shown at the foot of emails, for questions."
-            type="email"
-            maxLength={254}
-            value={contactEmail}
-            onChange={(event) => setContactEmail(event.target.value)}
-          />
-          <SelectField
-            label="Time zone"
-            hint="Dates of a conference are shown in this zone unless the conference sets its own."
-            value={timeZone}
-            onChange={(event) => setTimeZone(event.target.value)}
-          >
-            {[...new Set([timeZone, ...zones])].map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Language and region for dates and money"
-            hint="A code such as en-GB or de-DE."
-            maxLength={35}
-            value={locale}
-            onChange={(event) => setLocale(event.target.value)}
-          />
-        </div>
-      </SectionCard>
-      <SectionCard title="For invoices">
-        <div className={flow.stack}>
-          <TextField
-            label="Legal name (optional)"
-            maxLength={255}
-            value={legalName}
-            onChange={(event) => setLegalName(event.target.value)}
-          />
-          <TextArea
-            label="Address (optional)"
-            rows={3}
-            maxLength={1000}
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-          />
-          <TextField
-            label="Tax number (optional)"
-            maxLength={64}
-            value={taxNumber}
-            onChange={(event) => setTaxNumber(event.target.value)}
-          />
+      {pending ? (
+        <Modal
+          open
+          warning
+          title="Discard unsaved changes?"
+          onClose={() => setPending('')}
+          actions={
+            <>
+              <Button kind="second" onClick={() => setPending('')}>
+                Keep editing
+              </Button>
+              <Button kind="main" onClick={() => onSwitch(pending)}>
+                Discard and switch
+              </Button>
+            </>
+          }
+        >
+          Switching to {organisations.find((item) => item.id === pending)?.name} will discard your
+          changes to {saved.name}.
+        </Modal>
+      ) : null}
+      <form
+        className={a.stack}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && name.trim() && locale.trim()) void save();
+        }}
+        onChange={() => setNote(null)}
+      >
+        <div className={a.tiles}>
           <div>
-            <Button
-              kind="main"
-              busy={busy}
-              disabled={!name.trim() || !locale.trim()}
-              onClick={() => void save()}
-            >
-              Save the organisation
-            </Button>
+            <Glyph name="Organisation" size={24} />
+            <div className={a.switcher}>
+              {organisations.length > 1 ? (
+                <SelectField
+                  label="Organisation"
+                  disabled={busy}
+                  value={organisation.id}
+                  onChange={(e) => (dirty ? setPending(e.target.value) : onSwitch(e.target.value))}
+                >
+                  {organisations.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </SelectField>
+              ) : (
+                <span>
+                  <small>Organisation</small>
+                  <strong>{saved.name}</strong>
+                </span>
+              )}
+            </div>
           </div>
+          <a href="#regional">
+            <Glyph name="Clock" size={20} />
+            <span>
+              <small>Time zone</small>
+              <strong>{timeZone.replaceAll('_', ' ')}</strong>
+            </span>
+          </a>
+          <a href="#billing">
+            <Glyph name="Registration" size={20} />
+            <span>
+              <small>Invoice details</small>
+              <strong>
+                {[draft.legalName, draft.address, draft.taxNumber].filter((v) => v?.trim()).length}{' '}
+                of 3 fields
+              </strong>
+            </span>
+          </a>
         </div>
-      </SectionCard>
-      <SectionCard title="Payment accounts">
-        <p className={flow.small}>
-          The account that receives registration fees is set up by the people who run the product
-          for now. Connecting your own account from here comes later.
-        </p>
-      </SectionCard>
+        <fieldset className={a.reset} disabled={busy}>
+          <div className={a.layout}>
+            <div className={a.stack}>
+              <SectionCard title="Organisation profile">
+                <div className={flow.stack}>
+                  <TextField
+                    label="Name"
+                    hint="As people see it in the product and in emails."
+                    maxLength={255}
+                    value={name}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  />
+                  <TextField
+                    label="Name emails are sent from (optional)"
+                    hint="Empty means the organisation's name."
+                    maxLength={120}
+                    value={draft.senderName ?? ''}
+                    onChange={(event) => setDraft({ ...draft, senderName: event.target.value })}
+                  />
+                  <TextField
+                    label="Contact email (optional)"
+                    hint="Shown at the foot of emails, for questions."
+                    type="email"
+                    maxLength={254}
+                    value={draft.contactEmail ?? ''}
+                    onChange={(event) => setDraft({ ...draft, contactEmail: event.target.value })}
+                  />
+                </div>
+              </SectionCard>
+              <SectionCard id="regional" title="Regional defaults">
+                <div className={flow.stack}>
+                  <SelectField
+                    required
+                    label="Time zone"
+                    hint="Dates of a conference are shown in this zone unless the conference sets its own."
+                    value={timeZone}
+                    onChange={(event) => setDraft({ ...draft, timeZone: event.target.value })}
+                  >
+                    {[...new Set([timeZone, ...zones])].map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <TextField
+                    label="Language and region for dates and money"
+                    hint="A code such as en-GB or de-DE."
+                    maxLength={35}
+                    value={locale}
+                    onChange={(event) => setDraft({ ...draft, locale: event.target.value })}
+                  />
+                </div>
+              </SectionCard>
+            </div>
+            <div className={a.stack}>
+              <SectionCard id="billing" title="For invoices">
+                <div className={flow.stack}>
+                  <TextField
+                    label="Legal name (optional)"
+                    maxLength={255}
+                    value={draft.legalName ?? ''}
+                    onChange={(event) => setDraft({ ...draft, legalName: event.target.value })}
+                  />
+                  <TextArea
+                    label="Address (optional)"
+                    rows={3}
+                    maxLength={1000}
+                    value={draft.address ?? ''}
+                    onChange={(event) => setDraft({ ...draft, address: event.target.value })}
+                  />
+                  <TextField
+                    label="Tax number (optional)"
+                    maxLength={64}
+                    value={draft.taxNumber ?? ''}
+                    onChange={(event) => setDraft({ ...draft, taxNumber: event.target.value })}
+                  />
+                  <div className={a.preview}>
+                    <small className={a.caption}>Invoice preview</small>
+                    <strong>{draft.legalName?.trim() || name}</strong>
+                    {draft.address?.trim() ? '\n' + draft.address.trim() : ''}
+                    {draft.taxNumber?.trim() ? '\nTax number · ' + draft.taxNumber.trim() : ''}
+                  </div>
+                </div>
+              </SectionCard>
+              <SectionCard title="Payment accounts">
+                <p className={flow.small}>
+                  Contact platform support to change the account that receives registration fees.
+                </p>
+              </SectionCard>
+            </div>
+          </div>
+        </fieldset>
+        <div className={a.bar}>
+          {note ? (
+            <Message tone={note.tone}>{note.text}</Message>
+          ) : (
+            <small>{dirty ? 'Unsaved changes' : 'These defaults apply across conferences.'}</small>
+          )}
+          {dirty ? (
+            <Button
+              kind="quiet"
+              disabled={busy}
+              onClick={() => {
+                setDraft(saved);
+                setNote(null);
+              }}
+            >
+              Discard
+            </Button>
+          ) : null}
+          <Button
+            kind="main"
+            type="submit"
+            busy={busy}
+            disabled={!dirty || !name.trim() || !locale.trim()}
+          >
+            Save the organisation
+          </Button>
+        </div>
+      </form>
     </>
   );
 }
@@ -187,10 +302,10 @@ function Page() {
 
   return (
     <PersonalWorkspace admin={organisations.length > 0}>
-      <div className={`${shell.column} ${shell.narrow}`}>
+      <div className={shell.column}>
         <PageHeader
           title="Organisation"
-          lead="What every conference of the organisation starts from. Only its admins can change it."
+          lead="Manage shared defaults here. Change conference roles in People."
         />
         {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
         {loaded.state === 'loading' ? (
@@ -199,21 +314,14 @@ function Page() {
         {loaded.state === 'ready' && organisations.length === 0 ? (
           <Message tone="attention">You are not part of an organisation.</Message>
         ) : null}
-        {organisations.length > 1 ? (
-          <SelectField
-            label="Organisation"
-            value={organisation?.id ?? ''}
-            onChange={(event) => setChosen(event.target.value)}
-          >
-            {organisations.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </SelectField>
-        ) : null}
         {organisation ? (
-          <ProfileForm key={organisation.id} organisation={organisation} onSaved={loaded.reload} />
+          <ProfileForm
+            organisations={organisations}
+            onSwitch={setChosen}
+            key={organisation.id}
+            organisation={organisation}
+            onSaved={loaded.reload}
+          />
         ) : null}
       </div>
     </PersonalWorkspace>

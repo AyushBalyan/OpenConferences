@@ -115,3 +115,30 @@ export function registrationsCsv(rows: ReadonlyArray<RegistrationRow>): string {
   ];
   return lines.map((line) => line.map(cell).join(',')).join('\n');
 }
+
+/** A provider can still settle pending refunds. Do not offer those funds twice. */
+export function refundable(
+  payments: NonNullable<import('./registration').Registration['payments']>,
+) {
+  let captured = 0,
+    returned = 0,
+    reserved = 0;
+  for (const payment of payments) {
+    if (payment.kind !== 'REFUND') {
+      if (payment.status === 'CAPTURED') captured += payment.amountMinor;
+      continue;
+    }
+    if (payment.status === 'FAILED') continue;
+    if (payment.status === 'REFUNDED' || payment.status === 'PARTIALLY_REFUNDED')
+      returned += payment.amountMinor;
+    else reserved += payment.amountMinor;
+  }
+  return { captured, returned, reserved, available: Math.max(0, captured - returned - reserved) };
+}
+
+export function refundInput(text: string) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text.trim())) return 0;
+  const [whole, fraction = ''] = text.trim().split('.');
+  const minor = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(minor) ? minor : 0;
+}

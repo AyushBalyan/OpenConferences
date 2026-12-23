@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, EmptyState, Message, SectionCard, TextArea, Loading } from '@/components';
+import { Button, Message, TextArea, Loading } from '@/components';
 import { apiBaseUrl } from '@/lib/api';
-import flow from '@/flow/flow.module.css';
+import { Panel, HomeLink } from './panel';
+import s from './invitation.module.css';
 
 interface Answer {
   state: string;
@@ -49,6 +50,7 @@ async function ask(token: string, decline: boolean, reason = ''): Promise<Answer
       }),
     },
   );
+  if (response.status === 400) return { state: 'INVALID', conferenceName: null };
   if (response.status === 429) throw new Error('Too many tries. Wait a minute, then try again.');
   if (!response.ok) throw new Error("We couldn't reach the invitation. Try again shortly.");
   return (await response.json()) as Answer;
@@ -58,6 +60,7 @@ async function ask(token: string, decline: boolean, reason = ''): Promise<Answer
 export function DeclineInvitation() {
   const [token, setToken] = useState<string | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [cancelled, setCancelled] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -70,11 +73,18 @@ export function DeclineInvitation() {
       setAnswer({ state: 'INVALID', conferenceName: null });
       return;
     }
+    let active = true;
     ask(fromHash, false)
-      .then(setAnswer)
-      .catch((error: unknown) =>
-        setProblem(error instanceof Error ? error.message : 'Try again shortly.'),
+      .then((result) => {
+        if (active) setAnswer(result);
+      })
+      .catch(
+        (error: unknown) =>
+          active && setProblem(error instanceof Error ? error.message : 'Try again shortly.'),
       );
+    return () => {
+      active = false;
+    };
   }, []);
 
   const decline = async (event: FormEvent) => {
@@ -90,64 +100,85 @@ export function DeclineInvitation() {
     setBusy(false);
   };
 
-  if (!answer) {
+  if (!answer)
     return (
-      <SectionCard>
-        <h1 className={flow.title}>Reviewer invitation</h1>
+      <Panel title="Reviewer invitation">
         {problem ? (
-          <Message tone="danger">{problem}</Message>
+          <>
+            <Message tone="danger">{problem}</Message>
+            <Button onClick={() => window.location.reload()}>Try again</Button>
+          </>
         ) : (
-          <Loading label="Checking your invitation" shape="lines" count={4} />
+          <Loading label="Checking your invitation" shape="lines" count={3} />
         )}
-      </SectionCard>
+      </Panel>
     );
-  }
 
-  if (answer.confirmed) {
+  if (answer.confirmed)
     return (
-      <SectionCard>
-        <EmptyState
-          illustration="allDone"
-          title="You declined the invitation"
-          text={`Thank you for letting ${answer.conferenceName ?? 'the organisers'} know. There is nothing more to do.`}
-        />
-      </SectionCard>
+      <Panel title="You declined the invitation" label="Response recorded">
+        <p>
+          Thank you for letting {answer.conferenceName ?? 'the organisers'} know. You can close this
+          page.
+        </p>
+        <HomeLink />
+      </Panel>
     );
-  }
 
   if (answer.state !== 'PENDING' && answer.state !== 'SENT') {
     const closed = CLOSED[answer.state] ?? CLOSED.INVALID!;
     return (
-      <SectionCard>
-        <EmptyState illustration="notFound" title={closed.title} text={closed.text} />
-      </SectionCard>
+      <Panel title={closed.title} tone="attention">
+        {answer.conferenceName && <strong>{answer.conferenceName}</strong>}
+        <p>{closed.text}</p>
+        <HomeLink />
+      </Panel>
     );
   }
 
+  if (cancelled)
+    return (
+      <Panel title="Your invitation is still open">
+        <p>
+          No response was sent. To accept, use the button in your invitation email for{' '}
+          {answer.conferenceName ?? 'the conference'}.
+        </p>
+        <Button onClick={() => setCancelled(false)}>Return to invitation</Button>
+      </Panel>
+    );
+
   return (
-    <SectionCard>
-      <h1 className={flow.title}>Decline this invitation?</h1>
-      <p className={flow.text}>
-        You were invited to review for {answer.conferenceName ?? 'a conference'}. Nothing changes
-        until you press the button below. To accept instead, close this page and use the button in
-        your invitation email.
+    <Panel title="Decline this invitation?" tone="attention">
+      <p>
+        You were invited to review for <strong>{answer.conferenceName ?? 'a conference'}</strong>.
       </p>
-      <form className={flow.stack} onSubmit={decline} noValidate>
+      <form onSubmit={decline}>
         <TextArea
           label="Reason (optional)"
-          hint="The organisers see this."
+          hint="The organisers can see your reason."
           maxLength={1000}
-          rows={3}
+          rows={4}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
-        {problem ? <Message tone="danger">{problem}</Message> : null}
-        <div>
-          <Button kind="danger" type="submit" busy={busy}>
+        {problem && <Message tone="danger">{problem}</Message>}
+        <div className={s.actions}>
+          <Button data-decline="" kind="danger" type="submit" busy={busy}>
             Decline the invitation
+          </Button>
+          <Button
+            kind="quiet"
+            disabled={busy}
+            onClick={() => {
+              setCancelled(true);
+              setProblem(null);
+              setReason('');
+            }}
+          >
+            Cancel
           </Button>
         </div>
       </form>
-    </SectionCard>
+    </Panel>
   );
 }

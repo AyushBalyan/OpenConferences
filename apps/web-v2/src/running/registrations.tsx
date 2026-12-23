@@ -22,7 +22,7 @@ import {
   Loading,
 } from '@/components';
 import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
-import { countryName, money, netPaid } from '@/lib/registration';
+import { countryName, money } from '@/lib/registration';
 import {
   REGISTRATION_ORDERS,
   REGISTRATION_STATUS,
@@ -32,6 +32,8 @@ import {
   isUnpaid,
   needsReview,
   registrationsCsv,
+  refundable,
+  refundInput,
   type RegistrationOrder,
   type RegistrationRow,
   type RegistrationView,
@@ -46,6 +48,9 @@ import { ListSearch, RowAction, SummaryCards } from './work-list';
 import { Money } from './overview';
 import work from './work-list.module.css';
 import f from './finance.module.css';
+import { workingZone, fromLocalInput, toLocalInput } from '@/lib/zoned';
+
+import x from './exceptions.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 
@@ -61,13 +66,6 @@ const PAYMENT_WORDS: Record<string, string> = {
   REFUNDED: 'Refunded',
   PARTIALLY_REFUNDED: 'Partly refunded',
 };
-
-function endOfDay(day: string): string {
-  return new Date(`${day}T23:59:59`).toISOString();
-}
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /** Everything about one registration, with what an organiser may do to it. */
 function RegistrationPanel({
@@ -100,7 +98,16 @@ function RegistrationPanel({
       ),
     [conferenceId, row.paperId, row.version],
   );
-  const paid = detail.data ? netPaid(detail.data) : 0;
+  const { captured, returned, reserved, available: paid } = refundable(detail.data?.payments ?? []);
+  const zone = workingZone(timeZone);
+  const today = toLocalInput(new Date().toISOString(), zone).slice(0, 10);
+  const endOfDay = (day: string) => {
+    const date = fromLocalInput(day + 'T23:59', zone);
+    return date ? new Date(Date.parse(date) + 59000).toISOString() : '';
+  };
+  const [outcome, setOutcome] = useState<Note>(null);
+  const [refundRequested, setRefundRequested] = useState<number | null>(null);
+
   const status = REGISTRATION_STATUS[row.status];
   const date = deadlineNote(row, new Date());
   const params = { conferenceId, registrationId: row.id };
@@ -108,19 +115,21 @@ function RegistrationPanel({
   const act = async (work: () => Promise<Note>, fallback: string) => {
     if (busy) return;
     setProblem(null);
+    setOutcome(null);
     setBusy(true);
     try {
       const note = await work();
+      setOutcome(note);
       setRefunding(false);
-      onDone(note);
+      if (note) onDone(note);
     } catch (error) {
       setProblem(problemText(error, fallback));
     }
     setBusy(false);
   };
 
-  const refundMinor = Math.round(Number(amount) * 100);
-  const refundOk = Number.isFinite(refundMinor) && refundMinor > 0 && refundMinor <= paid;
+  const refundMinor = refundInput(amount);
+  const refundOk = refundMinor > 0 && refundMinor <= paid && refundRequested !== row.version;
   const refund = () =>
     act(async () => {
       expectStatus(
@@ -129,15 +138,17 @@ function RegistrationPanel({
           body: { amountMinor: refundMinor, reason: reason.trim(), version: row.version },
         }),
         200,
-        "We couldn't ask for the refund. Nothing was refunded; reload and try again.",
+        'Refund not confirmed. Check the payment history before retrying with the same amount and reason.',
       );
+      setRefundRequested(row.version);
+      detail.reload();
       setAmount('');
       setReason('');
       return {
         tone: 'good',
         text: `A refund of ${money(refundMinor, row.currency)} is asked for. The payment provider completes it, which can take a few days.`,
       };
-    }, "We couldn't ask for the refund. Nothing was refunded; reload and try again.");
+    }, 'Refund not confirmed. Check the payment history before retrying with the same amount and reason.');
 
   const moveDate = () =>
     act(async () => {
@@ -182,7 +193,8 @@ function RegistrationPanel({
         200,
         'The invoice is not ready yet. Try again in a moment.',
       );
-      if (file.downloadUrl) window.open(file.downloadUrl, '_blank', 'noopener');
+      if (!file.downloadUrl) throw new Error('Invoice unavailable');
+      window.location.assign(file.downloadUrl);
       return null;
     }, 'The invoice is not ready yet. Try again in a moment.');
 
@@ -193,6 +205,7 @@ function RegistrationPanel({
       onClose={onClose}
     >
       <div className={flow.stack}>
+        {outcome ? <Message tone={outcome.tone}>{outcome.text}</Message> : null}
         <div className={f.balance}>
           <div className={flow.spread}>
             <span>
@@ -240,7 +253,14 @@ function RegistrationPanel({
         {detail.state === 'loading' ? (
           <Loading label="Loading the payments" shape="lines" count={2} />
         ) : null}
-        {detail.state === 'failed' ? <Message tone="danger">{detail.problem}</Message> : null}
+        {detail.state === 'failed' ? (
+          <Message tone="danger">
+            {detail.problem}{' '}
+            <Button kind="quiet" onClick={detail.reload}>
+              Try again
+            </Button>
+          </Message>
+        ) : null}
         {detail.data ? (
           (detail.data.payments ?? []).length === 0 ? (
             <p className={flow.small}>No payment has been made.</p>
@@ -275,6 +295,44 @@ function RegistrationPanel({
             </ul>
           )
         ) : null}
+        {captured > 0 ? (
+          <div className={x.summary}>
+            <div>
+              <small>Received</small>
+              <strong>{money(captured, row.currency)}</strong>
+            </div>
+            <div>
+              <small>Returned</small>
+              <strong>{money(returned, row.currency)}</strong>
+            </div>
+            <div>
+              <small>Refundable</small>
+              <strong>{money(paid, row.currency)}</strong>
+            </div>
+          </div>
+        ) : null}
+        {reserved > 0 ? (
+          <div className={x.alert}>
+            <div>
+              <strong>{money(reserved, row.currency)} pending</strong>
+              <small>Reserved for refunds until the payment provider confirms.</small>
+            </div>
+            <Button kind="quiet" onClick={detail.reload}>
+              Refresh payments
+            </Button>
+          </div>
+        ) : null}
+        {detail.data && !detail.data.invoice && row.status === 'PAID' ? (
+          <div className={x.alert}>
+            <div>
+              <strong>Invoice unavailable</strong>
+              <small>Payment is recorded. Check again for the invoice.</small>
+            </div>
+            <Button kind="second" onClick={detail.reload}>
+              Check invoice
+            </Button>
+          </div>
+        ) : null}
         {detail.data?.invoice ? (
           <div>
             <Button kind="second" busy={busy} onClick={() => void invoice()}>
@@ -288,16 +346,31 @@ function RegistrationPanel({
         {isUnpaid(row) ? (
           <>
             <SheetHeading>Give more time to pay</SheetHeading>
+            <div className={x.summary}>
+              <div>
+                <small>Current deadline</small>
+                <strong>{formatDay(row.deadlineAt, timeZone) ?? 'No deadline'}</strong>
+              </div>
+              <div>
+                <small>Proposed deadline</small>
+                <strong>{payBy ? formatDay(endOfDay(payBy), zone) : 'Choose a date'}</strong>
+              </div>
+            </div>
             <TextField
               label="New payment date"
-              hint="For this paper only. It runs to the end of that day."
+              hint={`Only this paper · Ends at 23:59 in ${zone}.`}
               type="date"
-              min={today()}
+              min={today}
               value={payBy}
               onChange={(event) => setPayBy(event.target.value)}
             />
             <div>
-              <Button kind="second" busy={busy} disabled={!payBy} onClick={() => void moveDate()}>
+              <Button
+                kind="second"
+                busy={busy}
+                disabled={!payBy || payBy < today || !endOfDay(payBy)}
+                onClick={() => void moveDate()}
+              >
                 Change the payment date
               </Button>
             </div>
@@ -314,8 +387,9 @@ function RegistrationPanel({
             </p>
             <TextField
               label="Early price until"
+              hint={`Only the price changes · Ends at 23:59 in ${zone}.`}
               type="date"
-              min={today()}
+              min={today}
               value={early}
               onChange={(event) => setEarly(event.target.value)}
             />
@@ -323,7 +397,7 @@ function RegistrationPanel({
               <Button
                 kind="second"
                 busy={busy}
-                disabled={!early}
+                disabled={!early || early < today || !endOfDay(early)}
                 onClick={() => void earlyPrice(endOfDay(early))}
               >
                 Keep the early price
@@ -337,12 +411,12 @@ function RegistrationPanel({
           </>
         ) : null}
 
-        {paid > 0 ? (
+        {paid > 0 && refundRequested !== row.version ? (
           <>
             <SheetHeading>Refund</SheetHeading>
             <p className={flow.small}>
-              {money(paid, row.currency)} has been paid and not refunded. You can refund all of it
-              or a part.
+              {money(paid, row.currency)} has been paid and not refunded. Pending refunds are
+              already deducted from this limit.
             </p>
             <div>
               <Button
@@ -366,10 +440,12 @@ function RegistrationPanel({
           warning
           kicker="Money goes back to the payer"
           title="Refund this registration?"
-          onClose={() => setRefunding(false)}
+          onClose={() => {
+            if (!busy) setRefunding(false);
+          }}
           actions={
             <>
-              <Button kind="second" onClick={() => setRefunding(false)}>
+              <Button kind="second" disabled={busy} onClick={() => setRefunding(false)}>
                 Cancel
               </Button>
               <Button
@@ -384,12 +460,19 @@ function RegistrationPanel({
           }
         >
           <div className={flow.stack}>
-            <div className={f.refund}>
-              <span>{row.billingName ?? row.submissionNumber ?? 'Registration'}</span>
-              <strong>{money(paid, row.currency)} available</strong>
-              {refundOk ? (
-                <span>After refund · {money(paid - refundMinor, row.currency)} retained</span>
-              ) : null}
+            <div className={x.alert}>
+              <div>
+                <small>Original payment method · {row.submissionNumber}</small>
+                <span>{row.billingName ?? row.submissionNumber ?? 'Registration'}</span>
+                <strong>{money(paid, row.currency)} available</strong>
+                {refundOk ? (
+                  <span>After refund · {money(paid - refundMinor, row.currency)} available</span>
+                ) : null}
+              </div>
+              <div>
+                <small>Return to payer</small>
+                <strong>{refundOk ? money(refundMinor, row.currency) : '—'}</strong>
+              </div>
             </div>
             <TextField
               label={`Amount in ${row.currency}`}
@@ -398,7 +481,7 @@ function RegistrationPanel({
               value={amount}
               error={
                 amount && !refundOk
-                  ? `Enter an amount up to ${money(paid, row.currency)}.`
+                  ? `Enter an amount up to ${money(paid, row.currency)} with at most two decimal places.`
                   : undefined
               }
               onChange={(event) => setAmount(event.target.value)}
@@ -593,7 +676,7 @@ function List({
 
   return (
     <>
-      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
+      {!chosen && note ? <Message tone={note.tone}>{note.text}</Message> : null}
       <SummaryCards
         loading={!summary}
         cards={(
@@ -674,7 +757,10 @@ function List({
             rows={rows}
             rowKey={(row) => row.id}
             selectedKey={openId}
-            onSelect={(row) => go({ open: row.id === openId ? null : row.id })}
+            onSelect={(row) => {
+              setNote(null);
+              go({ open: row.id === openId ? null : row.id });
+            }}
             loading={loaded.state === 'loading'}
             empty={
               <EmptyState
@@ -696,7 +782,7 @@ function List({
             row={chosen}
             timeZone={timeZone}
             onDone={(result) => {
-              if (result) setNote(result);
+              setNote(result);
               loaded.reload();
             }}
             onClose={() => go({ open: null })}
@@ -932,7 +1018,18 @@ function Proof({
             onClose={() => go({ open: null })}
           >
             <div className={flow.stack}>
-              <div>
+              <div className={clean ? x.strip : x.alert}>
+                <div>
+                  <small>Student proof · {formatDay(chosen.submittedAt, timeZone)}</small>
+                  <strong>{chosen.originalFilename ?? 'Student document'}</strong>
+                  <small>
+                    {clean
+                      ? 'Safety check passed'
+                      : chosen.scanStatus === 'INFECTED'
+                        ? 'Unsafe document'
+                        : 'Safety check pending'}
+                  </small>
+                </div>
                 <Badge tone={VERIFICATION_STATUS[chosen.status].tone}>
                   {VERIFICATION_STATUS[chosen.status].label}
                 </Badge>
@@ -975,6 +1072,16 @@ function Proof({
 
               {needsReview(chosen) ? (
                 <>
+                  <div className={x.summary}>
+                    <div>
+                      <small>Sent to the author</small>
+                      <strong>Student rate review</strong>
+                      <small>
+                        Approval keeps the student rate. Ask for more to request a replacement, or
+                        refuse to apply the regular rate.
+                      </small>
+                    </div>
+                  </div>
                   <TextArea
                     label="Note to the author"
                     hint="Optional when you approve. Needed to ask for more or to refuse."
@@ -1031,10 +1138,12 @@ function Proof({
           warning
           kicker="The author pays the regular rate"
           title="Refuse the student rate?"
-          onClose={() => setRefusing(false)}
+          onClose={() => {
+            if (!busy) setRefusing(false);
+          }}
           actions={
             <>
-              <Button kind="second" onClick={() => setRefusing(false)}>
+              <Button kind="second" disabled={busy} onClick={() => setRefusing(false)}>
                 Cancel
               </Button>
               <Button kind="main" busy={busy} onClick={() => void decide(chosen, 'REJECT')}>
@@ -1047,7 +1156,12 @@ function Proof({
             For “{chosen.paperTitle}”. If they have already paid the student rate they are asked for
             the difference. They are sent this reason:
           </p>
-          <p className={styles.prose}>{text.trim()}</p>
+          <div className={x.alert}>
+            <div>
+              <small>Reason sent to the author</small>
+              <p className={styles.prose}>{text.trim()}</p>
+            </div>
+          </div>
           {problem ? <Message tone="danger">{problem}</Message> : null}
         </Modal>
       ) : null}

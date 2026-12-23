@@ -396,3 +396,25 @@
 .landing section {
   overflow-wrap: anywhere;
 }
+
+.draftNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--action-tint);
+  border-radius: var(--radius-field);
+  padding: 14px 16px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.draftNote svg {
+  flex: none;
+  color: var(--action-text);
+}
+.draftNote p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}

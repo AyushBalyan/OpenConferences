@@ -27,7 +27,7 @@ async function asOrganiser(browser: Browser): Promise<Page> {
 async function openMenu(page: Page, item: string, conference = SYMPOSIUM) {
   await page.goto('/');
   const card = page.locator('section', { has: page.getByRole('heading', { name: conference }) });
-  await card.getByRole('link', { name: 'Open' }).click();
+  await card.getByRole('link', { name: 'Open', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Conference' })
     .getByRole('link', { name: item })
@@ -129,13 +129,14 @@ test('an organiser adds someone who has no account, and they are invited', async
   await expect(row).toContainText('Chair');
   await expect(row).toContainText('Invited, not answered yet');
 
-  // The invitation can be withdrawn like any other.
-  await page.getByRole('button', { name: 'Reviewer invitations' }).click();
-  await page.getByLabel('Search by name, email or research field').fill(email);
-  await page
-    .getByRole('row', { name: /Dr Tove Halvorsen/ })
-    .getByRole('button', { name: /Dr Tove Halvorsen/ })
-    .click();
+  // Pending members open their invitation directly.
+  await page.getByRole('button', { name: /Pending invitations/ }).click();
+  await row.getByRole('button', { name: /Dr Tove Halvorsen/ }).click();
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Dr Tove Halvorsen' })
+      .getByText('Chair', { exact: true }),
+  ).toBeVisible();
   await page
     .getByRole('complementary', { name: 'Dr Tove Halvorsen' })
     .getByRole('button', { name: 'Withdraw' })
@@ -314,15 +315,35 @@ test('an organiser changes the review form, which becomes a new version', async 
   await page.getByRole('tab', { name: 'Review form' }).click();
   await expect(page).toHaveURL(/section=review-form/);
   const save = page.getByRole('button', { name: 'Save the review form' });
-  await expect(page.getByRole('button', { name: 'Add a criterion' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Edit review form' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add a criterion' })).toHaveCount(0);
+  const first = page.getByRole('group', { name: 'Criterion 1', exact: true });
+  await expect(first).toContainText('Originality');
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.getByRole('tab', { name: 'Tracks' }).click();
+  await page.getByRole('tab', { name: 'Review form' }).click();
+  await expect(first).toContainText('Originality');
   await unlock(page, 'scored criteria');
   await expect(save).toBeDisabled();
   const count = await page.getByRole('group', { name: /^Criterion \d+$/ }).count();
+
+  await page.getByRole('button', { name: 'Move Originality down' }).click();
+  await expect(first.getByLabel('Name')).toHaveValue('Clarity');
+  await page.getByRole('button', { name: 'Move Originality up' }).click();
+  await expect(save).toBeDisabled();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1360, height: 920 });
 
   // A new criterion with a scale that cannot be saved says why.
   await page.getByRole('button', { name: 'Add a criterion' }).click();
   const added = page.getByRole('group', { name: `Criterion ${count + 1}` });
   await expect(page.getByText(`Criterion ${count + 1} needs a name.`)).toBeVisible();
+  await expect(added.getByLabel('Name')).toBeFocused();
   await added.getByLabel('Name').fill('Reproducibility');
   await added.getByLabel('Lowest score').fill('5');
   await expect(
@@ -335,9 +356,9 @@ test('an organiser changes the review form, which becomes a new version', async 
 
   // It is still there after a reload, and is taken out again to leave the form as it was.
   await page.reload();
-  await expect(
-    page.getByRole('group', { name: `Criterion ${count + 1}` }).getByLabel('Name'),
-  ).toHaveValue('Reproducibility');
+  await expect(page.getByRole('group', { name: `Criterion ${count + 1}` })).toContainText(
+    'Reproducibility',
+  );
   await unlock(page, 'scored criteria');
   await page.getByRole('button', { name: 'Remove Reproducibility' }).click();
   await page.getByRole('button', { name: 'Save the review form' }).click();
@@ -388,6 +409,9 @@ test('an organiser renames the track, and adds and removes one while several are
   // With one track there is nothing to add or remove until the feature is on.
   await page.getByRole('tab', { name: 'Tracks' }).click();
   await expect(page.getByText('A conference keeps at least one track.')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
   await expect(page.getByRole('heading', { name: 'Add a track' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Features' }).click();
@@ -401,10 +425,19 @@ test('an organiser renames the track, and adds and removes one while several are
 
   const name = `Short papers ${stamp()}`;
   const add = page.locator('section', { has: page.getByRole('heading', { name: 'Add a track' }) });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await add.getByLabel('Name').fill('A'.repeat(255));
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1360, height: 920 });
   await add.getByLabel('Name').fill(name);
   await add.getByRole('button', { name: 'Add track' }).click();
   await expect(page.getByText(`“${name}” is added.`, { exact: false })).toBeVisible();
 
+  await add.getByLabel('Name').fill(name);
+  await expect(add.getByRole('button', { name: 'Add track' })).toBeDisabled();
+  await add.getByLabel('Name').fill('');
   // Rename it.
   await page.getByRole('button', { name: `Change ${name}` }).click();
   const renamed = `${name} (renamed)`;
@@ -418,6 +451,8 @@ test('an organiser renames the track, and adds and removes one while several are
   // Removing warns first.
   await page.getByRole('button', { name: `Remove ${renamed}` }).click();
   const confirm = page.getByRole('dialog', { name: `Remove “${renamed}”?` });
+  await confirm.getByRole('button', { name: 'Keep it' }).click();
+  await page.getByRole('button', { name: `Remove ${renamed}` }).click();
   await confirm.getByRole('button', { name: 'Remove the track' }).click();
   await expect(page.getByText(`“${renamed}” is removed.`)).toBeVisible();
 
@@ -497,6 +532,11 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await expect(page.getByText('Integrations is on.')).toBeVisible();
   await page.getByRole('tab', { name: 'Integrations' }).click();
 
+  const checkWidth = async () =>
+    expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  await checkWidth();
   // A permission brings what it depends on.
   const name = `Programme bot ${stamp()}`;
   await page.getByRole('button', { name: 'Connect a bot' }).click();
@@ -504,19 +544,48 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await page.getByLabel('Assign papers to reviewers, with a date').check();
   await expect(page.getByLabel('Read who reviews which paper, and the dates')).toBeChecked();
   await expect(page.getByLabel('Read reviewers’ workload, without names')).toBeChecked();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkWidth();
+  await page.setViewportSize({ width: 1360, height: 920 });
   await page.getByRole('button', { name: 'Add the integration' }).click();
   await expect(page.getByText(`“${name}” is added. Make a key to connect it.`)).toBeVisible();
 
   // The key is shown once.
   const panel = page.getByRole('complementary', { name });
+  await panel.getByRole('button', { name: 'Change permissions' }).click();
+  await expect(panel.getByRole('button', { name: 'Save permissions' })).toBeDisabled();
+  await panel.getByLabel('Read who reviews which paper, and the dates').uncheck();
+  await expect(panel.getByLabel('Assign papers to reviewers, with a date')).not.toBeChecked();
+  await panel.getByRole('button', { name: 'Save permissions' }).click();
+  await expect(panel.getByText('The permissions are saved.')).toBeVisible();
   await panel.getByRole('button', { name: 'Make a key' }).click();
+  await panel.getByLabel('Days it works').fill('91');
+  await expect(panel.getByRole('button', { name: 'Make the key' })).toBeDisabled();
+  await panel.getByLabel('Days it works').fill('30');
   await panel.getByRole('button', { name: 'Make the key' }).click();
   await expect(panel.getByText('Copy the key now. It is shown only this once.')).toBeVisible();
-  await expect(panel.getByText(/ocbot_v1\./)).toBeVisible();
+  const key = panel.getByLabel('One-time key', { exact: true });
+  await expect(key).toHaveAttribute('type', 'password');
+  expect(await key.evaluate((el) => (el as HTMLInputElement).value.startsWith('ocbot_v1.'))).toBe(
+    true,
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('Blocked')) },
+      configurable: true,
+    }),
+  );
+  await panel.getByRole('button', { name: 'Copy the key' }).click();
+  await expect(panel.getByText(/Clipboard unavailable/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Keep it open' }).click();
   await panel.getByRole('button', { name: 'I have saved it' }).click();
-  await expect(panel.getByText(/ocbot_v1\./)).toHaveCount(0);
+  await expect(key).toHaveCount(0);
   await expect(panel.getByText('Bot key')).toBeVisible();
 
+  await panel.getByRole('button', { name: 'Revoke the key Bot key' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Revoke the key' }).click();
+  await expect(panel.getByText('Revoked', { exact: true })).toBeVisible();
   // Pausing stops new keys; removing asks first.
   await panel.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByText(/It is paused\./)).toBeVisible();
@@ -528,11 +597,23 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
 
   // The sheet covers the page, so it is closed before going on behind it.
   await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('searchbox', { name: 'Search integrations' }).fill(name);
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Removed');
   // The audit log has each step, with who did it.
   await page.getByRole('tab', { name: 'Audit log' }).click();
   await expect(page.getByRole('row', { name: /Integration revoked/ }).first()).toContainText(
     'By Omar Haddad',
   );
+  await page.getByRole('searchbox', { name: 'Search audit log' }).fill('Integration key issued');
+  const older = page.getByRole('button', { name: 'Load older events' });
+  if (await older.isVisible()) {
+    await older.click();
+    await expect(page.getByText(/of 50 loaded events/)).toHaveCount(0);
+  }
+  await expect(page.getByRole('row', { name: /Integration revoked/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkWidth();
+  await page.setViewportSize({ width: 1360, height: 920 });
   await page
     .getByRole('row', { name: /Integration key issued/ })
     .first()
@@ -542,6 +623,30 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
     'By Omar Haddad',
   );
 
+  // Exercise a long change and a nested credential using a synthetic audit record.
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.route('**/audit-logs?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data[0] = {
+      ...json.data[0],
+      action: 'integration.test_change',
+      diff: {
+        notes: 'Long change '.repeat(80) + 'End of change',
+        metadata: { apiKey: 'example-only' },
+      },
+    };
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await page
+    .getByRole('row', { name: /Integration test change/ })
+    .getByRole('button')
+    .click();
+  const event = page.getByRole('complementary', { name: 'Integration test change' });
+  await event.getByText(/Show full value/).click();
+  await expect(event.getByText(/End of change/)).toBeVisible();
+  await expect(event).not.toContainText('example-only');
   // Leave the feature off, as it was.
   await page.getByRole('button', { name: 'Close details' }).click();
   await page.getByRole('tab', { name: 'Features' }).click();
@@ -590,12 +695,22 @@ test('an organiser rewords an email in plain text, sees it as it will read, and 
   await page.getByRole('button', { name: 'Paper title', exact: true }).click();
   await expect(subject).toHaveValue('With thanks: {{paperTitle}}');
 
+  await expect(subject).toBeFocused();
+  await page.getByRole('button', { name: 'Reset draft' }).click();
+  await page.getByRole('dialog').getByText('Cancel', { exact: true }).click();
+  await expect(subject).toHaveValue('With thanks: {{paperTitle}}');
+
   // The finished email is drawn beside the text, with sample values.
   const email = page.frameLocator('iframe[title="Preview of the email"]');
   await expect(email.getByText('Thank you for your careful review.')).toBeVisible();
   await expect(email.getByText('Dear [reviewer name],')).toBeVisible();
   await expect(page.getByText('With thanks: [paper title]')).toBeVisible();
 
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1360, height: 920 });
   await save.click();
   const confirm = page.getByRole('dialog', { name: `Use this wording for “${name}”?` });
   await expect(confirm.getByText(/every other conference of your organisation/)).toBeVisible();
@@ -661,20 +776,37 @@ test('an organiser sends an outreach campaign from a list, after reading it', as
   await expect(page.getByText(/1 person is on the list\. 1 row was left out/)).toBeVisible();
   await expect(panel.getByText(/Row 3/)).toBeVisible();
 
+  await panel
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'replacement.csv', mimeType: 'text/csv', buffer: Buffer.from(list) });
+  await page.getByRole('button', { name: 'Keep current list' }).click();
+  await expect(panel.getByText(/Row 3/)).toBeVisible();
+  await page.route('**/outreach/campaigns/*/preview*', (route) => route.abort(), { times: 1 });
   // The wording, then the email as the first person gets it.
   await panel.getByRole('radio', { name: /fits this kind of campaign/ }).click();
+  await expect(panel.getByRole('button', { name: 'Retry preview' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Send the campaign' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Retry preview' }).click();
   await expect(panel.getByText('3. How it reads')).toBeVisible();
   await expect(panel.getByText(/As Dr Imani Njoroge will get it/)).toBeVisible();
 
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1360, height: 920 });
   // Sending needs a tick as well as the button.
   await panel.getByRole('button', { name: 'Send the campaign' }).click();
   const confirm = page.getByRole('dialog', { name: `Send “${name}” to 1 person?` });
   const send = confirm.getByRole('button', { name: 'Send to 1' });
   await expect(send).toBeDisabled();
+  await expect(confirm.getByText(/Excluded rows/)).toBeVisible();
+  const logOnly = await confirm.getByText('Log only. No email will be delivered.').isVisible();
   await confirm.getByLabel(/I have checked the list and the wording/).check();
   await send.click();
   await expect(
-    page.getByText(`“${name}” is being sent to 1 person.`, { exact: false }),
+    page.getByText(
+      logOnly ? `“${name}” is queued for logging.` : `“${name}” is being sent to 1 person.`,
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText(
     /Sending|Sent|Failed/,
@@ -695,13 +827,18 @@ test('an admin of the organisation creates a conference and keeps the organisati
   await page.waitForURL(/\/organisation$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Organisation', level: 1 })).toBeVisible();
   const sender = page.getByLabel('Name emails are sent from (optional)');
+  const original = await sender.inputValue();
+  await sender.fill('Draft sender');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(sender).toHaveValue(original);
+  await expect(page.getByRole('button', { name: 'Save the organisation' })).toBeDisabled();
   const senderName = `Conference office ${stamp()}`;
   await type(sender, senderName);
   await page.getByRole('button', { name: 'Save the organisation' }).click();
   await expect(page.getByText('The organisation is saved.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Name emails are sent from (optional)')).toHaveValue(senderName);
-  await expect(page.getByText(/Connecting your own account from here comes later/)).toBeVisible();
+  await expect(page.getByText(/Contact platform support/)).toBeVisible();
 
   // A new conference, which lands on its settings with submissions not open yet.
   await page.goto('/');
@@ -726,4 +863,55 @@ test('someone who is not an admin of an organisation is not offered either', asy
   await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a conference' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Organisation', exact: true })).toHaveCount(0);
+});
+
+test('an organiser checks reserved refunds and an unavailable invoice', async ({ browser }) => {
+  const page = await asOrganiser(browser);
+  await page.route('**/papers/*/registration', (route) =>
+    route.fulfill({
+      json: {
+        payments: [
+          { id: 'one', kind: 'INITIAL', status: 'CAPTURED', amountMinor: 25000 },
+          { id: 'two', kind: 'REFUND', status: 'CREATED', amountMinor: 5000 },
+        ].map((p) => ({
+          ...p,
+          currency: 'USD',
+          provider: 'Demo',
+          createdAt: new Date().toISOString(),
+        })),
+        invoice: null,
+      },
+    }),
+  );
+  await page.route('**/registrations?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    await route.fulfill({
+      json: {
+        ...json,
+        data: json.data.map((row: object) => ({
+          ...row,
+          status: 'PAID',
+          amountDueMinor: 25000,
+          currency: 'USD',
+        })),
+      },
+    });
+  });
+  await openMenu(page, 'Registration', WORKSHOP);
+  await page.getByRole('row').nth(1).getByRole('button').first().click();
+  await expect(page.getByText('Invoice unavailable')).toBeVisible();
+  await page.getByRole('button', { name: 'Check invoice' }).click();
+  await page.getByRole('button', { name: 'Refund a payment' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Refund this registration?' });
+  const input = dialog.getByLabel(/^Amount in/);
+  await expect(input).toHaveValue('200.00');
+  await dialog.getByLabel('Why are you refunding it?').fill('Duplicate payment');
+  for (const invalid of ['200.01', '0.001', '1e2']) {
+    await input.fill(invalid);
+    await expect(dialog.getByRole('button', { name: /^Refund/ })).toBeDisabled();
+  }
+  await input.fill('75');
+  await expect(dialog.getByRole('button', { name: /^Refund/ })).toBeEnabled();
+  await dialog.getByText('Cancel', { exact: true }).click();
 });

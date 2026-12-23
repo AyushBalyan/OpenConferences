@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Message, PageHeader, SectionCard, TagField, TextField } from '@/components';
+import { Modal, Button, Message, PageHeader, SectionCard, TagField, TextField } from '@/components';
 import { authClient, authProblem } from '@/lib/auth';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
 import { SignedIn, useMe, useRefreshMe } from '@/shell/session';
 import shell from '@/shell/shell.module.css';
 import { PersonalWorkspace } from '@/shell/personal';
-import s from '@/shell/personal.module.css';
+import a from '@/shell/admin.module.css';
+import { Glyph } from '@/components/glyph';
 import { Initials } from '@/running/work-list';
 import flow from '@/flow/flow.module.css';
 
@@ -89,11 +90,14 @@ function Details() {
 function ResearchFields() {
   const me = useMe();
   const refresh = useRefreshMe();
+  const [saving, setSaving] = useState(false);
   const [fields, setFields] = useState(me.researchFields);
   const [note, setNote] = useState<Note>(null);
 
   // Each change is saved as it is made, so there is no button to forget.
   const save = async (next: string[]) => {
+    if (saving) return;
+    setSaving(true);
     const before = fields;
     setFields(next);
     setNote(null);
@@ -112,25 +116,33 @@ function ResearchFields() {
         tone: 'danger',
         text: problemText(error, "We couldn't save your research fields. Try again."),
       });
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <SectionCard title="Research fields">
       <div className={flow.stack}>
-        <TagField
-          label="What you work on"
-          hint="Type a field and press Enter. Organisers see these when they choose reviewers."
-          placeholder="For example: remote sensing"
-          tags={fields}
-          onAdd={(field) => {
-            const clean = field.trim().slice(0, 100);
-            const known = fields.some((item) => item.toLowerCase() === clean.toLowerCase());
-            if (clean && !known && fields.length < RESEARCH_FIELDS_MAX)
-              void save([...fields, clean]);
-          }}
-          onRemove={(field) => void save(fields.filter((item) => item !== field))}
-        />
+        <fieldset className={a.reset} disabled={saving}>
+          <TagField
+            label="What you work on"
+            hint="Type a field and press Enter. Organisers see these when they choose reviewers."
+            placeholder="For example: remote sensing"
+            tags={fields}
+            onAdd={(field) => {
+              const clean = field.trim().slice(0, 100);
+              const known = fields.some((item) => item.toLowerCase() === clean.toLowerCase());
+              if (clean && !known && fields.length < RESEARCH_FIELDS_MAX)
+                void save([...fields, clean]);
+            }}
+            onRemove={(field) => void save(fields.filter((item) => item !== field))}
+          />
+        </fieldset>
+        <small className={a.caption}>
+          {fields.length} of {RESEARCH_FIELDS_MAX} fields ·{' '}
+          {saving ? 'Saving…' : 'Changes save automatically'}
+        </small>
         <Notice note={note} />
       </div>
     </SectionCard>
@@ -295,13 +307,16 @@ function SignInCodes() {
   return (
     <SectionCard id="codes" title="Sign-in codes">
       <div className={flow.stack}>
-        <div className={flow.row}>
-          <Badge tone={me.signInCodes ? 'good' : 'neutral'}>{me.signInCodes ? 'On' : 'Off'}</Badge>
-          <p className={shell.text}>
-            {me.signInCodes
-              ? 'We email you a 6-digit code each time you sign in.'
-              : 'When on, we email you a 6-digit code each time you sign in.'}
-          </p>
+        <div className={a.scope}>
+          <Glyph name="My account" size={22} />
+          <span>
+            <strong>{me.signInCodes ? 'On' : 'Off'}</strong>
+            <p className={shell.text}>
+              {me.signInCodes
+                ? 'We email you a 6-digit code each time you sign in.'
+                : 'When on, we email you a 6-digit code each time you sign in.'}
+            </p>
+          </span>
         </div>
         <Notice note={note} />
         {step === 'idle' && me.signInCodes && me.signInCodesRequired ? (
@@ -369,20 +384,34 @@ function SignInCodes() {
 }
 
 function Devices() {
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const sessions = useLoad(async () => {
     const { data, error } = await authClient.listSessions();
     if (error) throw new Error('sessions');
-    return data.length;
+    return data.map(({ createdAt, userAgent }) => {
+      const agent = userAgent ?? '';
+      const browser = /Edg/.test(agent)
+        ? 'Edge'
+        : /Firefox|FxiOS/.test(agent)
+          ? 'Firefox'
+          : /Chrome|CriOS/.test(agent)
+            ? 'Chrome'
+            : /Safari/.test(agent)
+              ? 'Safari'
+              : 'Browser';
+      return { browser, started: new Date(createdAt).toLocaleString() };
+    });
   }, []);
-  const count = sessions.data ?? 1;
+  const count = sessions.data?.length ?? 0;
 
   const signOutOthers = async () => {
     if (busy) return;
     setNote(null);
     setBusy(true);
-    const { error } = await authClient.revokeOtherSessions();
+    setAsking(false);
+    const { error } = await authClient.revokeOtherSessions().catch(() => ({ error: true }));
     setBusy(false);
     if (error) {
       setNote({ tone: 'danger', text: "We couldn't sign the other devices out. Try again." });
@@ -393,26 +422,61 @@ function Devices() {
   };
 
   return (
-    <SectionCard title="Where you are signed in">
+    <SectionCard id="sessions" title="Where you are signed in">
       <div className={flow.stack}>
         {sessions.state === 'failed' ? (
-          <Message tone="danger">We couldn&apos;t check your devices. Reload the page.</Message>
+          <>
+            <Message tone="danger">We couldn&apos;t check your sessions.</Message>
+            <Button kind="second" onClick={sessions.reload}>
+              Try again
+            </Button>
+          </>
         ) : (
           <p className={shell.text} role="status">
             {sessions.state === 'loading'
               ? 'Checking…'
-              : count <= 1
-                ? 'You are signed in on this device only.'
-                : `You are signed in on ${count} devices, including this one.`}
+              : count === 0
+                ? 'No sessions returned.'
+                : count === 1
+                  ? 'You are signed in on this device only.'
+                  : `You have ${count} active sessions, including this one.`}
           </p>
         )}
+        <div>
+          {sessions.data?.map(({ browser, started }, i) => (
+            <div className={a.session} key={i}>
+              <strong>{browser}</strong>
+              <small>Started {started}</small>
+            </div>
+          ))}
+        </div>
         <Notice note={note} />
+        {asking ? (
+          <Modal
+            open
+            warning
+            title="Sign out other sessions?"
+            onClose={() => setAsking(false)}
+            actions={
+              <>
+                <Button kind="quiet" onClick={() => setAsking(false)}>
+                  Cancel
+                </Button>
+                <Button kind="main" onClick={() => void signOutOthers()}>
+                  Sign out other sessions
+                </Button>
+              </>
+            }
+          >
+            You will stay signed in here. All other sessions will need to sign in again.
+          </Modal>
+        ) : null}
         <div>
           <Button
             kind="second"
             busy={busy}
             disabled={sessions.state !== 'ready' || count <= 1}
-            onClick={() => void signOutOthers()}
+            onClick={() => setAsking(true)}
           >
             Sign out everywhere else
           </Button>
@@ -425,15 +489,29 @@ function Devices() {
 function AccountSummary() {
   const me = useMe();
   return (
-    <div className={s.person}>
-      <Initials name={me.name || me.email} />
-      <div className={s.name}>
-        <strong>{me.name || me.email}</strong>
-        <span>{me.email}</span>
+    <div className={a.tiles}>
+      <div>
+        <Initials name={me.name || me.email} />
+        <span>
+          <strong>{me.name || me.email}</strong>
+          <small>{me.email}</small>
+        </span>
       </div>
       <a href="#codes">
-        Sign-in codes{' '}
-        <Badge tone={me.signInCodes ? 'good' : 'neutral'}>{me.signInCodes ? 'On' : 'Off'}</Badge>
+        <Glyph name="Settings" size={22} />
+        <span>
+          <small>Sign-in codes</small>
+          <strong>
+            {me.signInCodesRequired ? 'Required' : me.signInCodes ? 'Enabled' : 'Disabled'}
+          </strong>
+        </span>
+      </a>
+      <a href="#sessions">
+        <Glyph name="Clock" size={22} />
+        <span>
+          <small>Account access</small>
+          <strong>View sessions</strong>
+        </span>
       </a>
     </div>
   );
@@ -448,14 +526,14 @@ export function Profile() {
             lead="These settings apply to every conference you join."
           />
           <AccountSummary />
-          <div className={s.columns}>
-            <div className={s.stack}>
+          <div className={a.layout}>
+            <div className={a.stack}>
               <Details />
               <ResearchFields />
             </div>
-            <div className={s.stack}>
-              <Password />
+            <div className={a.stack}>
               <SignInCodes />
+              <Password />
               <Devices />
             </div>
           </div>

@@ -65,6 +65,24 @@ export function draftProblems(
   if (!draft.headline.trim()) problems.push('The heading is empty.');
   if (splitParagraphs(draft.opening).length === 0) problems.push('The opening text is empty.');
   if (hasButton && !draft.buttonLabel.trim()) problems.push('The button has no text.');
+  for (const [label, value, limit] of [
+    ['Subject', draft.subject, 500],
+    ['Heading', draft.headline, 200],
+    ['Button text', draft.buttonLabel, 60],
+  ] as const) {
+    if (value.length > limit) problems.push(`${label} must be at most ${limit} characters.`);
+  }
+  for (const [label, text] of [
+    ['Opening', draft.opening],
+    ['Closing', draft.closing],
+  ] as const) {
+    const paragraphs = splitParagraphs(text);
+    if (paragraphs.length > 12) problems.push(`${label} text can have up to 12 paragraphs.`);
+    paragraphs.forEach((paragraph, i) => {
+      if (paragraph.length > 4000)
+        problems.push(`${label} paragraph ${i + 1} exceeds 4,000 characters.`);
+    });
+  }
   const used = new Set<string>();
   const all = [draft.subject, draft.headline, draft.opening, draft.closing, draft.buttonLabel];
   for (const match of all.join(' ').matchAll(/\{\{\s*(\w+)\s*\}\}/g)) used.add(match[1]!);

@@ -1,3 +1,4 @@
+import { InvitationArt } from './invitation-art';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Campus } from './campus';
@@ -8,6 +9,9 @@ import { RoleIllustration } from './role-illustrations';
 
 describe('Campus illustrations', () => {
   const scenes = [
+    <InvitationArt key="letter" scene="letter" />,
+    <InvitationArt key="manuscript" scene="manuscript" />,
+    <InvitationArt key="postbox" scene="postbox" />,
     <Campus key="account" planeClass={undefined} />,
     <CampusPanorama key="hero" />,
     <RoleIllustration key="organisers" role="Organisers" />,

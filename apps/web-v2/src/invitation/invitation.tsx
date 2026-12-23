@@ -1,22 +1,19 @@
 'use client';
 
+import { AccountEntry } from '@/flow/account-entry';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { rolesAsNouns } from '@/shell/nav';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AcceptInvitationFromLinkResponse } from '@openconferences/schemas';
-import {
-  Button,
-  ButtonLink,
-  EmptyState,
-  Message,
-  SectionCard,
-  TextField,
-  Loading,
-} from '@/components';
+import { Button, ButtonLink, Message, TextField, Loading } from '@/components';
+import { useLoad } from '@/lib/use-load';
 import { apiBaseUrl } from '@/lib/api';
 import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
-import flow from '@/flow/flow.module.css';
+import { authClient } from '@/lib/auth';
+import { Glyph } from '@/components/glyph';
+import { Panel, HomeLink } from './panel';
+import s from './invitation.module.css';
 
 /** Why an invitation cannot be used, in the product's words. */
 export const INVITATION_PROBLEMS: Record<string, { title: string; text: string }> = {
@@ -57,15 +54,15 @@ type Stage =
   | { is: 'working' }
   | { is: 'sign-in' }
   | { is: 'problem'; code: string | null; text?: string }
-  | { is: 'accepted'; result: AcceptInvitationFromLinkResponse; askName: boolean; name: string };
+  | { is: 'accepted'; result: AcceptInvitationFromLinkResponse };
 
 function invitationAddress(invitationToken: string): string {
   return `/invitation?invitationToken=${encodeURIComponent(invitationToken)}`;
 }
 
 /** The first visit of a new reviewer: a name to be greeted by, and a password if they want one. */
-function FirstVisit({ name: before, onDone }: { name: string; onDone: () => void }) {
-  const [name, setName] = useState(before);
+function FirstVisit({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,12 +96,12 @@ function FirstVisit({ name: before, onDone }: { name: string; onDone: () => void
   };
 
   return (
-    <form className={flow.stack} onSubmit={save} noValidate>
+    <form onSubmit={save} noValidate>
       <TextField
         label="Your name"
         hint="Emails about your reviews greet you by this name."
         autoComplete="name"
-        autoFocus
+        placeholder="Full name"
         required
         maxLength={255}
         value={name}
@@ -120,7 +117,7 @@ function FirstVisit({ name: before, onDone }: { name: string; onDone: () => void
       />
       {problem ? <Message tone="danger">{problem}</Message> : null}
       <Button kind="main" type="submit" busy={busy} disabled={!name.trim()}>
-        Continue
+        Continue <Glyph name="Arrow" />
       </Button>
     </form>
   );
@@ -134,6 +131,13 @@ function FirstVisit({ name: before, onDone }: { name: string; onDone: () => void
  */
 export function Invitation() {
   const params = useSearchParams();
+  return <InvitationAnswer key={params.toString()} />;
+}
+
+function InvitationAnswer() {
+  const [switching, setSwitching] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
+  const params = useSearchParams();
   const signInToken = params.get('token')?.trim() ?? '';
   const invitationToken = params.get('invitationToken')?.trim() ?? '';
   const error = params.get('error');
@@ -144,11 +148,11 @@ export function Invitation() {
     if (started.current) return;
     started.current = true;
 
-    if (error && INVITATION_PROBLEMS[error]) {
+    if (error && Object.hasOwn(INVITATION_PROBLEMS, error)) {
       setStage({ is: 'problem', code: error });
       return;
     }
-    if (!invitationToken) {
+    if (invitationToken.length < 32) {
       setStage({ is: 'problem', code: 'INVITATION_NOT_FOUND' });
       return;
     }
@@ -176,15 +180,7 @@ export function Invitation() {
           return;
         }
         const result = expectStatus(answer, 200, "We couldn't accept this invitation.");
-        const me = await api.auth.me();
-        const profile = me.status === 200 ? me.body : null;
-        const placeholder = profile ? isPlaceholderName(profile.name, profile.email) : false;
-        setStage({
-          is: 'accepted',
-          result,
-          askName: placeholder,
-          name: profile && !placeholder ? profile.name : '',
-        });
+        setStage({ is: 'accepted', result });
       } catch (caught) {
         setStage({
           is: 'problem',
@@ -195,98 +191,173 @@ export function Invitation() {
     })();
   }, [error, invitationToken, signInToken]);
 
-  if (stage.is === 'working') {
-    return (
-      <SectionCard>
-        <h1 className={flow.title}>Reviewer invitation</h1>
-        <Loading label="Opening your invitation" shape="lines" count={4} />
-      </SectionCard>
-    );
-  }
-
-  if (stage.is === 'sign-in') {
-    const next = encodeURIComponent(invitationAddress(invitationToken));
-    return (
-      <SectionCard>
-        <h1 className={flow.title}>Sign in to accept your invitation</h1>
-        <p className={flow.text}>
-          Use the email address the invitation was sent to. If you have no account yet, create one
-          with that address.
-        </p>
-        <div className={flow.row}>
-          <ButtonLink kind="main" href={`/account/sign-in?next=${next}`}>
-            Sign in
-          </ButtonLink>
-          <ButtonLink kind="second" href={`/account/create?next=${next}`}>
-            Create an account
-          </ButtonLink>
-        </div>
-      </SectionCard>
-    );
-  }
-
-  if (stage.is === 'problem') {
-    const known = stage.code ? INVITATION_PROBLEMS[stage.code] : undefined;
-    return (
-      <SectionCard>
-        <EmptyState
-          illustration="notFound"
-          title={known?.title ?? "We couldn't accept this invitation"}
-          text={known?.text ?? stage.text ?? 'Try the link from your invitation email again.'}
-        >
-          <ButtonLink kind="second" href="/">
-            Go to Home
-          </ButtonLink>
-        </EmptyState>
-      </SectionCard>
-    );
-  }
-
-  const { result } = stage;
-  // An invitation gives the reviewer role unless it says otherwise.
-  const given = result.invitation.roles?.length ? result.invitation.roles : ['REVIEWER'];
-  const onlyReviews = given.length === 1 && given[0] === 'REVIEWER';
-  const asWhat = rolesAsNouns(given) || 'a member';
-  if (stage.askName) {
-    return (
-      <SectionCard>
-        <p className={flow.kicker}>Invitation accepted</p>
-        <h1 className={flow.title}>Welcome. What should we call you?</h1>
-        <p className={flow.text}>
-          You are now {asWhat} for {result.conferenceName}, run by {result.organizationName}.
-        </p>
-        <FirstVisit name={stage.name} onDone={() => setStage({ ...stage, askName: false })} />
-      </SectionCard>
-    );
+  const next = encodeURIComponent(invitationAddress(invitationToken));
+  const signIn = `/account/sign-in?next=${next}`;
+  async function switchAccount() {
+    if (switching) return;
+    setSwitching(true);
+    setSwitchFailed(false);
+    try {
+      const result = await authClient.signOut();
+      if (!result.error) {
+        window.location.replace(signIn);
+        return;
+      }
+    } catch {
+      // Keep the return link available if signing out fails.
+    }
+    setSwitching(false);
+    setSwitchFailed(true);
   }
 
   return (
-    <SectionCard>
-      <EmptyState
-        illustration="invited"
-        title={`You are ${asWhat} for ${result.conferenceName}`}
-        text={
-          onlyReviews
-            ? `${result.organizationName} will email you when a paper is assigned to you. Until then there is nothing you need to do.`
-            : `Open the conference to start. You will be asked to switch on a sign-in code by email, which the people who run a conference need.`
-        }
-      >
-        <ButtonLink kind="main" href={`/c/${result.invitation.conferenceId}`}>
-          Open the conference
-        </ButtonLink>
-      </EmptyState>
-      {result.alsoAccepted.length > 0 ? (
-        <Message tone="good">
-          You had other invitations from {result.organizationName}, which are accepted too:{' '}
-          {result.alsoAccepted.map((other, index) => (
-            <span key={other.id}>
-              {index > 0 ? ', ' : ''}
-              <Link href={`/c/${other.conferenceId}`}>{other.conferenceName}</Link>
-            </span>
-          ))}
-          .
-        </Message>
-      ) : null}
-    </SectionCard>
+    <AccountEntry showContext={false} scene={stage.is === 'accepted' ? 'manuscript' : 'letter'}>
+      {renderAnswer()}
+    </AccountEntry>
+  );
+  function renderAnswer() {
+    if (stage.is === 'working')
+      return (
+        <Panel title="Opening your invitation">
+          <Loading label="Checking your invitation" shape="lines" count={3} />
+        </Panel>
+      );
+
+    if (stage.is === 'sign-in')
+      return (
+        <Panel title="Sign in to accept your invitation">
+          <p>
+            Use the email address that received the invitation. If you’re new here, create an
+            account with that address.
+          </p>
+          <div className={s.identity}>
+            <Glyph name="Messages" size={22} />
+            Signing in accepts this invitation and any others waiting from the same organisation.
+          </div>
+          <div className={s.actions}>
+            <ButtonLink kind="main" href={signIn}>
+              Sign in <Glyph name="Arrow" />
+            </ButtonLink>
+            <ButtonLink kind="quiet" href={`/account/create?next=${next}`}>
+              Create an account
+            </ButtonLink>
+          </div>
+        </Panel>
+      );
+
+    if (stage.is === 'problem') {
+      const known =
+        stage.code && Object.hasOwn(INVITATION_PROBLEMS, stage.code)
+          ? INVITATION_PROBLEMS[stage.code]
+          : undefined;
+      return (
+        <Panel tone="attention" title={known?.title ?? "We couldn't accept this invitation"}>
+          <p>{known?.text ?? stage.text ?? 'Try the link from your invitation email again.'}</p>
+          {switchFailed && <Message tone="danger">We couldn’t sign you out. Try again.</Message>}
+          <div className={s.actions}>
+            {stage.code === 'INVITATION_OTHER_ADDRESS' && (
+              <Button kind="main" busy={switching} onClick={() => void switchAccount()}>
+                Sign out and use another account
+              </Button>
+            )}
+            {!known && (
+              <Button kind="main" onClick={() => window.location.reload()}>
+                Try again
+              </Button>
+            )}
+            <HomeLink />
+          </div>
+        </Panel>
+      );
+    }
+
+    return <Accepted result={stage.result} />;
+  }
+}
+
+// Retry the profile read independently. Acceptance can include other invitations.
+function Accepted({ result }: { result: AcceptInvitationFromLinkResponse }) {
+  const [completed, setCompleted] = useState(false);
+  const profile = useLoad(
+    async () => expectStatus(await api.auth.me(), 200, 'We couldn’t load your profile.'),
+    [],
+  );
+  if (profile.state !== 'ready')
+    return (
+      <Panel label="Invitation accepted" tone="accepted" title={result.conferenceName}>
+        {profile.state === 'failed' ? (
+          <>
+            <Message tone="danger">{profile.problem}</Message>
+            <Button onClick={profile.reload}>Try again</Button>
+            <HomeLink />
+          </>
+        ) : (
+          <Loading label="Loading your profile" shape="lines" count={3} />
+        )}
+      </Panel>
+    );
+  const askName = !completed && isPlaceholderName(profile.data.name, profile.data.email);
+  const { invitation, organizationName, conferenceName, alsoAccepted } = result;
+  const roles = invitation.roles?.length ? invitation.roles : ['REVIEWER'];
+  const asWhat = rolesAsNouns(roles) || 'a member';
+  const conference = `/c/${invitation.conferenceId}`;
+  const reviewer = roles.length === 1 && roles[0] === 'REVIEWER';
+  return (
+    <Panel
+      label="Invitation accepted"
+      tone="accepted"
+      title={
+        askName ? 'Welcome. What should we call you?' : `You are ${asWhat} for ${conferenceName}`
+      }
+    >
+      {askName && (
+        <p>
+          You are now {asWhat} for {conferenceName}.
+        </p>
+      )}
+      <div className={s.identity}>
+        <Glyph name="Messages" size={22} />
+        <div>
+          <strong>{organizationName}</strong>
+          <div>{invitation.email}</div>
+        </div>
+      </div>
+      {askName ? (
+        <FirstVisit onDone={() => setCompleted(true)} />
+      ) : (
+        <>
+          <p>
+            {reviewer
+              ? 'We’ll email you when a paper is assigned. You can find assignments and deadlines in My reviews.'
+              : 'Open the conference to get started. Organisers and chairs need to enable sign-in codes by email.'}
+          </p>
+          <div className={s.actions}>
+            <ButtonLink kind="main" href={conference}>
+              Open the conference <Glyph name="Arrow" />
+            </ButtonLink>
+            {roles.includes('REVIEWER') && (
+              <ButtonLink kind="quiet" href={conference + '/my-reviews'}>
+                My reviews
+              </ButtonLink>
+            )}
+          </div>
+        </>
+      )}
+      {alsoAccepted.length > 0 && (
+        <div className={s.others}>
+          <strong>Also accepted from {organizationName}</strong>
+          {alsoAccepted.map((other) =>
+            askName ? (
+              <span key={other.id}>{other.conferenceName}</span>
+            ) : (
+              <Link key={other.id} href={`/c/${other.conferenceId}`}>
+                {other.conferenceName}
+                <Glyph name="Arrow" />
+              </Link>
+            ),
+          )}
+        </div>
+      )}
+    </Panel>
   );
 }

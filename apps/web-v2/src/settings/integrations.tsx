@@ -10,7 +10,6 @@ import {
   EmptyState,
   Message,
   Modal,
-  SectionCard,
   SidePanel,
   TextField,
   type BadgeTone,
@@ -34,15 +33,21 @@ import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import flow from '@/flow/flow.module.css';
 import work from '@/running/work-list.module.css';
-import { RowAction } from '@/running/work-list';
+import s from './access.module.css';
+import { Glyph } from '@/components/glyph';
+import { RowAction, ListSearch, SummaryCards } from '@/running/work-list';
 import styles from '@/running/running.module.css';
 
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 type Asking =
-  { kind: 'remove' } | { kind: 'takeOver' } | { kind: 'revokeKey'; key: IntegrationKey } | null;
+  | { kind: 'dismiss' }
+  | { kind: 'remove' }
+  | { kind: 'takeOver' }
+  | { kind: 'revokeKey'; key: IntegrationKey }
+  | null;
 
 const STATUS: Record<Integration['status'], { label: string; tone: BadgeTone }> = {
-  ACTIVE: { label: 'Working', tone: 'good' },
+  ACTIVE: { label: 'Active', tone: 'good' },
   SUSPENDED: { label: 'Paused', tone: 'attention' },
   REVOKED: { label: 'Removed', tone: 'neutral' },
 };
@@ -60,25 +65,95 @@ function Permissions({
   chosen: ReadonlyArray<IntegrationScope>;
   onChange: (next: IntegrationScope[]) => void;
 }) {
+  const groups = [
+    { title: 'Papers and authors', prefixes: ['papers', 'authors'] },
+    { title: 'Reviewers and assignments', prefixes: ['reviewers', 'assignments'] },
+    { title: 'Invitations', prefixes: ['invitations'] },
+    { title: 'Reporting and registration', prefixes: ['analytics', 'finance', 'registrations'] },
+  ];
   return (
-    <fieldset className={styles.pick}>
-      <legend className={flow.strong}>{legend}</legend>
-      {offered.map((scope) => (
-        <Choice
-          key={scope}
-          label={SCOPE_WORDS[scope]}
-          checked={chosen.includes(scope)}
-          onChange={(event) =>
-            onChange(
-              (event.target.checked
-                ? withScope(chosen, scope)
-                : withoutScope(chosen, scope)
-              ).filter((item) => offered.includes(item)),
-            )
-          }
-        />
-      ))}
+    <fieldset className={s.permissions}>
+      <legend>{legend}</legend>
+      <div className={s.info}>
+        <strong role="status">
+          {chosen.length} of {offered.length} permissions selected
+        </strong>
+        <p>
+          Required permissions are selected together. Clearing one also clears permissions that
+          depend on it.
+        </p>
+      </div>
+      {groups.map((group) => {
+        const items = offered.filter((scope) =>
+          group.prefixes.some((prefix) => scope.startsWith(prefix + ':')),
+        );
+        return items.length ? (
+          <section key={group.title}>
+            <h4>{group.title}</h4>
+            {items.map((scope) => (
+              <Choice
+                key={scope}
+                label={SCOPE_WORDS[scope]}
+                checked={chosen.includes(scope)}
+                onChange={(event) =>
+                  onChange(
+                    (event.target.checked
+                      ? withScope(chosen, scope)
+                      : withoutScope(chosen, scope)
+                    ).filter((item) => offered.includes(item)),
+                  )
+                }
+              />
+            ))}
+          </section>
+        ) : null;
+      })}
     </fieldset>
+  );
+}
+
+function OneTimeKey({ value, onDone }: { value: string; onDone: () => void }) {
+  const [visible, setVisible] = useState(false);
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'blocked'>('idle');
+  const copyKey = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopy('copied');
+    } catch {
+      setCopy('blocked');
+    }
+  };
+  return (
+    <div className={s.secret}>
+      <strong>Copy the key now. It is shown only this once.</strong>
+      <p>Store it securely before closing. You’ll need a new key if you lose it.</p>
+      <input
+        autoFocus
+        readOnly
+        autoComplete="off"
+        spellCheck={false}
+        type={visible ? 'text' : 'password'}
+        value={value}
+        aria-label="One-time key"
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <div className={flow.row}>
+        <Button kind="main" onClick={() => void copyKey()}>
+          {copy === 'copied' ? 'Copied' : 'Copy the key'}
+        </Button>
+        <Button kind="second" aria-pressed={visible} onClick={() => setVisible(!visible)}>
+          {visible ? 'Hide key' : 'Show key'}
+        </Button>
+      </div>
+      {copy === 'blocked' ? (
+        <p role="alert">
+          Clipboard unavailable. Choose Show key, then select and copy the key manually.
+        </p>
+      ) : null}
+      <Button kind="second" onClick={onDone}>
+        I have saved it
+      </Button>
+    </div>
   );
 }
 
@@ -102,7 +177,9 @@ export function Integrations() {
   const [days, setDays] = useState('30');
   const [keyScopes, setKeyScopes] = useState<IntegrationScope[]>([]);
   const [secret, setSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [filter, setFilter] = useState<Integration['status'] | 'all'>('all');
+  const [search, setSearch] = useState('');
+  const [loadingLog, setLoadingLog] = useState(false);
   const [log, setLog] = useState<
     | {
         id: string;
@@ -133,6 +210,30 @@ export function Integrations() {
   }, [conferenceId]);
 
   const rows = loaded.data ?? [];
+  const groups = [
+    { key: 'all', label: 'All integrations', detail: 'Across this conference', icon: 'Overview' },
+    { key: 'ACTIVE', label: 'Active', detail: 'Enabled connections', icon: 'Decisions' },
+    { key: 'SUSPENDED', label: 'Paused', detail: 'Access on hold', icon: 'Clock' },
+    { key: 'REVOKED', label: 'Removed', detail: 'Access withdrawn', icon: 'Close' },
+  ] as const;
+  const cards = groups.map((group) => ({
+    ...group,
+    count: rows.filter((row) => group.key === 'all' || row.status === group.key).length,
+    active: filter === group.key,
+    select: () => setFilter(group.key),
+  }));
+  const visible = rows.filter(
+    (row) =>
+      (filter === 'all' || filter === row.status) &&
+      [row.name, row.purpose, row.authorizerName].some((text) =>
+        text?.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+  );
+  const reset = () => {
+    setFilter('all');
+    setSearch('');
+  };
+
   const chosen = rows.find((row) => row.id === openId) ?? null;
   const now = new Date();
   const params = chosen ? { conferenceId, integrationId: chosen.id } : null;
@@ -140,6 +241,7 @@ export function Integrations() {
   const run = async (work: () => Promise<Note>, fallback: string) => {
     if (busy) return;
     setProblem(null);
+    setNote(null);
     setBusy(true);
     try {
       setNote(await work());
@@ -153,6 +255,8 @@ export function Integrations() {
 
   const select = (id: string | null) => {
     setOpenId(id);
+    setNote(null);
+    setAsking(null);
     setSecret(null);
     setEditing(null);
     setIssuing(false);
@@ -179,6 +283,7 @@ export function Integrations() {
       setName('');
       setPurpose('');
       setScopes(['papers:read']);
+      reset();
       select(made.id);
       return { tone: 'good', text: `“${made.name}” is added. Make a key to connect it.` };
     }, "We couldn't add the integration. Try again.");
@@ -242,6 +347,7 @@ export function Integrations() {
 
   const issue = (event: FormEvent) => {
     event.preventDefault();
+    if (!canIssue || !label.trim() || !daysOk || !keyScopes.length) return;
     void run(async () => {
       if (!params) return null;
       const made = expectStatus(
@@ -258,14 +364,15 @@ export function Integrations() {
         "We couldn't make the key. Try again.",
       );
       setSecret(made.token);
-      setCopied(false);
+
       setIssuing(false);
       return null;
     }, "We couldn't make the key. Try again.");
   };
 
   const showLog = async () => {
-    if (!params) return;
+    if (!params || loadingLog) return;
+    setLoadingLog(true);
     setProblem(null);
     try {
       const page = expectStatus(
@@ -276,6 +383,8 @@ export function Integrations() {
       setLog(page.data);
     } catch (error) {
       setProblem(problemText(error, "We couldn't load what it has asked for."));
+    } finally {
+      setLoadingLog(false);
     }
   };
 
@@ -287,15 +396,28 @@ export function Integrations() {
         <span className={styles.cell}>
           <span className={flow.strong}>{row.name}</span>
           <span className={flow.small}>
-            {row.scopes.length} {row.scopes.length === 1 ? 'permission' : 'permissions'} ·{' '}
-            {activeKeys(row, now)} working {activeKeys(row, now) === 1 ? 'key' : 'keys'}
+            {row.purpose || `Authorised by ${row.authorizerName ?? 'a former member'}`}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'access',
+      heading: 'Access',
+      cell: (row) => (
+        <span className={styles.cell}>
+          <strong>
+            {row.scopes.length} {row.scopes.length === 1 ? 'permission' : 'permissions'}
+          </strong>
+          <span className={flow.small}>
+            {activeKeys(row, now)} valid {activeKeys(row, now) === 1 ? 'key' : 'keys'}
           </span>
         </span>
       ),
     },
     {
       key: 'status',
-      heading: 'Stands',
+      heading: 'Status',
       cell: (row) => <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>,
     },
     { key: 'action', heading: '', cell: () => <RowAction label="Details" /> },
@@ -305,17 +427,75 @@ export function Integrations() {
   const live = chosen ? chosen.status !== 'REVOKED' : false;
   const canIssue = chosen?.status === 'ACTIVE' && activeKeys(chosen, now) < ACTIVE_KEY_LIMIT;
 
+  if (loaded.state === 'failed' && !secret)
+    return (
+      <Message tone="danger">
+        {loaded.problem} <Button onClick={loaded.reload}>Retry</Button>
+      </Message>
+    );
+  const editingChanged =
+    editing &&
+    chosen &&
+    (editing.length !== chosen.scopes.length ||
+      editing.some((scope) => !chosen.scopes.includes(scope)));
+  const closeSheet = () => {
+    if (busy || loadingLog) return;
+    if (secret) setAsking({ kind: 'dismiss' });
+    else select(null);
+  };
+  const actions = live && !editing && !issuing && !secret;
   return (
-    <>
-      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-
+    <div className={s.workspace}>
+      <SummaryCards cards={cards} loading={loaded.state === 'loading'} />
+      <div className={work.filters + ' ' + s.tools}>
+        <ListSearch
+          label="Search integrations"
+          placeholder="Search bots, owners or purpose"
+          value={search}
+          onChange={setSearch}
+        />
+        <Button
+          kind="main"
+          onClick={() => {
+            select(null);
+            setAdding(true);
+          }}
+        >
+          <Glyph name="Create a conference" />
+          Connect a bot
+        </Button>
+      </div>
       {adding ? (
-        <SectionCard title="Connect a bot">
-          <form className={flow.stack} onSubmit={create}>
+        <SidePanel
+          title="Connect a bot"
+          kicker="New integration"
+          onClose={() => {
+            if (!busy) setAdding(false);
+          }}
+          footer={
+            <>
+              <span>
+                {scopes.length} {scopes.length === 1 ? 'permission' : 'permissions'} selected
+              </span>
+              <Button
+                kind="main"
+                type="submit"
+                form="add-integration"
+                busy={busy}
+                disabled={!name.trim() || !scopes.length}
+              >
+                Add the integration
+              </Button>
+              <Button kind="quiet" disabled={busy} onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+            </>
+          }
+        >
+          <form id="add-integration" className={s.sheet} onSubmit={create}>
             <TextField
               label="Name"
-              hint="What it is, so others recognise it. For example: Programme bot."
+              placeholder="Programme bot"
               required
               maxLength={100}
               value={name}
@@ -334,198 +514,124 @@ export function Integrations() {
               onChange={setScopes}
             />
             {problem ? <Message tone="danger">{problem}</Message> : null}
-            <div className={flow.row}>
-              <Button kind="main" type="submit" busy={busy} disabled={scopes.length === 0}>
-                Add the integration
-              </Button>
-              <Button kind="quiet" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-            </div>
           </form>
-        </SectionCard>
-      ) : (
-        <div>
-          <Button
-            kind="main"
-            onClick={() => {
-              setNote(null);
-              setProblem(null);
-              select(null);
-              setAdding(true);
-            }}
-          >
-            Connect a bot
-          </Button>
-        </div>
-      )}
-
-      <div className={styles.split}>
-        <div className={work.list}>
-          <DataList
-            caption="Integrations"
-            columns={columns}
-            rows={rows}
-            rowKey={(row) => row.id}
-            selectedKey={openId}
-            onSelect={(row) => select(row.id === openId ? null : row.id)}
-            loading={loaded.state === 'loading'}
-            empty={
+        </SidePanel>
+      ) : null}
+      <div className={work.list + ' ' + s.table}>
+        <DataList
+          caption="Integrations"
+          columns={columns}
+          rows={visible}
+          rowKey={(row) => row.id}
+          selectedKey={openId}
+          onSelect={(row) => select(row.id)}
+          loading={loaded.state === 'loading'}
+          empty={
+            rows.length ? (
+              <div className={s.empty}>
+                <strong>No matching integrations</strong>
+                <Button onClick={reset}>Clear filters</Button>
+              </div>
+            ) : (
               <EmptyState
                 illustration="allDone"
                 title="No bot is connected"
-                text="A bot or the phone app reads and updates the conference with an access key you make here."
+                text="Connect a bot or app, choose its permissions and create an access key."
               />
-            }
-          />
-        </div>
-
-        {chosen ? (
-          <SidePanel
-            key={chosen.id}
-            kicker={chosen.purpose ?? undefined}
-            title={chosen.name}
-            onClose={() => select(null)}
-          >
-            <div className={flow.stack}>
-              <div>
-                <Badge tone={STATUS[chosen.status].tone}>{STATUS[chosen.status].label}</Badge>
-              </div>
-              <p className={flow.small}>
-                Runs under the account of {chosen.authorizerName ?? 'someone who has left'}. It
-                works only while that person is an organiser here and signs in with a code.
-              </p>
-
-              {secret ? (
-                <Message tone="attention">
-                  <span className={flow.strong}>Copy the key now. It is shown only this once.</span>
-                  <span className={styles.prose}>{secret}</span>
-                  <span className={flow.row}>
-                    <Button
-                      kind="second"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(secret);
-                        setCopied(true);
-                      }}
-                    >
-                      {copied ? 'Copied' : 'Copy the key'}
-                    </Button>
-                    <Button kind="quiet" onClick={() => setSecret(null)}>
-                      I have saved it
-                    </Button>
-                  </span>
-                </Message>
+            )
+          }
+        />
+      </div>
+      {chosen || secret ? (
+        <SidePanel
+          key={openId}
+          kicker={
+            secret
+              ? 'One-time access key'
+              : editing
+                ? 'Edit permissions'
+                : issuing
+                  ? 'New access key'
+                  : 'Integration details'
+          }
+          title={chosen?.name ?? 'Access key'}
+          onClose={closeSheet}
+          footer={
+            editing ? (
+              <>
+                <Button
+                  kind="main"
+                  busy={busy}
+                  disabled={!editing.length || !editingChanged}
+                  onClick={() => void change({ scopes: editing }, 'The permissions are saved.')}
+                >
+                  Save permissions
+                </Button>
+                <Button
+                  kind="quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(null);
+                    setProblem(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </>
+            ) : issuing ? (
+              <>
+                <Button
+                  kind="main"
+                  form="issue-key"
+                  type="submit"
+                  busy={busy}
+                  disabled={!daysOk || !keyScopes.length || !label.trim() || !canIssue}
+                >
+                  Make the key
+                </Button>
+                <Button
+                  kind="quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    setIssuing(false);
+                    setProblem(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
+          {secret ? (
+            <OneTimeKey
+              value={secret}
+              onDone={() => {
+                setSecret(null);
+                if (!chosen) select(null);
+              }}
+            />
+          ) : chosen ? (
+            <div className={s.sheet} key={editing ? 'edit' : issuing ? 'issue' : 'detail'}>
+              {note && !editing && !issuing ? (
+                <Message tone={note.tone}>{note.text}</Message>
               ) : null}
-
+              {problem && !asking ? <Message tone="danger">{problem}</Message> : null}
               {editing ? (
                 <>
+                  <div className={s.warning}>
+                    Removing access affects existing keys immediately. A key can only use
+                    permissions granted both to it and to this integration.
+                  </div>
                   <Permissions
                     legend="What it may do"
                     offered={INTEGRATION_SCOPES}
                     chosen={editing}
                     onChange={setEditing}
                   />
-                  <p className={flow.small}>
-                    Taking a permission away also takes it from the keys that exist. Adding one does
-                    not add it to them; make a new key for that.
-                  </p>
-                  <div className={flow.row}>
-                    <Button
-                      kind="main"
-                      busy={busy}
-                      disabled={editing.length === 0}
-                      onClick={() => void change({ scopes: editing }, 'The permissions are saved.')}
-                    >
-                      Save permissions
-                    </Button>
-                    <Button kind="quiet" onClick={() => setEditing(null)}>
-                      Cancel
-                    </Button>
-                  </div>
                 </>
-              ) : (
-                <>
-                  <SheetHeading>What it may do</SheetHeading>
-                  <ul className={flow.list}>
-                    {chosen.scopes.map((scope) => (
-                      <li key={scope}>{SCOPE_WORDS[scope]}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {problem && !asking ? <Message tone="danger">{problem}</Message> : null}
-
-              {live && !editing ? (
-                <div className={flow.row}>
-                  <Button kind="second" onClick={() => setEditing(chosen.scopes)}>
-                    Change permissions
-                  </Button>
-                  <Button
-                    kind="second"
-                    busy={busy}
-                    onClick={() =>
-                      void change(
-                        { status: chosen.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' },
-                        chosen.status === 'ACTIVE'
-                          ? 'It is paused. Its keys do not work until you resume it.'
-                          : 'It works again.',
-                      )
-                    }
-                  >
-                    {chosen.status === 'ACTIVE' ? 'Pause' : 'Resume'}
-                  </Button>
-                  <Button kind="quiet" onClick={() => setAsking({ kind: 'takeOver' })}>
-                    Run it under my account
-                  </Button>
-                  <Button kind="quiet" onClick={() => setAsking({ kind: 'remove' })}>
-                    Remove
-                  </Button>
-                </div>
-              ) : null}
-
-              <SheetHeading>Keys</SheetHeading>
-              {chosen.keys.length === 0 ? (
-                <p className={flow.small}>No key has been made yet.</p>
-              ) : (
-                <ul className={styles.lines}>
-                  {chosen.keys.map((key) => {
-                    const state = keyState(key, now);
-                    return (
-                      <li key={key.id} className={styles.line}>
-                        <div className={flow.spread}>
-                          <span>
-                            {key.label}
-                            <span className={styles.load}>
-                              {state === 'active' ? 'Works until' : 'Ran until'}{' '}
-                              {formatDay(key.revokedAt ?? key.expiresAt, timeZone)} ·{' '}
-                              {key.lastUsedAt
-                                ? `last used ${formatDay(key.lastUsedAt, timeZone)}`
-                                : 'never used'}
-                            </span>
-                          </span>
-                          <span className={flow.row}>
-                            <Badge tone={state === 'active' ? 'good' : 'neutral'}>
-                              {KEY_STATE[state]}
-                            </Badge>
-                            {state === 'active' && live ? (
-                              <Button
-                                kind="quiet"
-                                aria-label={`Revoke the key ${key.label}`}
-                                onClick={() => setAsking({ kind: 'revokeKey', key })}
-                              >
-                                Revoke
-                              </Button>
-                            ) : null}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {issuing ? (
-                <form className={flow.stack} onSubmit={issue}>
+              ) : issuing ? (
+                <form className={s.sheet} id="issue-key" onSubmit={issue}>
                   <TextField
                     label="Name of the key"
                     required
@@ -535,7 +641,7 @@ export function Integrations() {
                   />
                   <TextField
                     label="Days it works"
-                    hint="From 1 to 90. After that, make a new key."
+                    hint="Choose 1 to 90 days. You can revoke it earlier."
                     inputMode="numeric"
                     value={days}
                     error={daysOk ? undefined : 'Enter a whole number from 1 to 90.'}
@@ -547,74 +653,205 @@ export function Integrations() {
                     chosen={keyScopes}
                     onChange={setKeyScopes}
                   />
-                  <div className={flow.row}>
-                    <Button
-                      kind="main"
-                      type="submit"
-                      busy={busy}
-                      disabled={!daysOk || keyScopes.length === 0 || !label.trim()}
-                    >
-                      Make the key
-                    </Button>
-                    <Button kind="quiet" onClick={() => setIssuing(false)}>
-                      Cancel
-                    </Button>
-                  </div>
                 </form>
-              ) : live ? (
+              ) : (
                 <>
-                  <div>
-                    <Button
-                      kind="second"
-                      disabled={!canIssue}
-                      onClick={() => {
-                        setProblem(null);
-                        setSecret(null);
-                        setKeyScopes(chosen.scopes.includes('papers:read') ? ['papers:read'] : []);
-                        setIssuing(true);
-                      }}
-                    >
-                      Make a key
-                    </Button>
+                  <div className={s.info} data-muted={chosen.status !== 'ACTIVE'}>
+                    <div className={s.meta}>
+                      <strong>{chosen.authorizerName ?? 'Former organiser'}</strong>
+                      <Badge tone={STATUS[chosen.status].tone}>{STATUS[chosen.status].label}</Badge>
+                    </div>
+                    {chosen.purpose ? <p>{chosen.purpose}</p> : null}
+                    <p>
+                      {!live
+                        ? 'This connection has been removed. Its keys no longer work.'
+                        : chosen.status === 'SUSPENDED'
+                          ? 'Keys cannot be used while this integration is paused.'
+                          : 'Access depends on this account retaining its organiser role and signing in with a code.'}
+                    </p>
                   </div>
-                  {canIssue ? null : (
-                    <p className={flow.small}>
+                  <div className={s.meta}>
+                    <SheetHeading>Access keys</SheetHeading>
+                    {actions ? (
+                      <Button
+                        kind="main"
+                        disabled={!canIssue || busy}
+                        onClick={() => {
+                          setProblem(null);
+                          setLabel('Bot key');
+                          setDays('30');
+                          setKeyScopes(
+                            chosen.scopes.includes('papers:read') ? ['papers:read'] : [],
+                          );
+                          setIssuing(true);
+                        }}
+                      >
+                        Make a key
+                      </Button>
+                    ) : null}
+                  </div>
+                  {live && !canIssue ? (
+                    <p>
                       {chosen.status !== 'ACTIVE'
                         ? 'Resume the integration to make a key.'
-                        : `An integration holds at most ${ACTIVE_KEY_LIMIT} working keys. Revoke one to make another.`}
+                        : `All ${ACTIVE_KEY_LIMIT} key slots are in use. Revoke one before making another.`}
                     </p>
+                  ) : null}
+                  {!chosen.keys.length ? (
+                    <p>No key has been made yet.</p>
+                  ) : (
+                    <ul className={s.keys}>
+                      {chosen.keys.map((key) => {
+                        const state = keyState(key, now);
+                        const usable = state === 'active' && chosen.status === 'ACTIVE';
+                        return (
+                          <li key={key.id}>
+                            <div className={s.meta}>
+                              <strong>{key.label}</strong>
+                              <Badge tone={usable ? 'good' : 'neutral'}>
+                                {state === 'active' && !usable ? 'Inactive' : KEY_STATE[state]}
+                              </Badge>
+                            </div>
+                            <p>
+                              {state === 'active'
+                                ? 'Expires'
+                                : state === 'revoked'
+                                  ? 'Revoked'
+                                  : 'Expired'}{' '}
+                              {formatDay(key.revokedAt ?? key.expiresAt, timeZone)} ·{' '}
+                              {key.lastUsedAt
+                                ? `Last used ${formatDay(key.lastUsedAt, timeZone)}`
+                                : 'Never used'}
+                            </p>
+                            <div className={s.meta}>
+                              <span>
+                                {key.scopes.filter((scope) => chosen.scopes.includes(scope)).length}{' '}
+                                matching permissions
+                              </span>
+                              {state === 'active' && live ? (
+                                <Button
+                                  kind="quiet"
+                                  aria-label={`Revoke the key ${key.label}`}
+                                  onClick={() => setAsking({ kind: 'revokeKey', key })}
+                                >
+                                  Revoke
+                                </Button>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
+                  <div className={s.meta}>
+                    <SheetHeading>Permissions</SheetHeading>
+                    {actions ? (
+                      <Button
+                        kind="second"
+                        disabled={busy}
+                        onClick={() => {
+                          setProblem(null);
+                          setEditing(chosen.scopes);
+                        }}
+                      >
+                        Change permissions
+                      </Button>
+                    ) : null}
+                  </div>
+                  <ul className={s.grants}>
+                    {chosen.scopes.map((scope) => (
+                      <li key={scope}>
+                        <Glyph name="Decisions" size={16} />
+                        {SCOPE_WORDS[scope]}
+                      </li>
+                    ))}
+                  </ul>
+                  <SheetHeading>Recent requests</SheetHeading>
+                  {log === null ? (
+                    <div>
+                      <Button busy={loadingLog} onClick={() => void showLog()}>
+                        Show the last 30 days
+                      </Button>
+                    </div>
+                  ) : !log.length ? (
+                    <p>No requests in the last 30 days.</p>
+                  ) : (
+                    <ul className={s.keys}>
+                      {log.map((entry) => (
+                        <li key={entry.id}>
+                          <div className={s.meta}>
+                            <strong>{entry.route}</strong>
+                            <Badge>{entry.status}</Badge>
+                          </div>
+                          <p>
+                            {formatDay(entry.observedAt, timeZone)}
+                            {entry.resultCount === null ? '' : ` · ${entry.resultCount} rows`}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {actions ? (
+                    <div className={s.manage}>
+                      <SheetHeading>Manage access</SheetHeading>
+                      <div className={flow.row}>
+                        <Button
+                          busy={busy}
+                          onClick={() =>
+                            void change(
+                              { status: chosen.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' },
+                              chosen.status === 'ACTIVE'
+                                ? 'It is paused. Its keys do not work until you resume it.'
+                                : 'It works again.',
+                            )
+                          }
+                        >
+                          {chosen.status === 'ACTIVE' ? 'Pause' : 'Resume'}
+                        </Button>
+                        <Button
+                          disabled={busy}
+                          kind="quiet"
+                          onClick={() => setAsking({ kind: 'takeOver' })}
+                        >
+                          Run it under my account
+                        </Button>
+                        <Button
+                          disabled={busy}
+                          kind="quiet"
+                          onClick={() => setAsking({ kind: 'remove' })}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </>
-              ) : null}
-
-              <SheetHeading>What it has asked for</SheetHeading>
-              {log === null ? (
-                <div>
-                  <Button kind="quiet" onClick={() => void showLog()}>
-                    Show the last 30 days
-                  </Button>
-                </div>
-              ) : log.length === 0 ? (
-                <p className={flow.small}>It has not asked for anything in the last 30 days.</p>
-              ) : (
-                <ul className={styles.lines}>
-                  {log.map((entry) => (
-                    <li key={entry.id} className={styles.line}>
-                      <span className={flow.small}>
-                        {formatDay(entry.observedAt, timeZone)} · {entry.route} · answer{' '}
-                        {entry.status}
-                        {entry.resultCount === null ? '' : ` · ${entry.resultCount} rows`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               )}
             </div>
-          </SidePanel>
-        ) : null}
-      </div>
-
-      {asking && chosen ? (
+          ) : null}
+        </SidePanel>
+      ) : null}
+      {asking?.kind === 'dismiss' ? (
+        <Modal
+          open
+          warning
+          kicker="One-time key"
+          title="Close without saving the key?"
+          onClose={() => setAsking(null)}
+          actions={
+            <>
+              <Button onClick={() => setAsking(null)}>Keep it open</Button>
+              <Button kind="danger" onClick={() => select(null)}>
+                Close and hide key
+              </Button>
+            </>
+          }
+        >
+          <p className={flow.text}>
+            This key will stay active, but you won’t be able to see it again.
+          </p>
+        </Modal>
+      ) : asking && chosen ? (
         <Modal
           open
           warning
@@ -630,14 +867,16 @@ export function Integrations() {
                 ? `Run “${chosen.name}” under your account?`
                 : `Revoke the key “${asking.key.label}”?`
           }
-          onClose={() => setAsking(null)}
+          onClose={() => {
+            if (!busy) setAsking(null);
+          }}
           actions={
             <>
-              <Button kind="second" onClick={() => setAsking(null)}>
+              <Button kind="second" disabled={busy} onClick={() => setAsking(null)}>
                 Cancel
               </Button>
               <Button
-                kind="main"
+                kind="danger"
                 busy={busy}
                 onClick={() =>
                   void (asking.kind === 'remove'
@@ -666,6 +905,6 @@ export function Integrations() {
           {problem ? <Message tone="danger">{problem}</Message> : null}
         </Modal>
       ) : null}
-    </>
+    </div>
   );
 }

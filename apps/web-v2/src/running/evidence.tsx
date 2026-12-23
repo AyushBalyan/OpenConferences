@@ -6,6 +6,7 @@ import { ApiProblem, api, expectStatus, problemText } from '@/lib/browser-api';
 import { recommendationCounts, recommendationLabel, type PaperReview } from '@/lib/decisions';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
+import x from './exceptions.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 
@@ -152,22 +153,29 @@ export function Evidence({
         </span>
         Read the reviews
       </h3>
-      <dl className={styles.sheetFacts}>
+      <div className={x.summary}>
         <div>
-          <dt>Reviews in</dt>
-          <dd>
+          <small>Reviews in</small>
+          <strong>
             {submitted.length} of {reviews.length}
-          </dd>
-          {submitted.length < reviews.length ? (
-            <dd className={flow.small}>A draft may still change.</dd>
-          ) : null}
+          </strong>
         </div>
         <div>
-          <dt>The reviewers recommend</dt>
-          <dd>{counts || 'Nothing yet'}</dd>
-          <dd className={flow.small}>The committee makes the decision.</dd>
+          <small>Shared with authors</small>
+          <strong>{submitted.length - waiting.length}</strong>
         </div>
-      </dl>
+        <div>
+          <small>Awaiting release</small>
+          <strong>{waiting.length}</strong>
+        </div>
+      </div>
+      <div className={x.strip}>
+        <div>
+          <small>The reviewers recommend</small>
+          <strong>{counts || 'Nothing yet'}</strong>
+          <small>Only submitted reviews count. The committee makes the decision.</small>
+        </div>
+      </div>
       <div className={styles.shareLine}>
         <p className={flow.small}>
           {share === null
@@ -199,7 +207,11 @@ export function Evidence({
                   ? `Submitted ${formatDay(review.submittedAt, timeZone)}`
                   : 'Draft, not sent'}
               </Badge>
-              {isShared(review) ? <Badge>Shared with the authors</Badge> : null}
+              {isShared(review) ? (
+                <Badge tone="good">Shared with the authors</Badge>
+              ) : (
+                <Badge>Committee access only</Badge>
+              )}
             </span>
             {review.commentsToAuthors ? (
               <span className={styles.reviewExcerpt}>{review.commentsToAuthors}</span>
@@ -225,13 +237,17 @@ export function Evidence({
                 ) : null}
               </dl>
             ) : null}
-            <div className={styles.reviewPart}>
+            <div className={x.feedback}>
               <h4 className={styles.reviewPartHead}>For the authors</h4>
-              <p className={styles.reviewPartNote}>They read this once the reviews are shared.</p>
+              <p className={styles.reviewPartNote}>
+                {isShared(review)
+                  ? 'The authors can read this feedback.'
+                  : 'The authors can read this after release.'}
+              </p>
               <p className={styles.prose}>{review.commentsToAuthors || 'Nothing written.'}</p>
             </div>
             {review.commentsToChairs ? (
-              <div className={`${styles.reviewPart} ${styles.reviewPartPrivate}`}>
+              <div className={x.feedback} data-private="">
                 <h4 className={styles.reviewPartHead}>For the committee only</h4>
                 <p className={styles.reviewPartNote}>The authors never see this.</p>
                 <p className={styles.prose}>{review.commentsToChairs}</p>
@@ -259,10 +275,12 @@ export function Evidence({
           open
           kicker="This cannot be taken back"
           title="Share the reviews with the authors?"
-          onClose={() => setSharing(false)}
+          onClose={() => {
+            if (!busy) setSharing(false);
+          }}
           actions={
             <>
-              <Button kind="second" onClick={() => setSharing(false)}>
+              <Button kind="second" disabled={busy} onClick={() => setSharing(false)}>
                 Cancel
               </Button>
               <Button
@@ -276,6 +294,18 @@ export function Evidence({
             </>
           }
         >
+          <div className={x.summary}>
+            <div>
+              <small>Newly visible to the authors</small>
+              <strong>
+                {ticked.size} of {waiting.length} available reviews
+              </strong>
+              <small>
+                The corresponding author receives a notice for each review. The decision email is
+                separate.
+              </small>
+            </div>
+          </div>
           <p className={flow.text}>
             The authors will see the comments written for them. They never see who wrote a review,
             or the comments for the committee.
@@ -286,7 +316,7 @@ export function Evidence({
               label={`${review.reviewerName ?? review.reviewerEmail ?? `Reviewer ${index + 1}`}${
                 isShared(review) ? ' (already shared)' : review.submittedAt ? '' : ' (not in yet)'
               }`}
-              disabled={!canBeShared(review)}
+              disabled={busy || !canBeShared(review)}
               checked={isShared(review) || ticked.has(review.id)}
               onChange={(event) => {
                 const next = new Set(ticked);

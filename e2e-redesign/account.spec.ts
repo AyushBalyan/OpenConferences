@@ -82,10 +82,13 @@ test('someone edits their profile, changes their password and switches sign-in c
   await passwordCard.getByRole('button', { name: 'Change password' }).click();
   await expect(passwordCard.getByText('Your password is saved.')).toBeVisible();
 
+  await page.getByRole('link', { name: /View sessions/ }).click();
+  await expect(page).toHaveURL(/#sessions$/);
   // One device, so there is nobody else to sign out.
   const devices = page.locator('section', {
     has: page.getByRole('heading', { name: 'Where you are signed in' }),
   });
+  await expect(devices.getByText(/^Started /)).toBeVisible();
   await expect(devices.getByText('You are signed in on this device only.')).toBeVisible();
   await expect(devices.getByRole('button', { name: 'Sign out everywhere else' })).toBeDisabled();
 
@@ -146,6 +149,7 @@ test('someone who forgot their password chooses a new one from the emailed link'
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
+  await page.goto('/account/sign-in?next=%2Faccount');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
   await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   const asked = new Date(Date.now() - 2000);
@@ -154,8 +158,12 @@ test('someone who forgot their password chooses a new one from the emailed link'
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
   // The link in the email uses the address today's emails use; the app forwards it.
-  await page.goto(await emailedResetLink(email, asked));
+  const resetLink = await emailedResetLink(email, asked);
+  await page.goto(resetLink);
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+  await page.getByLabel('New password').fill('short');
+  await page.getByRole('button', { name: 'Save the new password' }).click();
+  await expect(page.locator('form').getByRole('alert')).toContainText('8 and 128');
   await page.getByLabel('New password').fill(newPassword);
   await page.getByRole('button', { name: 'Save the new password' }).click();
   await expect(page.getByText('Your password is changed.')).toBeVisible();
@@ -166,12 +174,23 @@ test('someone who forgot their password chooses a new one from the emailed link'
   await expect(page.getByText('That email and password do not match.')).toBeVisible();
   await page.getByLabel('Password').fill(newPassword);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile and security' })).toBeVisible();
+
+  await page.goto(resetLink);
+  await page.getByLabel('New password').fill(newPassword);
+  await page.getByRole('button', { name: 'Save the new password' }).click();
+  await expect(page.getByRole('heading', { name: 'This link has expired' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ask for a new link' }).click();
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
 });
 
 test('a reset link that is not complete says so', async ({ page }) => {
   await page.goto('/account/reset-password');
   await expect(page.getByRole('heading', { name: 'This link is not complete' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ask for a new link' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
 test('an author opens Updates from the bell', async ({ page }) => {
@@ -181,7 +200,7 @@ test('an author opens Updates from the bell', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
   await card.getByRole('link', { name: 'Open' }).click();
-  await page.getByRole('link', { name: /^Updates/ }).click();
+  await page.getByTitle('Updates', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Updates', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reviews of my papers' })).toBeVisible();
   // An author has one kind of update, so there are no tabs to choose between.
@@ -205,7 +224,7 @@ test('a chair signs in with an emailed code, sees conference activity, and canno
 
   const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
   await card.getByRole('link', { name: 'Open' }).click();
-  await page.getByRole('link', { name: /^Updates/ }).click();
+  await page.getByTitle('Updates', { exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Conference activity' })).toBeVisible();
   await page.getByRole('tab', { name: 'Reviewer invitations' }).click();
   await expect(page.getByRole('heading', { name: 'Reviewer invitations' })).toBeVisible();

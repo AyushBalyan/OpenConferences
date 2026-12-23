@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { Button, Choice, Message, SectionCard, TextField } from '@/components';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, ButtonLink, Choice, Message, SectionCard, TextField } from '@/components';
 import { authClient, authProblem } from '@/lib/auth';
-import { api, expectStatus, problemText } from '@/lib/browser-api';
+import { useJoinSubmission } from './submission-entry';
 import { isSubmitToken } from '@/lib/submit-link';
 import { safeNext } from '@/shell/nav';
 import { Glyph } from '@/components/glyph';
@@ -13,7 +13,8 @@ import ui from './account-entry.module.css';
 import flow from './flow.module.css';
 
 /** Where a new author's affiliation waits until their first paper is created. */
-export const AFFILIATION_KEY = 'oc:submit:affiliation';
+export const affiliationKey = (email: string) =>
+  `oc:submit:affiliation:${email.trim().toLowerCase()}`;
 
 function useSubmitToken(): string | null {
   const value = useSearchParams().get('submit');
@@ -40,31 +41,22 @@ function useCarried(token: string | null): string {
 function useContinue(token: string | null) {
   const router = useRouter();
   const next = useNext();
+  const join = useJoinSubmission();
   return async (): Promise<string | null> => {
-    if (!token) {
-      router.replace(next ?? '/');
-      return null;
-    }
-    try {
-      const joined = expectStatus(
-        await api.conferences.joinAsAuthor({ body: { token } }),
-        200,
-        "We couldn't open the submission form. Try the submit link again.",
-      );
-      router.replace(`/c/${joined.conferenceId}/submit`);
-      return null;
-    } catch (error) {
-      return problemText(error, "We couldn't open the submission form. Try the submit link again.");
-    }
+    if (token) return join(token);
+    router.replace(next ?? '/');
+    return null;
   };
 }
 
 function PasswordInput({
   create = false,
+  label = 'Password',
   value,
   onChange,
 }: {
   create?: boolean;
+  label?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -72,7 +64,7 @@ function PasswordInput({
   return (
     <div className={ui.secret}>
       <TextField
-        label="Password"
+        label={label}
         type={visible ? 'text' : 'password'}
         required
         value={value}
@@ -105,6 +97,20 @@ function PasswordInput({
   );
 }
 
+function CodeInput({ code, onChange }: { code: string; onChange: (code: string) => void }) {
+  return (
+    <TextField
+      label="Code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      autoFocus
+      required
+      value={code}
+      onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
+    />
+  );
+}
+
 export function CreateAccount() {
   const token = useSubmitToken();
   const proceed = useContinue(token);
@@ -117,6 +123,7 @@ export function CreateAccount() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const query = useCarried(token);
 
   const create = async (event: FormEvent) => {
@@ -142,7 +149,8 @@ export function CreateAccount() {
       setProblem(authProblem(error, "We couldn't create the account. Check the details."));
       return;
     }
-    if (affiliation.trim()) window.sessionStorage.setItem(AFFILIATION_KEY, affiliation.trim());
+    if (affiliation.trim())
+      window.sessionStorage.setItem(affiliationKey(email), affiliation.trim());
     setStep('code');
   };
 
@@ -177,13 +185,22 @@ export function CreateAccount() {
   };
 
   const resend = async () => {
+    if (busy || resending) return;
+    setResending(true);
     setProblem(null);
-    const { error } = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
-      type: 'email-verification',
-    });
-    if (error) setProblem(authProblem(error, "We couldn't send a new code. Try again shortly."));
-    else setNotice('We sent a new code.');
+    setNotice(null);
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'email-verification',
+      });
+      if (error) setProblem(authProblem(error, "We couldn't send a new code. Try again shortly."));
+      else setNotice('We sent a new code.');
+    } catch {
+      setProblem("We couldn't send a new code. Try again shortly.");
+    } finally {
+      setResending(false);
+    }
   };
 
   if (step === 'code') {
@@ -193,28 +210,20 @@ export function CreateAccount() {
           Step 2 of 2
         </p>
         <h1 className={flow.title}>Enter the code we emailed you</h1>
-        <p className={flow.text}>
-          We sent a 6-digit code to {email.trim()}. It works for 10 minutes.
+        <p className={ui.lead}>
+          Enter the 6-digit code sent to <strong>{email.trim()}</strong>. It works for 10 minutes.
         </p>
         <form className={flow.stack} onSubmit={confirm} noValidate>
-          <TextField
-            label="Code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
+          <CodeInput code={code} onChange={setCode} />
           {problem ? <Message tone="danger">{problem}</Message> : null}
           {notice ? <Message tone="good">{notice}</Message> : null}
-          <Button kind="main" type="submit" busy={busy}>
+          <Button kind="main" type="submit" busy={busy} disabled={resending || code.length !== 6}>
             {token ? 'Confirm and start my submission' : 'Confirm'}
           </Button>
         </form>
-        <div className={flow.spread}>
-          <span className={flow.text}>Nothing arrived? Check spam, or</span>
-          <Button kind="quiet" onClick={resend}>
+        <div className={ui.resend}>
+          <span>Check your spam folder or</span>
+          <Button kind="quiet" busy={resending} disabled={busy} onClick={resend}>
             Send a new code
           </Button>
         </div>
@@ -276,6 +285,7 @@ export function SignIn() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const query = useCarried(token);
 
   const sendCode = async (): Promise<boolean> => {
@@ -341,28 +351,28 @@ export function SignIn() {
   };
 
   const resend = async () => {
+    if (busy || resending) return;
+    setResending(true);
     setProblem(null);
     setNotice(null);
-    if (await sendCode()) setNotice('We sent a new code.');
+    try {
+      if (await sendCode()) setNotice('We sent a new code.');
+    } catch {
+      setProblem("We couldn't send a new code. Try again shortly.");
+    } finally {
+      setResending(false);
+    }
   };
 
   if (step === 'code') {
     return (
       <SectionCard>
         <h1 className={flow.title}>Enter the code we emailed you</h1>
-        <p className={flow.text}>
-          We sent a 6-digit code to {email.trim()}. It works for 10 minutes.
+        <p className={ui.lead}>
+          Enter the 6-digit code sent to <strong>{email.trim()}</strong>. It works for 10 minutes.
         </p>
         <form className={flow.stack} onSubmit={confirm} noValidate>
-          <TextField
-            label="Code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
+          <CodeInput code={code} onChange={setCode} />
           <Choice
             label="Don't ask for a code on this device for 30 days"
             checked={trust}
@@ -370,13 +380,13 @@ export function SignIn() {
           />
           {problem ? <Message tone="danger">{problem}</Message> : null}
           {notice ? <Message tone="good">{notice}</Message> : null}
-          <Button kind="main" type="submit" busy={busy} disabled={!code.trim()}>
+          <Button kind="main" type="submit" busy={busy} disabled={resending || code.length !== 6}>
             Sign in <Glyph name="Arrow" />
           </Button>
         </form>
-        <div className={flow.spread}>
-          <span className={flow.text}>Nothing arrived? Check spam, or</span>
-          <Button kind="quiet" onClick={() => void resend()}>
+        <div className={ui.resend}>
+          <span>Check your spam folder or</span>
+          <Button kind="quiet" busy={resending} disabled={busy} onClick={resend}>
             Send a new code
           </Button>
         </div>
@@ -406,7 +416,7 @@ export function SignIn() {
           onChange={(event) => setEmail(event.target.value)}
         />
         <PasswordInput value={password} onChange={setPassword} />
-        <Link className={ui.forgot} href="/account/forgot-password">
+        <Link className={ui.forgot} href={`/account/forgot-password${query}`}>
           Forgot your password?
         </Link>
         {problem ? <Message tone="danger">{problem}</Message> : null}
@@ -422,139 +432,238 @@ export function SignIn() {
   );
 }
 
-/** Asks for a link to choose a new password. The answer is the same whether or not the address has an account. */
+// Reset emails contain only a token. Keep the return destination in this tab for the link's lifetime.
+const RETURN_KEY = 'oc:recovery:return';
+function rememberReturn(query: string) {
+  try {
+    if (query)
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({ query, expires: Date.now() + 3600000 }));
+    else sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* Recovery still works with storage disabled. */
+  }
+}
+
+function readReturn() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) ?? 'null');
+    if (!saved || !(saved.expires > Date.now())) return '';
+    const params = new URLSearchParams(saved.query);
+    const submit = params.get('submit');
+    if (isSubmitToken(submit)) return `?submit=${encodeURIComponent(submit)}`;
+    const next = safeNext(params.get('next'));
+    return next ? `?next=${encodeURIComponent(next)}` : '';
+  } catch {
+    return '';
+  }
+}
+
+function BackToSignIn({ query }: { query: string }) {
+  return (
+    <Link className={ui.back} href={`/account/sign-in${query}`}>
+      <Glyph name="Previous" size={16} /> Back to sign in
+    </Link>
+  );
+}
+
+function StatusHeading({ title, icon }: { title: string; icon: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [title]);
+  return (
+    <>
+      <span className={ui.symbol}>
+        <Glyph name={icon} size={26} />
+      </span>
+      <h1 ref={heading} tabIndex={-1} className={flow.title}>
+        {title}
+      </h1>
+    </>
+  );
+}
+
+/** Always give the same confirmation for registered and unknown addresses. */
 export function ForgotPassword() {
+  const query = useCarried(useSubmitToken());
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setProblem(null);
+    setResent(false);
     setBusy(true);
-    const { error } = await authClient.requestPasswordReset({
-      email: email.trim(),
-      redirectTo: `${window.location.origin}/account/reset-password`,
-    });
-    setBusy(false);
-    if (error?.status === 429) {
-      setProblem(authProblem(error, ''));
-      return;
+    try {
+      const { error } = await authClient.requestPasswordReset({
+        email: email.trim(),
+        redirectTo: `${window.location.origin}/account/reset-password`,
+      });
+      if (error?.status === 429) {
+        setProblem(authProblem(error, ''));
+        return;
+      }
+      if (error && (!error.status || error.status >= 500)) {
+        setProblem("We couldn't request a link. Try again shortly.");
+        return;
+      }
+      rememberReturn(query);
+      setResent(sent);
+      setSent(true);
+    } catch {
+      setProblem("We couldn't request a link. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    setSent(true);
   };
-
-  if (sent) {
-    return (
-      <SectionCard>
-        <h1 className={flow.title}>Check your email</h1>
-        <p className={flow.text}>
-          If {email.trim()} has an account, we have sent it a link to choose a new password. The
-          link works for one hour.
-        </p>
-        <p className={flow.text}>
-          <Link href="/account/sign-in">Back to sign in</Link>
-        </p>
-      </SectionCard>
-    );
-  }
 
   return (
     <SectionCard>
-      <h1 className={flow.title}>Forgot your password?</h1>
-      <p className={flow.text}>Enter your email and we will send a link to choose a new one.</p>
-      <form className={flow.stack} onSubmit={send} noValidate>
-        <TextField
-          label="Email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy} disabled={!email.trim()}>
-          Email me a link
+      {sent ? (
+        <>
+          <StatusHeading icon="Messages" title="Check your email" />
+          <p className={ui.lead}>
+            If there’s an account for <strong>{email.trim()}</strong>, we’ve sent a link to reset
+            your password. It works for one hour.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className={ui.steps}>Step 1 of 2</p>
+          <h1 className={flow.title}>Forgot your password?</h1>
+          <p className={ui.lead}>
+            Enter your account email and we’ll send you a link to choose a new password.
+          </p>
+        </>
+      )}
+      <form className={flow.stack} onSubmit={send}>
+        {!sent && (
+          <TextField
+            label="Email"
+            placeholder="you@example.org"
+            type="email"
+            autoComplete="email"
+            required
+            readOnly={busy}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        )}
+        {problem && <Message tone="danger">{problem}</Message>}
+        {resent && (
+          <Message tone="good">New link requested. Check your inbox and spam folder.</Message>
+        )}
+        <Button kind="main" type="submit" busy={busy}>
+          {sent ? 'Send another link' : 'Email me a link'} <Glyph name="Arrow" />
         </Button>
+        {sent && (
+          <Button
+            kind="quiet"
+            disabled={busy}
+            onClick={() => {
+              setSent(false);
+              setResent(false);
+              setProblem(null);
+            }}
+          >
+            Use a different email
+          </Button>
+        )}
       </form>
-      <p className={flow.text}>
-        Remembered it? <Link href="/account/sign-in">Back to sign in</Link>
-      </p>
+      <BackToSignIn query={query} />
     </SectionCard>
   );
 }
 
-/** Chooses a new password, from the link in the reset email. */
 export function ResetPassword() {
   const router = useRouter();
-  const token = useSearchParams().get('token') ?? '';
+  const params = useSearchParams();
+  const token = params.get('token')?.trim() ?? '';
+  const [expired, setExpired] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    setQuery(readReturn());
+  }, []);
+  const invalid = expired || params.get('error') === 'INVALID_TOKEN';
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    setProblem(null);
-    if (password.length < 8) {
-      setProblem('Choose a password of at least 8 characters.');
+    if (password.length < 8 || password.length > 128) {
+      setProblem('Choose a password between 8 and 128 characters.');
       return;
     }
     setBusy(true);
-    const { error } = await authClient.resetPassword({ newPassword: password, token });
-    if (error) {
+    setProblem(null);
+    try {
+      const { error } = await authClient.resetPassword({ newPassword: password, token });
+      if (error) {
+        if (error.code === 'INVALID_TOKEN') {
+          setExpired(true);
+          setPassword('');
+        } else
+          setProblem(
+            error.status === 429
+              ? authProblem(error, '')
+              : "We couldn't save your password. Try again shortly.",
+          );
+        setBusy(false);
+        return;
+      }
+      const destination = readReturn();
+      rememberReturn('');
+      router.replace(`/account/sign-in${destination}${destination ? '&' : '?'}reset=1`);
+    } catch {
+      setProblem("We couldn't save your password. Check your connection and try again.");
       setBusy(false);
-      setProblem(
-        error.status === 429
-          ? authProblem(error, '')
-          : 'This link has expired or was already used. Ask for a new one.',
-      );
-      return;
     }
-    router.replace('/account/sign-in?reset=1');
   };
 
-  if (!token) {
+  if (!token || invalid) {
     return (
       <SectionCard>
-        <h1 className={flow.title}>This link is not complete</h1>
-        <p className={flow.text}>Open the link from the email again, or ask for a new one.</p>
-        <p className={flow.text}>
-          <Link href="/account/forgot-password">Ask for a new link</Link>
+        <StatusHeading
+          icon="Clock"
+          title={invalid ? 'This link has expired' : 'This link is not complete'}
+        />
+        <p className={ui.lead}>
+          {invalid
+            ? 'This reset link has expired or was already used. Request a fresh link to continue.'
+            : 'Open the full link in your email, or request a new one.'}
         </p>
+        <div className={ui.retry}>
+          <ButtonLink kind="main" href={`/account/forgot-password${query}`}>
+            Ask for a new link <Glyph name="Arrow" />
+          </ButtonLink>
+        </div>
+        <BackToSignIn query={query} />
       </SectionCard>
     );
   }
-
   return (
     <SectionCard>
-      <h1 className={flow.title}>Choose a new password</h1>
-      <p className={flow.text}>
-        You will be signed out on every device and asked to sign in again.
+      <p className={ui.steps} data-confirm="">
+        Step 2 of 2
       </p>
-      <form className={flow.stack} onSubmit={save} noValidate>
-        <TextField
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          required
-          autoFocus
-          hint="At least 8 characters."
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy} disabled={!password}>
-          Save the new password
+      <h1 className={flow.title}>Choose a new password</h1>
+      <p className={ui.lead}>
+        Use at least 8 characters. Changing your password signs you out on every device.
+      </p>
+      <form className={flow.stack} onSubmit={save}>
+        <PasswordInput create label="New password" value={password} onChange={setPassword} />
+        {problem && <Message tone="danger">{problem}</Message>}
+        <Button kind="main" type="submit" busy={busy}>
+          Save the new password <Glyph name="Arrow" />
         </Button>
       </form>
-      {problem ? (
-        <p className={flow.text}>
-          <Link href="/account/forgot-password">Ask for a new link</Link>
-        </p>
-      ) : null}
+      <BackToSignIn query={query} />
     </SectionCard>
   );
 }

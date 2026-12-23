@@ -53,6 +53,7 @@ import { useMe } from '@/shell/session';
 import { SummaryCards, ListSearch, RowAction } from './work-list';
 import work from './work-list.module.css';
 
+import x from './exceptions.module.css';
 import flow from '@/flow/flow.module.css';
 import { Evidence, type ShareState } from './evidence';
 import styles from './running.module.css';
@@ -165,6 +166,12 @@ export function Decisions() {
   const [outcomeFilter, setOutcomeFilter] = useState<Outcome | ''>('');
   const [emailFilter, setEmailFilter] = useState<DeliveryFilter>('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
+  const [targetIds, setTargetIds] = useState<string[]>([]);
+  const [receipt, setReceipt] = useState<{
+    sent: number;
+    errors: { id: string; text: string }[];
+  } | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
 
   const loaded = useLoad(
@@ -247,8 +254,18 @@ export function Decisions() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [atRisk]);
 
-  // While an email is queued, look again every so often.
-  const queued = decisions.some((decision) => emailState(decision, logs) === 'QUEUED');
+  // Keep a successful request out of retries while its new log entry arrives.
+  const rows = decisions.map((decision) => {
+    const current = isCurrent(decision, progress);
+    const observed = emailState(decision, logs);
+    const previous =
+      accepted[decision.id] === undefined ? null : (latestLog(decision, logs ?? [])?.id ?? '');
+    const state: EmailState =
+      accepted[decision.id] === previous && canSend(observed, current) ? 'QUEUED' : observed;
+    return { decision, current, state, sendable: canSend(state, current) };
+  });
+  type Row = (typeof rows)[number];
+  const queued = rows.some((row) => row.state === 'QUEUED');
   const reload = useRef(loaded.reload);
   reload.current = loaded.reload;
   useEffect(() => {
@@ -296,6 +313,7 @@ export function Decisions() {
   const paper = pending.find((row) => row.paperId === openPaper) ?? null;
   const draft = paper ? (drafts[paper.paperId] ?? EMPTY) : EMPTY;
   const drafted = pending.filter((row) => drafts[row.paperId]?.outcome);
+  const batch = drafted.slice(0, 100);
   const write = (row: Progress, change: Partial<DecisionDraft>) =>
     keep({
       ...drafts,
@@ -374,7 +392,7 @@ export function Decisions() {
         await api.review.bulkDecideCurrent({
           params: { conferenceId },
           body: {
-            items: drafted.slice(0, 100).map((row) => ({
+            items: batch.map((row) => ({
               paperId: row.paperId,
               outcome: drafts[row.paperId]!.outcome!,
               rationale: drafts[row.paperId]!.message.trim() || null,
@@ -411,12 +429,6 @@ export function Decisions() {
   };
 
   // ---- Recorded ----
-  const rows = decisions.map((decision) => {
-    const current = isCurrent(decision, progress);
-    const state = emailState(decision, logs);
-    return { decision, current, state, sendable: canSend(state, current) };
-  });
-  type Row = (typeof rows)[number];
   const shownRecorded = rows.filter(
     (row) =>
       (!outcomeFilter || row.decision.outcome === outcomeFilter) &&
@@ -424,6 +436,17 @@ export function Decisions() {
       matches(wanted, row.decision.paperTitle ?? '', row.decision.submissionNumber),
   );
   const unsent = rows.filter((row) => row.sendable);
+  const targets = rows.filter(
+    (row) => targetIds.includes(row.decision.id) && (busy || row.sendable),
+  );
+  const startBatch = (list: Row[]) => {
+    setTargetIds(list.map((row) => row.decision.id));
+    setProblem(null);
+    setConfirming('sendAll');
+  };
+  const retryable = unsent.filter((row) =>
+    receipt?.errors.some((error) => error.id === row.decision.id),
+  );
   const failed = unsent.filter((row) => row.state !== 'NOT_SENT').length;
   const chosen = rows.find((row) => row.decision.id === openDecision) ?? null;
   const nameOf = (userId: string) =>
@@ -432,6 +455,8 @@ export function Decisions() {
   /** Sends one decision, or asks again for an email that failed. */
   const sendOne = async (row: Row) => {
     const log = latestLog(row.decision, logs ?? []);
+    const markAccepted = () =>
+      setAccepted((current) => ({ ...current, [row.decision.id]: log?.id ?? '' }));
     if (log && (row.state === 'FAILED' || row.state === 'BOUNCED')) {
       expectStatus(
         await api.messaging.resendNotification({
@@ -440,9 +465,10 @@ export function Decisions() {
         200,
         "We couldn't send the email again.",
       );
+      markAccepted();
       return;
     }
-    expectStatus(
+    const result = expectStatus(
       await api.review.notifyDecisions({
         params: { conferenceId, roundId: row.decision.roundId },
         body: { paperIds: [row.decision.paperId] },
@@ -450,6 +476,9 @@ export function Decisions() {
       200,
       "We couldn't send the decision.",
     );
+    if (result.notifiedCount !== 1)
+      throw new Error('No new email was confirmed. Check the delivery log.');
+    markAccepted();
   };
 
   const startSend = async (row: Row) => {
@@ -480,11 +509,12 @@ export function Decisions() {
   };
 
   const confirmSend = async () => {
-    if (busy || !chosen || !recipient) return;
+    if (busy || !chosen?.sendable || !recipient) return;
     setProblem(null);
     setBusy(true);
     try {
       await sendOne(chosen);
+      setReceipt(null);
       setConfirming(null);
       done({
         tone: 'good',
@@ -497,33 +527,28 @@ export function Decisions() {
   };
 
   const sendAll = async () => {
-    if (busy || unsent.length === 0) return;
-    setProblem(null);
+    if (busy || !targets.length) return;
     setBusy(true);
-    const failures: string[] = [];
-    for (const [index, row] of unsent.entries()) {
-      setProgressText(`Sending ${index + 1} of ${unsent.length}…`);
+    setProblem(null);
+    setNote(null);
+    const errors: { id: string; text: string }[] = [];
+    for (const [index, row] of targets.entries()) {
+      setProgressText(`Sending ${index + 1} of ${targets.length}…`);
       try {
         await sendOne(row);
       } catch (error) {
-        failures.push(
-          `${row.decision.submissionNumber ?? row.decision.paperTitle ?? 'A paper'}: ${problemText(error, 'not sent')}`,
-        );
+        errors.push({
+          id: row.decision.id,
+          text: `${row.decision.submissionNumber ?? row.decision.paperTitle ?? 'A paper'} · ${problemText(error, 'Check the delivery log before retrying.')}`,
+        });
       }
     }
     setProgressText(null);
     setConfirming(null);
     setBusy(false);
-    done(
-      failures.length > 0
-        ? { tone: 'attention', text: `Not sent: ${failures.join(' ')}` }
-        : {
-            tone: 'good',
-            text: `${unsent.length} decision ${unsent.length === 1 ? 'email is' : 'emails are'} on the way.`,
-          },
-    );
+    setReceipt({ sent: targets.length - errors.length, errors });
+    loaded.reload();
   };
-
   const pendingCard = (key: PendingQueue, icon: string, detail: string) => ({
     icon,
     detail,
@@ -863,20 +888,42 @@ export function Decisions() {
         </>
       ) : (
         <>
-          {unsent.length > 0 ? (
+          {receipt ? (
+            <div className={receipt.errors.length ? x.results : x.strip}>
+              <div role="status">
+                <small>Last email batch</small>
+                <strong>
+                  {receipt.sent} accepted for delivery · {receipt.errors.length} unconfirmed
+                </strong>
+              </div>
+              {retryable.length ? (
+                <Button kind="second" onClick={() => startBatch(retryable)}>
+                  Review and retry {retryable.length}
+                </Button>
+              ) : null}
+              <Button kind="quiet" onClick={() => setReceipt(null)}>
+                Dismiss
+              </Button>
+              {receipt.errors.length ? (
+                <details open>
+                  <summary>Check these decisions</summary>
+                  <ul className={x.batch}>
+                    {receipt.errors.map((error) => (
+                      <li key={error.id}>{error.text}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+          {unsent.length > retryable.length ? (
             <Message tone="attention">
               {unsent.length} {unsent.length === 1 ? 'decision has' : 'decisions have'} not reached
               the authors.{' '}
               {failed > 0
                 ? `${failed} failed or bounced and can be sent again.`
                 : 'Authors cannot see an outcome until its email is sent.'}{' '}
-              <Button
-                kind="quiet"
-                onClick={() => {
-                  setProblem(null);
-                  setConfirming('sendAll');
-                }}
-              >
+              <Button kind="quiet" onClick={() => startBatch(unsent)}>
                 Send all {unsent.length}
               </Button>
             </Message>
@@ -884,7 +931,10 @@ export function Decisions() {
           {logs === null && decisions.length > 0 ? (
             <Message tone="attention">
               We couldn&apos;t read the email log, so nothing is offered for sending: an author must
-              not get the same decision twice. Reload the page to try again.
+              not get the same decision twice.{' '}
+              <Button kind="quiet" onClick={loaded.reload}>
+                Check again
+              </Button>
             </Message>
           ) : null}
 
@@ -1003,7 +1053,7 @@ export function Decisions() {
                               ? 'No message was included.'
                               : 'No message yet. The email would go out without the committee’s reasons.')}
                         </p>
-                        {chosen.current && !chosen.decision.notifiedAt ? (
+                        {chosen.sendable && !chosen.decision.notifiedAt ? (
                           <div>
                             <Button kind="second" onClick={() => setEditing(chosen.decision.id)}>
                               {chosen.decision.rationale ? 'Edit message' : 'Add a message'}
@@ -1087,13 +1137,25 @@ export function Decisions() {
                 Keep editing
               </Button>
               <Button kind="main" busy={busy} onClick={() => void recordAll()}>
-                Record {drafted.length} decisions
+                Record {batch.length} decisions
               </Button>
             </>
           }
         >
-          <ul className={flow.list}>
-            {drafted.map((row) => (
+          <div className={x.summary}>
+            <div>
+              <small>Committee record only</small>
+              <strong>{batch.length} decisions · No emails</strong>
+              {drafted.length > batch.length ? (
+                <small>
+                  {drafted.length - batch.length} remaining drafts will stay in this tab for the
+                  next batch.
+                </small>
+              ) : null}
+            </div>
+          </div>
+          <ul className={x.batch}>
+            {batch.map((row) => (
               <li key={row.paperId}>
                 <span className={flow.strong}>{outcomeLabel(drafts[row.paperId]!.outcome!)}</span>:{' '}
                 {row.paperTitle}
@@ -1157,25 +1219,41 @@ export function Decisions() {
         <Modal
           open
           kicker="The authors will see the outcomes"
-          title={`Send ${unsent.length} ${unsent.length === 1 ? 'decision' : 'decisions'}?`}
+          title={`Send ${targets.length} ${targets.length === 1 ? 'decision' : 'decisions'}?`}
           onClose={() => (busy ? undefined : setConfirming(null))}
           actions={
             <>
               <Button kind="second" disabled={busy} onClick={() => setConfirming(null)}>
                 Cancel
               </Button>
-              <Button kind="main" busy={busy} onClick={() => void sendAll()}>
-                {progressText ?? `Send ${unsent.length}`}
+              <Button
+                kind="main"
+                disabled={!targets.length}
+                busy={busy}
+                onClick={() => void sendAll()}
+              >
+                {progressText ?? `Send ${targets.length}`}
               </Button>
             </>
           }
         >
           <p className={flow.text}>
-            Each email goes to the paper&apos;s corresponding author straight away. After that the
-            message can no longer be changed.
+            The selection covers the whole conference, regardless of filters. New emails go to
+            corresponding authors. Retries use the original email address. Sent messages cannot be
+            edited.
           </p>
-          <ul className={flow.list}>
-            {unsent.map((row) => (
+          <div className={x.alert}>
+            <div>
+              <small>New emails</small>
+              <strong>{targets.filter((row) => row.state === 'NOT_SENT').length}</strong>
+            </div>
+            <div>
+              <small>Retries</small>
+              <strong>{targets.filter((row) => row.state !== 'NOT_SENT').length}</strong>
+            </div>
+          </div>
+          <ul className={x.batch}>
+            {targets.map((row) => (
               <li key={row.decision.id}>
                 <span className={flow.strong}>{outcomeLabel(row.decision.outcome)}</span>:{' '}
                 {row.decision.paperTitle}

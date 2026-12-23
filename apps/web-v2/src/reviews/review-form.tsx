@@ -1,5 +1,6 @@
 'use client';
 
+import { Recovery } from '@/components/recovery';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import {
@@ -174,7 +175,7 @@ export function ReviewForm({
       setSaved('idle');
       setLocked(
         review.canEdit === false
-          ? 'This review can no longer be changed: the paper has a decision, or it is no longer assigned to you.'
+          ? 'This round is closed or you no longer have permission to edit this review.'
           : null,
       );
       setProblem(null);
@@ -189,9 +190,14 @@ export function ReviewForm({
 
   /** Sends what has been typed. Saves follow one another, never overlap. */
   const save = useCallback(async (): Promise<boolean> => {
-    if (saving.current) await saving.current;
+    if (saving.current) return saving.current;
     const toSend = latest.current;
-    if (!toSend || !stored.current || sameAnswers(toSend, stored.current)) return true;
+    if (!toSend || !stored.current) return false;
+    if (sameAnswers(toSend, stored.current)) {
+      setSaved('saved');
+      return true;
+    }
+    setNote(null);
     const run = (async () => {
       setSaved('saving');
       try {
@@ -224,7 +230,7 @@ export function ReviewForm({
           );
         } else if (code === 'REVIEW_PHASE_LOCKED') {
           setSaved('failed');
-          setLocked('This review can no longer be changed: the paper has a decision.');
+          setLocked('This review closed before your changes could be saved.');
         } else {
           setSaved('failed');
           setNote({ tone: 'danger', text: problemText(error, "We couldn't save your review.") });
@@ -240,19 +246,53 @@ export function ReviewForm({
 
   // Saved a moment after the typing stops.
   useEffect(() => {
-    if (!answers || locked || !stored.current || sameAnswers(answers, stored.current)) return;
-    setSaved('unsaved');
+    if (locked || saved !== 'unsaved' || saving.current) return;
     const timer = window.setTimeout(() => void save(), SAVE_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [answers, locked, save]);
+  }, [answers, locked, save, saved]);
 
-  // Leaving with something unsaved asks first.
   useEffect(() => {
-    if (saved !== 'unsaved' && saved !== 'saving' && saved !== 'failed') return;
+    if (saved !== 'failed' || locked) return;
+    const retry = () => void save();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [locked, saved, save]);
+
+  const dirty = ['unsaved', 'saving', 'failed', 'conflict'].includes(saved);
+  useEffect(() => {
+    if (!dirty) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    const checkLink = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        link.target === '_blank' ||
+        link.hasAttribute('download')
+      )
+        return;
+      if (link.pathname === location.pathname && link.search === location.search && link.hash)
+        return;
+      if (!window.confirm('Leave this review? Your unsaved changes will be lost.')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [saved]);
+    document.addEventListener('click', checkLink, true);
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+      document.removeEventListener('click', checkLink, true);
+    };
+  }, [dirty]);
 
   if (!loaded || !answers) {
     if (problem) return <Message tone="danger">{problem}</Message>;
@@ -279,18 +319,15 @@ export function ReviewForm({
   const change = (patch: Partial<Answers>) => {
     const next = { ...answers, ...patch };
     latest.current = next;
+    setSaved(saving.current ? 'saving' : 'unsaved');
     setAnswers(next);
     setNote(null);
   };
 
   const send = async () => {
-    if (sending || readOnly) return;
+    if (sending || readOnly || dirty) return;
     setNote(null);
     setSending(true);
-    if (!(await save())) {
-      setSending(false);
-      return;
-    }
     try {
       expectStatus(
         await api.review.submitAssignmentReview({
@@ -308,10 +345,18 @@ export function ReviewForm({
           : 'Your review is sent. Thank you. You can still change it until the paper is decided.',
       });
     } catch (error) {
-      setNote({
-        tone: 'danger',
-        text: problemText(error, "We couldn't send your review. Check it and try again."),
-      });
+      if (error instanceof ApiProblem && error.code === 'REVIEW_VERSION_CONFLICT') {
+        setLocked(
+          'Another version was saved before you could send. Reload to check it before sending again.',
+        );
+        setSaved('conflict');
+      } else if (error instanceof ApiProblem && error.code === 'REVIEW_PHASE_LOCKED') {
+        setLocked('This round closed before you could send. Your answers are available below.');
+      } else
+        setNote({
+          tone: 'danger',
+          text: problemText(error, "We couldn't send your review. Check it and try again."),
+        });
     }
     setSending(false);
   };
@@ -384,16 +429,53 @@ export function ReviewForm({
         </div>
       </PageHeader>
 
+      {problem ? <Message tone="danger">{problem}</Message> : null}
       {locked ? (
-        <Message tone="attention">
-          {locked}{' '}
-          {saved === 'conflict' ? (
-            <Button kind="quiet" onClick={() => void load()}>
-              Reload the review
+        <Recovery
+          title={saved === 'conflict' ? 'A newer version is available' : 'Read-only review'}
+          tone="attention"
+          icon="Reviews"
+          action={
+            saved === 'conflict' ? (
+              <Button
+                kind="second"
+                onClick={() => {
+                  if (window.confirm('Discard your unsaved edits and load the newest review?'))
+                    void load();
+                }}
+              >
+                Reload the review
+              </Button>
+            ) : null
+          }
+        >
+          {locked} {dirty ? 'Copy any unsaved comments before leaving.' : null}
+        </Recovery>
+      ) : saved === 'failed' ? (
+        <Recovery
+          title="Your edits are still in this tab"
+          tone="attention"
+          action={
+            <Button kind="second" onClick={() => void save()}>
+              Retry save
             </Button>
-          ) : null}
-        </Message>
-      ) : null}
+          }
+        >
+          Keep this tab open. We’ll retry when you reconnect, or you can save again now.
+        </Recovery>
+      ) : submitted && (review.hasPendingEdit || dirty) ? (
+        <Recovery icon="Reviews" title="Private changes" tone="attention">
+          The committee still sees your last submission. Send your changes to replace it.
+        </Recovery>
+      ) : submitted ? (
+        <Recovery icon="Decisions" title="Review submitted" tone="good">
+          You can edit this version while the review is open. Send any changes separately.
+        </Recovery>
+      ) : (
+        <Recovery icon="Reviews" title="Private draft">
+          Your answers save automatically. The committee receives them when you send the review.
+        </Recovery>
+      )}
 
       <div className={styles.columns}>
         <div className={styles.form}>
@@ -408,7 +490,7 @@ export function ReviewForm({
                   max={criterion.max}
                   required={criterion.required}
                   value={answers.scores[criterion.key] ?? null}
-                  disabled={readOnly}
+                  disabled={readOnly || sending}
                   onChange={(value) =>
                     change({ scores: { ...answers.scores, [criterion.key]: value } })
                   }
@@ -418,7 +500,7 @@ export function ReviewForm({
                 <SelectField
                   label={`Your recommendation${definition.recommendation.required ? '' : ' (optional)'}`}
                   value={answers.recommendation ?? ''}
-                  disabled={readOnly}
+                  disabled={readOnly || sending}
                   onChange={(event) =>
                     change({
                       recommendation: (event.target.value || null) as Recommendation | null,
@@ -436,7 +518,7 @@ export function ReviewForm({
                   label={`How sure you are${definition.confidence.required ? '' : ' (optional)'}`}
                   hint={`${definition.confidence.min} is a guess, ${definition.confidence.max} is expert knowledge of the topic.`}
                   value={answers.confidence === null ? '' : String(answers.confidence)}
-                  disabled={readOnly}
+                  disabled={readOnly || sending}
                   onChange={(event) =>
                     change({ confidence: event.target.value ? Number(event.target.value) : null })
                   }
@@ -462,7 +544,7 @@ export function ReviewForm({
                 hint="The authors read this once reviews are shared with them. Your name is not shown."
                 rows={10}
                 maxLength={COMMENT_MAX}
-                readOnly={readOnly}
+                readOnly={readOnly || sending}
                 value={answers.commentsToAuthors}
                 onChange={(event) => change({ commentsToAuthors: event.target.value })}
               />
@@ -472,7 +554,7 @@ export function ReviewForm({
                   hint="Only the people running reviews read this. The authors never see it."
                   rows={5}
                   maxLength={COMMENT_MAX}
-                  readOnly={readOnly}
+                  readOnly={readOnly || sending}
                   value={answers.commentsToChairs}
                   onChange={(event) => change({ commentsToChairs: event.target.value })}
                 />
@@ -539,9 +621,11 @@ export function ReviewForm({
           </ButtonLink>
         </div>
       ) : (
-        <div className={styles.bar}>
+        <div className={styles.bar} data-state={saved}>
           <div className={flow.grow}>
-            {missing.length > 0 ? (
+            {saved === 'failed' ? (
+              <strong role="alert">Save your edits before sending.</strong>
+            ) : missing.length > 0 ? (
               <>
                 <span className={flow.strong}>Before you can send it</span>
                 <ul className={styles.missing}>
@@ -552,11 +636,13 @@ export function ReviewForm({
               </>
             ) : (
               <span className={flow.text}>
-                {nothingNew
-                  ? 'Your review is sent. Change anything above to send a new version.'
-                  : submitted
-                    ? 'Your changes are saved for you only until you send them.'
-                    : 'Everything needed is filled in.'}
+                {dirty
+                  ? 'Waiting for your edits to save…'
+                  : nothingNew
+                    ? 'Your review is sent. Change anything above to send a new version.'
+                    : submitted
+                      ? 'Your changes are saved for you only until you send them.'
+                      : 'Everything needed is filled in.'}
               </span>
             )}
           </div>
@@ -564,14 +650,20 @@ export function ReviewForm({
             <ButtonLink kind="quiet" href={`/c/${conferenceId}/my-reviews`}>
               Back to my reviews
             </ButtonLink>
-            <Button
-              kind="main"
-              busy={sending}
-              disabled={missing.length > 0 || nothingNew}
-              onClick={() => void send()}
-            >
-              {submitted ? 'Send the changes' : 'Send the review'}
-            </Button>
+            {saved === 'failed' ? (
+              <Button kind="main" onClick={() => void save()}>
+                Save again
+              </Button>
+            ) : (
+              <Button
+                kind="main"
+                busy={sending}
+                disabled={dirty || missing.length > 0 || nothingNew}
+                onClick={() => void send()}
+              >
+                {submitted ? 'Send the changes' : 'Send the review'}
+              </Button>
+            )}
           </div>
         </div>
       )}

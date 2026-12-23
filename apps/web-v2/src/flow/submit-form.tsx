@@ -33,8 +33,11 @@ import {
   type Authorship,
   type Paper,
 } from '@/lib/submission';
-import { formatDay } from '@/lib/submit-link';
-import { AFFILIATION_KEY } from './account';
+import { formatDeadline } from '@/lib/submit-link';
+import { useConference } from '@/shell/conference-shell';
+import { useMe } from '@/shell/session';
+import { Glyph } from '@/components/glyph';
+import { affiliationKey } from './account';
 import { uploadPaperPdf } from '@/lib/upload';
 import flow from './flow.module.css';
 
@@ -43,11 +46,6 @@ const CHECK_EVERY_MS = 1500;
 const CHECK_FOR_MS = 90_000;
 
 type Saved = 'idle' | 'saving' | 'saved' | 'failed';
-
-interface ConferenceInfo {
-  name: string;
-  closes: string | null;
-}
 
 function Arrow({ up }: { up: boolean }) {
   return (
@@ -72,9 +70,11 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
   const router = useRouter();
   const paperIdInAddress = useSearchParams().get('paper');
 
-  const [conference, setConference] = useState<ConferenceInfo | null>(null);
+  const conference = useConference();
+  const me = useMe();
+  const closes = formatDeadline(conference.cfpClosesAt, conference.timeZone ?? null);
   const [paper, setPaper] = useState<Paper | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(paperIdInAddress));
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
@@ -114,34 +114,23 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     [params],
   );
 
-  // Load the conference, and the draft named in the address if there is one.
+  // The shell already loaded the conference. A first save only changes the URL.
+  // Fetching that draft again could overwrite edits made during the save.
   useEffect(() => {
+    if (!paperIdInAddress || paperRef.current?.id === paperIdInAddress) return;
     let cancelled = false;
     (async () => {
       try {
-        const result = await api.conferences.get({ params: { id: conferenceId } });
-        if (result.status === 401) {
-          router.replace('/account/sign-in');
+        const draft = await reload(paperIdInAddress);
+        if (cancelled) return;
+        if (draft.status !== 'DRAFT') {
+          router.replace(`/c/${conferenceId}/papers/${draft.id}`);
           return;
         }
-        const found = expectStatus(result, 200, "We couldn't open this conference.");
-        if (cancelled) return;
-        setConference({
-          name: found.name,
-          closes: formatDay(found.cfpClosesAt ?? null, found.timeZone ?? null),
-        });
-        if (paperIdInAddress) {
-          const draft = await reload(paperIdInAddress);
-          if (cancelled) return;
-          if (draft.status !== 'DRAFT') {
-            router.replace(`/c/${conferenceId}/papers/${draft.id}`);
-            return;
-          }
-          setTitle(draft.title);
-          setAbstract(draft.abstract);
-          setKeywords(draft.keywords);
-          setSaved('saved');
-        }
+        setTitle(draft.title);
+        setAbstract(draft.abstract);
+        setKeywords(draft.keywords);
+        setSaved('saved');
       } catch (error) {
         if (!cancelled) setLoadProblem(problemText(error, "We couldn't open the submission form."));
       } finally {
@@ -193,7 +182,8 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               "We couldn't save your draft.",
             );
           } else {
-            const affiliation = window.sessionStorage.getItem(AFFILIATION_KEY) ?? undefined;
+            const affiliation =
+              window.sessionStorage.getItem(affiliationKey(me.email)) ?? undefined;
             result = expectStatus(
               await api.submission.createPaper({
                 params: { conferenceId },
@@ -202,7 +192,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               201,
               "We couldn't save your draft.",
             );
-            window.sessionStorage.removeItem(AFFILIATION_KEY);
+            window.sessionStorage.removeItem(affiliationKey(me.email));
             router.replace(`/c/${conferenceId}/submit?paper=${result.id}`, { scroll: false });
           }
           // Saving returns the paper without its file; keep what is already known.
@@ -232,7 +222,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       saving.current = null;
       return done;
     },
-    [conferenceId, params, router],
+    [conferenceId, me.email, params, router],
   );
 
   // Save a short while after the author stops typing.
@@ -434,13 +424,10 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     <div className={work.page + ' ' + ui.page}>
       <PageHeader
         title="Submit a paper"
-        lead={
-          conference
-            ? `${conference.name}${conference.closes ? ` · Submissions close ${conference.closes}.` : ''}`
-            : undefined
-        }
+        lead={closes ? `${conference.name} · Submissions close ${closes}` : conference.name}
       >
         <span role="status">
+          {saved === 'idle' ? <Badge>New draft</Badge> : null}
           {saved === 'saving' ? <Badge>Saving…</Badge> : null}
           {saved === 'saved' ? (
             dirty ? (
@@ -456,6 +443,17 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       <div className={ui.columns}>
         <div className={ui.form}>
           <SectionCard id="paper-info" title="1. Your paper">
+            <div className={ui.draftNote}>
+              <Glyph name="My papers" size={21} />
+              <div>
+                <strong>{paper ? 'Draft in My papers' : 'Start with a title and abstract'}</strong>
+                <p>
+                  {paper
+                    ? 'Changes save automatically. Only “Submit paper” sends your work to the conference.'
+                    : `We’ll save your draft automatically once both are filled in. You’ll be listed as the corresponding author (${me.email}).`}
+                </p>
+              </div>
+            </div>
             <TextField
               label="Title"
               placeholder="Paper title"

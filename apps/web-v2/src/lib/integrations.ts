@@ -102,19 +102,34 @@ export function activeKeys(integration: Pick<Integration, 'keys'>, now: Date): n
 
 /** A dotted audit action as a sentence start: "role.granted" becomes "Role granted". */
 export function actionInWords(action: string): string {
-  const words = action.replace(/[._]+/g, ' ').trim();
+  const words = action
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/^Api /, 'API ')
+    .replace(/[._]+/g, ' ')
+    .trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : action;
 }
 
-/** The recorded details of an audit entry as short "name: value" lines. */
-export function diffLines(diff: Record<string, unknown> | null): string[] {
-  if (!diff) return [];
-  const show = (value: unknown): string => {
-    if (value === null || value === undefined) return 'nothing';
-    if (typeof value === 'string') return value;
-    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-    const text = JSON.stringify(value);
-    return text.length > 200 ? `${text.slice(0, 200)}…` : text;
+/** Keep nested changes readable, without displaying credential fields. */
+export function auditFields(diff: Record<string, unknown> | null) {
+  const format = (name: string, value: unknown) => {
+    if (/password|secret|authorization|cookie|token|api[_-]?key|private[_-]?key/i.test(name))
+      return '[hidden]';
+    if (typeof value === 'string') return value.replace(/ocbot_v1\.[^\s"']+/g, '[hidden]');
+    return value;
   };
-  return Object.entries(diff).map(([name, value]) => `${name}: ${show(value)}`);
+  return Object.entries(diff ?? {}).map(([name, value]) => {
+    const safe = format(name, value);
+    const text =
+      safe == null
+        ? 'nothing'
+        : typeof safe === 'object'
+          ? JSON.stringify(safe, format, 2)
+          : String(safe);
+    return { name, text };
+  });
+}
+
+export function diffLines(diff: Record<string, unknown> | null) {
+  return auditFields(diff).map(({ name, text }) => `${name}: ${text}`);
 }

@@ -63,3 +63,25 @@ export function safeWebsite(url: string | null): { href: string; label: string }
     return null;
   }
 }
+
+/** Keep the cut-off unambiguous when the author's device is in a different zone. */
+export function formatDeadline(iso: string | null, zone: string | null) {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return null;
+  const format = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+      timeZoneName: 'shortOffset',
+    }).format(date);
+  try {
+    return format(zone ?? 'UTC');
+  } catch {
+    return format('UTC');
+  }
+}

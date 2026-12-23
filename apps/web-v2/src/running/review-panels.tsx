@@ -29,6 +29,7 @@ import {
   type PaperRow,
   type ReviewerRow,
 } from '@/lib/workspace';
+import x from './exceptions.module.css';
 import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 
@@ -366,19 +367,30 @@ function History({
   return (
     <details className={styles.history} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>History of this paper&apos;s reviewers</summary>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      {loaded.state === 'failed' ? (
+        <Message tone="danger">
+          {loaded.problem}{' '}
+          <Button kind="quiet" onClick={loaded.reload}>
+            Try again
+          </Button>
+        </Message>
+      ) : null}
       {loaded.state === 'loading' ? <Loading label="Loading the history" shape="lines" /> : null}
       {loaded.state === 'ready' && open && loaded.data.length === 0 ? (
         <p className={flow.small}>Nothing has happened yet.</p>
       ) : null}
-      <ul className={flow.list}>
+      <ul className={x.history}>
         {(loaded.data ?? []).map((entry) => (
-          <li key={entry.id} className={flow.small}>
-            {formatDay(entry.at, timeZone)}: {entry.reviewerName ?? 'A reviewer'} was{' '}
-            {entry.action === 'DECLINED' ? '' : ''}
-            {HISTORY_WORDS[entry.action] ?? entry.action.toLowerCase()}
-            {entry.actorName && entry.action !== 'DECLINED' ? ` by ${entry.actorName}` : ''}
-            {entry.detail ? ` (${entry.detail})` : ''}
+          <li key={entry.id}>
+            <time dateTime={entry.at}>{formatDay(entry.at, timeZone)}</time>
+            <span>
+              <strong>{entry.reviewerName ?? 'A reviewer'}</strong>
+              {entry.action === 'DECLINED' ? ' ' : ' was '}
+
+              {HISTORY_WORDS[entry.action] ?? entry.action.toLowerCase()}
+              {entry.actorName && entry.action !== 'DECLINED' ? ` by ${entry.actorName}` : ''}
+              {entry.detail ? ` (${entry.detail})` : ''}
+            </span>
           </li>
         ))}
       </ul>
@@ -638,10 +650,12 @@ export function PaperPanel({
         open={sharing}
         kicker="This cannot be undone"
         title="Share the reviews with the authors?"
-        onClose={() => setSharing(false)}
+        onClose={() => {
+          if (!busy) setSharing(false);
+        }}
         actions={
           <>
-            <Button kind="second" onClick={() => setSharing(false)}>
+            <Button kind="second" disabled={busy} onClick={() => setSharing(false)}>
               Not yet
             </Button>
             <Button kind="main" busy={busy} onClick={() => void share()}>
@@ -650,6 +664,13 @@ export function PaperPanel({
           </>
         }
       >
+        <div className={x.summary}>
+          <div>
+            <small>Visible to authors</small>
+            <strong>All submitted reviews</strong>
+            <small>Committee comments stay private. Decisions are sent separately.</small>
+          </div>
+        </div>
         <p className={flow.text}>
           The authors of “{row.paperTitle}” will be able to read every review that has been sent in,
           without the reviewers&apos; names, and are told by email. Reviewers can no longer be

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import type {
   importOutreachRecipientsResponseSchema,
@@ -25,6 +25,7 @@ import {
   type BadgeTone,
   type Column,
   SheetHeading,
+  Loading,
 } from '@/components';
 import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
 import { OUTREACH_FILE_MAX_BYTES, readOutreachList } from '@/lib/outreach-csv';
@@ -34,7 +35,10 @@ import flow from '@/flow/flow.module.css';
 import styles from './running.module.css';
 import work from './work-list.module.css';
 import c from './communications.module.css';
-import { RowAction } from './work-list';
+import { outreachRecipientInputSchema } from '@openconferences/schemas';
+import { Glyph } from '@/components/glyph';
+import s from './mail.module.css';
+import { RowAction, SummaryCards, ListSearch } from './work-list';
 
 type Campaign = z.infer<typeof outreachCampaignSchema>;
 type Recipient = z.infer<typeof outreachRecipientSchema>;
@@ -74,7 +78,7 @@ function asText(html: string): string {
 /** One campaign: its people, its wording, a preview, and sending. Each step can be come back to. */
 function CampaignPanel({
   conferenceId,
-  campaign,
+  campaign: record,
   timeZone,
   onChanged,
   onClose,
@@ -85,11 +89,17 @@ function CampaignPanel({
   onChanged: (note: Note) => void;
   onClose: () => void;
 }) {
+  const [updated, setUpdated] = useState<Campaign | null>(null);
+  const campaign = updated && updated.version > record.version ? updated : record;
+  const [uploadKey, setUploadKey] = useState(0);
+  const [replacement, setReplacement] = useState<File | null>(null);
+  const [exceptions, setExceptions] = useState(false);
   const params = { conferenceId, campaignId: campaign.id };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [imported, setImported] = useState<Imported | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmedVersion, setConfirmedVersion] = useState<number | null>(null);
+  const confirming = confirmedVersion === campaign.version;
   const [sure, setSure] = useState(false);
   const editable = campaign.status === 'DRAFT' || campaign.status === 'READY';
   const sendable =
@@ -121,13 +131,20 @@ function CampaignPanel({
     let sender: Sender | null = null;
     if (campaign.templateId && campaign.recipientCount > 0) {
       const [shown, from] = await Promise.all([
-        api.outreach.previewCampaign({ params, query: {} }),
-        api.outreach.getSender({ params: { conferenceId } }),
+        api.outreach.previewCampaign({ params, query: {} }).catch(() => null),
+        api.outreach.getSender({ params: { conferenceId } }).catch(() => null),
       ]);
-      preview = shown.status === 200 ? shown.body : null;
-      sender = from.status === 200 ? from.body : null;
+      preview = shown?.status === 200 ? shown.body : null;
+      sender = from?.status === 200 ? from.body : null;
     }
-    return { people, templates, preview, sender };
+    return {
+      people,
+      templates,
+      preview,
+      sender,
+      version: campaign.version,
+      status: campaign.status,
+    };
   }, [conferenceId, campaign.id, campaign.version, campaign.status]);
 
   const run = async (work: () => Promise<Note>, fallback: string) => {
@@ -142,7 +159,10 @@ function CampaignPanel({
     setBusy(false);
   };
 
-  const upload = (file: File) => {
+  const upload = (file: File, confirmed = false) => {
+    if (busy) return;
+    setUploadKey((n) => n + 1);
+    setProblem(null);
     if (!/\.csv$/i.test(file.name)) {
       setProblem(
         'Choose a CSV file. From a spreadsheet, use "Save as" or "Download as" CSV first.',
@@ -153,10 +173,24 @@ function CampaignPanel({
       setProblem('That file is larger than 2 MB. Split the list into smaller files.');
       return;
     }
+    if (campaign.recipientCount && !confirmed) {
+      setReplacement(file);
+      return;
+    }
+    setReplacement(null);
     void run(async () => {
       const read = readOutreachList(await file.text());
       if ('problem' in read) {
         setProblem(read.problem);
+        return null;
+      }
+      if (
+        campaign.recipientCount &&
+        !read.rows.some((row) => outreachRecipientInputSchema.safeParse(row).success)
+      ) {
+        setProblem(
+          'No valid recipients found. Your existing list is unchanged. Check all four columns and try again.',
+        );
         return null;
       }
       const answer = expectStatus(
@@ -165,11 +199,12 @@ function CampaignPanel({
         "We couldn't read the list. Check the file and try again.",
       );
       setImported(answer);
+      setUpdated(answer.campaign);
       return {
         tone: answer.importedCount > 0 ? 'good' : 'attention',
         text: `${answer.importedCount} ${answer.importedCount === 1 ? 'person is' : 'people are'} on the list.${
           answer.invalidRows.length > 0
-            ? ` ${answer.invalidRows.length} ${answer.invalidRows.length === 1 ? 'row was' : 'rows were'} left out; see why in the campaign.`
+            ? ` ${answer.invalidRows.length} ${answer.invalidRows.length === 1 ? 'row was' : 'rows were'} left out.`
             : ''
         }`,
       };
@@ -178,11 +213,12 @@ function CampaignPanel({
 
   const choose = (templateId: string) =>
     run(async () => {
-      expectStatus(
+      const selected = expectStatus(
         await api.outreach.selectTemplate({ params, body: { templateId } }),
         200,
         "We couldn't set the wording. Try again.",
       );
+      setUpdated(selected);
       return null;
     }, "We couldn't set the wording. Try again.");
 
@@ -196,184 +232,294 @@ function CampaignPanel({
         200,
         "We couldn't start sending. Reload and try again.",
       );
-      setConfirming(false);
+      setUpdated(answer.campaign);
+      setConfirmedVersion(null);
       return {
         tone: 'good',
-        text: `“${campaign.name}” is being sent to ${answer.campaign.recipientCount} ${answer.campaign.recipientCount === 1 ? 'person' : 'people'}. Its progress is shown in the list.`,
+        text: logOnly
+          ? `“${campaign.name}” is queued for logging. No emails will be delivered.`
+          : `“${campaign.name}” is being sent to ${answer.campaign.recipientCount} ${answer.campaign.recipientCount === 1 ? 'person' : 'people'}. Its progress is shown in the list.`,
       };
     }, "We couldn't start sending. Reload and try again.");
 
-  const people = loaded.data?.people ?? [];
+  const current =
+    loaded.data?.version === campaign.version && loaded.data.status === campaign.status
+      ? loaded.data
+      : null;
+  const people = current?.people ?? [];
   const templates = loaded.data?.templates ?? [];
-  const preview = loaded.data?.preview ?? null;
-  const sender = loaded.data?.sender ?? null;
-  // The wording that matches the kind of campaign is offered first.
+  const preview = current?.preview;
+  const sender = current?.sender;
   const suggested = templates.find((item) => item.key === TEMPLATE_FOR[campaign.type]);
-
+  const logOnly = sender?.provider === 'log' || sender?.configured === false;
+  const canConfirm = sendable && !!preview && !!sender && people.length === campaign.recipientCount;
+  const attention = people.filter((p) =>
+    ['SKIPPED', 'FAILED', 'BOUNCED', 'COMPLAINED', 'SUPPRESSED'].includes(p.status),
+  );
+  const count = campaign.recipientCount;
+  const recipients = `${count} ${count === 1 ? 'person' : 'people'}`;
+  const failed = campaign.status === 'FAILED';
+  const remaining = Math.max(
+    0,
+    count - campaign.sentCount - campaign.failedCount - campaign.skippedCount,
+  );
   return (
     <SidePanel
       kicker={TYPES.find((type) => type.key === campaign.type)?.label}
       title={campaign.name}
       onClose={onClose}
+      footer={
+        sendable ? (
+          <>
+            <span>
+              {recipients} · {canConfirm ? 'Review before sending' : 'Waiting for preview'}
+            </span>
+            <Button
+              kind="main"
+              disabled={busy || !canConfirm}
+              onClick={() => {
+                setProblem(null);
+                setSure(false);
+                setConfirmedVersion(campaign.version);
+              }}
+            >
+              {failed ? 'Try sending again' : 'Send the campaign'}
+            </Button>
+          </>
+        ) : undefined
+      }
     >
-      <div className={flow.stack}>
-        <div className={flow.row}>
-          <Badge tone={STATUS[campaign.status].tone}>{STATUS[campaign.status].label}</Badge>
-          {campaign.sentAt ? <Badge>Sent {formatDay(campaign.sentAt, timeZone)}</Badge> : null}
-        </div>
-        {campaign.status !== 'DRAFT' && campaign.status !== 'READY' ? (
-          <p className={flow.small}>
-            {campaign.sentCount} sent, {campaign.failedCount} failed, {campaign.skippedCount} left
-            out because the address does not accept email.
-          </p>
-        ) : null}
-        {problem && !confirming ? <Message tone="danger">{problem}</Message> : null}
-        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-
-        <SheetHeading>1. The people</SheetHeading>
-        <p className={flow.small}>
-          {campaign.recipientCount === 0
-            ? 'Nobody is on the list yet.'
-            : `${campaign.recipientCount} ${campaign.recipientCount === 1 ? 'person is' : 'people are'} on the list.`}
-        </p>
-        {editable ? (
-          <>
-            <FileDrop
-              label={
-                campaign.recipientCount > 0
-                  ? 'Replace the list with another CSV file'
-                  : 'Choose a CSV file'
-              }
-              hint="Four columns, with their names in the first row: name, email, topic and paper. Up to 500 people and 2 MB."
-              accept=".csv,text/csv"
-              onFile={upload}
-            />
-            {imported && imported.invalidRows.length > 0 ? (
-              <Message tone="attention">
-                Left out of the list:
-                <ul className={flow.list}>
-                  {imported.invalidRows.slice(0, 20).map((row) => (
-                    <li key={`${row.rowNumber}-${row.reason}`}>
-                      Row {row.rowNumber}
-                      {row.email ? ` (${row.email})` : ''}: {row.reason}.
-                    </li>
-                  ))}
-                </ul>
-                {imported.invalidRows.length > 20
-                  ? `And ${imported.invalidRows.length - 20} more.`
-                  : null}
-              </Message>
-            ) : null}
-          </>
-        ) : null}
-        {people.length > 0 ? (
-          <details className={styles.history}>
-            <summary>Show the list</summary>
-            <ul className={styles.lines}>
-              {people.map((person) => (
-                <li key={person.id} className={styles.line}>
-                  <span className={flow.small}>
-                    {person.name} · {person.email} · {person.topic}
-                    {person.status === 'PENDING'
-                      ? ''
-                      : ` · ${person.status.charAt(0)}${person.status.slice(1).toLowerCase()}`}
-                    {person.error ? ` (${person.error})` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
-
-        <SheetHeading>2. The wording</SheetHeading>
-        {editable ? (
-          <fieldset className={styles.pick}>
-            <legend className={flow.small}>
-              Each email is filled in with the person&apos;s name, topic and paper.
-            </legend>
-            {templates.map((template) => (
-              <Choice
-                key={template.id}
-                type="radio"
-                name={`wording-${campaign.id}`}
-                label={`${template.name}${template.id === suggested?.id ? ' (fits this kind of campaign)' : ''}`}
-                checked={campaign.templateId === template.id}
-                disabled={busy}
-                onChange={() => void choose(template.id)}
-              />
-            ))}
-          </fieldset>
-        ) : (
-          <p className={flow.small}>{campaign.templateName ?? 'No wording was chosen.'}</p>
-        )}
-
-        {preview ? (
-          <>
-            <SheetHeading>3. How it reads</SheetHeading>
-            <p className={flow.small}>
-              As {preview.recipientName ?? 'the first person'} will get it, from {preview.fromName}{' '}
-              ({preview.fromEmail}). Replies go to {preview.replyToEmail}.
+      <div className={s.sheet}>
+        <div className={s.delivery} data-alert={failed || campaign.status === 'PARTIAL'}>
+          <div className={s.toolbar}>
+            <strong>
+              {count} {count === 1 ? 'recipient' : 'recipients'}
+            </strong>
+            <Badge tone={STATUS[campaign.status].tone}>{STATUS[campaign.status].label}</Badge>
+          </div>
+          {editable ? (
+            <p>
+              {!count
+                ? 'Nobody is on the list yet.'
+                : !campaign.templateId
+                  ? 'Choose the wording to preview this campaign.'
+                  : 'Check the list and preview before sending.'}
             </p>
-            <span className={flow.strong}>{preview.subject}</span>
-            <p className={styles.prose}>{asText(preview.bodyHtml)}</p>
-          </>
+          ) : (
+            <>
+              <div className={s.totals}>
+                {[
+                  [campaign.sentCount, 'Sent'],
+                  [campaign.failedCount, 'Failed'],
+                  [campaign.skippedCount, 'Skipped'],
+                  [remaining, 'Pending'],
+                ].map(([n, label]) => (
+                  <div key={label}>
+                    <b>{n}</b>
+                    {label}
+                  </div>
+                ))}
+              </div>
+              {campaign.sentAt ? <p>Sent {formatDay(campaign.sentAt, timeZone)}</p> : null}
+              {campaign.status === 'PARTIAL' ? (
+                <p>
+                  Some recipients missed this email. Check the list below before following up.
+                  Sending again to everyone could create duplicates.
+                </p>
+              ) : failed ? (
+                <p>Check the failed addresses and sender details before trying again.</p>
+              ) : null}
+            </>
+          )}
+        </div>
+        {problem && !confirming ? <Message tone="danger">{problem}</Message> : null}
+        {loaded.state === 'failed' ? (
+          <Message tone="danger">
+            {loaded.problem} <Button onClick={loaded.reload}>Retry</Button>
+          </Message>
+        ) : !current ? (
+          <Loading label="Refreshing campaign" shape="lines" />
         ) : null}
-
-        {sendable ? (
-          <>
-            <SheetHeading>4. Send</SheetHeading>
-            {sender && !sender.configured ? (
-              <Message tone="attention">
-                No mail service is set up for outreach on this installation, so the emails are
-                written to the log and not delivered.
-              </Message>
-            ) : null}
-            <div>
-              <Button
-                kind="main"
-                onClick={() => {
-                  setProblem(null);
-                  setSure(false);
-                  setConfirming(true);
-                }}
+        <div className={s.step}>
+          <SheetHeading>{editable ? '1. Recipients' : 'Recipient details'}</SheetHeading>
+          {editable ? (
+            <>
+              <fieldset className={s.drop} disabled={busy}>
+                <FileDrop
+                  key={uploadKey}
+                  label={count ? 'Replace the list with another CSV file' : 'Choose a CSV file'}
+                  hint="Include name, email, topic and paper. Up to 500 people and 2 MB."
+                  accept=".csv,text/csv"
+                  onFile={upload}
+                />
+              </fieldset>
+              <a
+                className={s.download}
+                href="data:text/csv;charset=utf-8,name%2Cemail%2Ctopic%2Cpaper%0D%0A"
+                download="outreach-recipients.csv"
               >
-                {campaign.status === 'FAILED' ? 'Try sending again' : 'Send the campaign'}
-              </Button>
+                Download CSV template
+              </a>
+              {imported?.invalidRows.length ? (
+                <div className={s.invalid} role="status">
+                  <strong>
+                    {imported.invalidRows.length}{' '}
+                    {imported.invalidRows.length === 1 ? 'row excluded' : 'rows excluded'}
+                    {imported.duplicateCount
+                      ? ` · ${imported.duplicateCount} duplicate addresses`
+                      : ''}
+                  </strong>
+                  <p>Correct these rows and upload the full list again.</p>
+                  <ul>
+                    {imported.invalidRows.map((row) => (
+                      <li key={row.rowNumber}>
+                        <b>Row {row.rowNumber}</b> {row.email || row.name} · {row.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+          {people.length ? (
+            <details className={s.people} open={!editable && attention.length > 0}>
+              <summary>Show the list · {people.length}</summary>
+              {attention.length ? (
+                <Choice
+                  label={`Only show issues (${attention.length})`}
+                  checked={exceptions}
+                  onChange={(event) => setExceptions(event.target.checked)}
+                />
+              ) : null}
+              <ul>
+                {(exceptions && attention.length ? attention : people).map((person) => (
+                  <li key={person.id}>
+                    <div className={s.toolbar}>
+                      <strong>{person.name}</strong>
+                      <Badge>
+                        {person.status.charAt(0)}
+                        {person.status.slice(1).toLowerCase()}
+                      </Badge>
+                    </div>
+                    <p>
+                      {person.email} · {person.topic}
+                    </p>
+                    <p>{person.paper}</p>
+                    {person.error ? <p className={s.reason}>{person.error}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+        <div className={s.step}>
+          <SheetHeading>{editable ? '2. The wording' : 'Campaign wording'}</SheetHeading>
+          {editable ? (
+            <fieldset className={s.options}>
+              <legend>Each email uses the recipient’s name, topic and paper.</legend>
+              {templates.map((template) => (
+                <Choice
+                  key={template.id}
+                  type="radio"
+                  name={`wording-${campaign.id}`}
+                  label={`${template.name}${template.id === suggested?.id ? ' (fits this kind of campaign)' : ''}`}
+                  checked={campaign.templateId === template.id}
+                  disabled={busy}
+                  onChange={() => void choose(template.id)}
+                />
+              ))}
+            </fieldset>
+          ) : (
+            <p>{campaign.templateName ?? 'No wording selected'}</p>
+          )}
+        </div>
+        {preview ? (
+          <div className={s.step}>
+            <SheetHeading>{editable ? '3. How it reads' : 'Sample email'}</SheetHeading>
+            <div className={s.sample}>
+              <p>As {preview.recipientName ?? 'the first person'} will get it</p>
+              <h3>{preview.subject}</h3>
+              <p>
+                From {preview.fromName} ({preview.fromEmail})
+              </p>
+              <p>Replies go to {preview.replyToEmail}</p>
+              <div className={s.body}>{asText(preview.bodyHtml)}</div>
             </div>
-          </>
-        ) : editable ? (
-          <p className={flow.small}>
-            Add the people and choose the wording. Then you can read the email and send it.
-          </p>
+          </div>
+        ) : null}
+        {sendable && current && !canConfirm ? (
+          <Message tone="attention">
+            We couldn’t verify the recipient list, sender or preview.{' '}
+            <Button onClick={loaded.reload}>Retry preview</Button>
+          </Message>
+        ) : null}
+        {sendable && logOnly ? (
+          <Message tone="attention">
+            This installation logs outreach emails without delivering them.
+          </Message>
         ) : null}
       </div>
-
-      {confirming ? (
+      {replacement ? (
         <Modal
           open
           warning
-          kicker="This cannot be taken back"
-          title={`Send “${campaign.name}” to ${campaign.recipientCount} ${campaign.recipientCount === 1 ? 'person' : 'people'}?`}
-          onClose={() => setConfirming(false)}
+          title="Replace the recipient list?"
+          kicker={recipients}
+          onClose={() => setReplacement(null)}
           actions={
             <>
-              <Button kind="second" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
-              <Button kind="main" busy={busy} disabled={!sure} onClick={() => void send()}>
-                Send to {campaign.recipientCount}
+              <Button onClick={() => setReplacement(null)}>Keep current list</Button>
+              <Button kind="main" onClick={() => upload(replacement, true)}>
+                Replace list
               </Button>
             </>
           }
         >
           <p className={flow.text}>
-            These people have not asked to hear from the conference. Send only to people you have a
-            reason to write to.
+            Only valid rows in “{replacement.name}” will be kept. Include everyone you want to reach
+            in this file.
+          </p>
+        </Modal>
+      ) : null}
+      {confirming && canConfirm && preview ? (
+        <Modal
+          open
+          warning
+          kicker="This cannot be taken back"
+          title={`Send “${campaign.name}” to ${recipients}?`}
+          onClose={() => {
+            if (!busy) setConfirmedVersion(null);
+          }}
+          actions={
+            <>
+              <Button kind="second" disabled={busy} onClick={() => setConfirmedVersion(null)}>
+                Cancel
+              </Button>
+              <Button kind="main" busy={busy} disabled={!sure} onClick={() => void send()}>
+                Send to {count}
+              </Button>
+            </>
+          }
+        >
+          <div className={s.sample}>
+            <b>Sample subject</b>
+            <h3>{preview.subject}</h3>
+            <p>
+              From {preview.fromName} ({preview.fromEmail})
+            </p>
+            <p>Replies go to {preview.replyToEmail}</p>
+            {imported?.invalidRows.length ? (
+              <p>Excluded rows · {imported.invalidRows.length}</p>
+            ) : null}
+            {logOnly ? <p>Log only. No email will be delivered.</p> : null}
+          </div>
+          <p className={flow.text}>
+            Send only to people you have a reason to contact about this conference.
           </p>
           <Choice
-            label={`I have checked the list and the wording, and want this sent to ${campaign.recipientCount} ${campaign.recipientCount === 1 ? 'person' : 'people'}`}
+            label={`I have checked the list and the wording, and want this sent to ${recipients}`}
             checked={sure}
-            onChange={(event) => setSure(event.target.checked)}
+            onChange={(e) => setSure(e.target.checked)}
           />
           {problem ? <Message tone="danger">{problem}</Message> : null}
         </Modal>
@@ -394,6 +540,8 @@ export function Outreach({
   openId: string | null;
   onOpen: (id: string | null) => void;
 }) {
+  const [filter, setFilter] = useState('All campaigns');
+  const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<Campaign['type']>('PAPER_SUBMISSION_INVITATION');
@@ -425,6 +573,52 @@ export function Outreach({
   const rows = loaded.data ?? [];
   const chosen = rows.find((row) => row.id === openId) ?? null;
 
+  const sending = rows.some((row) => row.status === 'SENDING');
+  const reload = loaded.reload;
+  useEffect(() => {
+    if (!sending) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) reload();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [sending, reload]);
+  const groups: { label: string; icon: string; detail: string; statuses: Campaign['status'][] }[] =
+    [
+      { label: 'All campaigns', icon: 'Messages', detail: 'Across this conference', statuses: [] },
+      {
+        label: 'In preparation',
+        icon: 'My reviews',
+        detail: 'Drafts and ready to send',
+        statuses: ['DRAFT', 'READY'],
+      },
+      {
+        label: 'Sending and sent',
+        icon: 'Decisions',
+        detail: 'In progress or complete',
+        statuses: ['SENDING', 'SENT'],
+      },
+      {
+        label: 'Needs attention',
+        icon: 'Clock',
+        detail: 'Partial or failed sends',
+        statuses: ['FAILED', 'PARTIAL'],
+      },
+    ];
+  const matches = (row: Campaign, group: (typeof groups)[number]) =>
+    !group.statuses.length || group.statuses.includes(row.status);
+  const cards = groups.map((group) => ({
+    ...group,
+    count: rows.filter((row) => matches(row, group)).length,
+    active: filter === group.label,
+    select: () => {
+      setFilter(group.label);
+      onOpen(null);
+    },
+  }));
+  const active = groups.find((group) => group.label === filter)!;
+  const visible = rows.filter(
+    (row) => matches(row, active) && row.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -439,6 +633,8 @@ export function Outreach({
         201,
         "We couldn't start the campaign. Try again.",
       );
+      setFilter('All campaigns');
+      setSearch('');
       setAdding(false);
       setName('');
       setNote({ tone: 'good', text: `“${made.name}” is started. Add the people next.` });
@@ -472,7 +668,7 @@ export function Outreach({
           {row.recipientCount}
           {row.status === 'DRAFT' || row.status === 'READY'
             ? ''
-            : `, ${row.sentCount} sent, ${row.failedCount} failed`}
+            : `, ${row.sentCount} sent, ${row.failedCount} failed, ${row.skippedCount} skipped`}
         </span>
       ),
     },
@@ -488,9 +684,19 @@ export function Outreach({
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
       {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      {loaded.state !== 'failed' ? (
+        <SummaryCards cards={cards} loading={loaded.state === 'loading'} />
+      ) : null}
       {adding ? (
         <SidePanel title="Start a campaign" onClose={() => setAdding(false)}>
           <form className={flow.stack} onSubmit={(event) => void create(event)}>
+            <div className={s.delivery}>
+              <strong>Prepare your campaign</strong>
+              <p>
+                Start a draft, add recipients from a CSV file and review a personalised email before
+                sending.
+              </p>
+            </div>
             <TextField
               label="Name"
               hint="For yourselves. The people you write to do not see it."
@@ -522,7 +728,8 @@ export function Outreach({
           </form>
         </SidePanel>
       ) : (
-        <div>
+        <div className={work.filters + ' ' + c.tools}>
+          <ListSearch label="Search campaigns" value={search} onChange={setSearch} />
           <Button
             kind="main"
             onClick={() => {
@@ -532,7 +739,7 @@ export function Outreach({
               setAdding(true);
             }}
           >
-            Start a campaign
+            <Glyph name="Create a conference" /> Start a campaign
           </Button>
         </div>
       )}
@@ -542,17 +749,33 @@ export function Outreach({
           <DataList
             caption="Outreach campaigns"
             columns={columns}
-            rows={rows}
+            rows={visible}
             rowKey={(row) => row.id}
             selectedKey={openId}
             onSelect={(row) => onOpen(row.id === openId ? null : row.id)}
             loading={loaded.state === 'loading'}
             empty={
-              <EmptyState
-                illustration="allDone"
-                title="No campaign yet"
-                text="A campaign sends one email to a list of people outside the conference, such as an invitation to submit."
-              />
+              rows.length ? (
+                <div className={s.empty}>
+                  No campaigns match these filters.{' '}
+                  <Button
+                    onClick={() => {
+                      setFilter('All campaigns');
+                      setSearch('');
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              ) : loaded.state === 'failed' ? (
+                <Button onClick={loaded.reload}>Retry</Button>
+              ) : (
+                <EmptyState
+                  illustration="allDone"
+                  title="No campaign yet"
+                  text="A campaign sends one email to a list of people outside the conference, such as an invitation to submit."
+                />
+              )
             }
           />
         </div>

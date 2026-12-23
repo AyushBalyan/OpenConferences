@@ -1,9 +1,10 @@
 import type { ConferenceReviewFigures as Figures } from '@openconferences/schemas';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Stat } from '@/components';
+import { TextField, Stat } from '@/components';
 import { Glyph } from '@/components/glyph';
 import { percent } from '@/lib/overview-charts';
+import x from './exceptions.module.css';
 import s from './dashboard.module.css';
 
 const colours = [
@@ -202,13 +203,24 @@ export function Ranking({
   format?: (n: number) => string;
 }) {
   const [more, setMore] = useState(false);
+  const [search, setSearch] = useState('');
+  const filtered = more
+    ? items.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+    : items.slice(0, 5);
   const max = Math.max(1, ...items.map((i) => Math.abs(i.count)));
   return (
     <section className={s.card}>
       <div className={s.between}>
         <h2>{title}</h2>
         {items.length > 5 ? (
-          <button type="button" onClick={() => setMore(!more)} aria-expanded={more}>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setMore(!more);
+            }}
+            aria-expanded={more}
+          >
             {more ? 'Show less' : 'Show all'}
           </button>
         ) : null}
@@ -216,26 +228,42 @@ export function Ranking({
       {!items.length ? (
         <p>No data yet.</p>
       ) : (
-        <ul className={s.ranks}>
-          {items.slice(0, more ? items.length : 5).map(({ name, count }, i) => (
-            <li key={i}>
-              <div className={s.between}>
-                <span>{name}</span>
-                <strong>
-                  {format(count)} {unit === 'papers' && count === 1 ? 'paper' : unit}
-                </strong>
-              </div>
-              <div className={s.track}>
-                <i
-                  style={{
-                    width: (Math.abs(count) * 100) / max + '%',
-                    background: count < 0 ? 'var(--danger-text)' : colours[(i + 3) % 5],
-                  }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          {items.length > 5 ? (
+            <small className={x.caption} role="status">
+              {filtered.length} of {items.length} entries
+            </small>
+          ) : null}
+          {more ? (
+            <TextField
+              type="search"
+              label={'Search ' + title.toLowerCase()}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          ) : null}
+          {!filtered.length ? <p>No matches. Try another name.</p> : null}
+          <ul className={s.ranks + ' ' + x.rank}>
+            {filtered.map(({ name, count }, i) => (
+              <li key={i}>
+                <div className={s.between}>
+                  <span>{name}</span>
+                  <strong>
+                    {format(count)} {unit === 'papers' && count === 1 ? 'paper' : unit}
+                  </strong>
+                </div>
+                <div className={s.track}>
+                  <i
+                    style={{
+                      width: (Math.abs(count) * 100) / max + '%',
+                      background: count < 0 ? 'var(--danger-text)' : colours[(i + 3) % 5],
+                    }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

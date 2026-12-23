@@ -31,6 +31,23 @@ describe('wording typed without HTML', () => {
     expect(fromDraft(draft(), false).parts.buttonLabel).toBeNull();
   });
 
+  it('catches oversized paragraphs and fields after inserting variables', () => {
+    const problems = draftProblems(
+      draft({
+        subject: 'a'.repeat(500) + '{{paperTitle}}',
+        opening: 'a'.repeat(4001),
+        closing: Array(13).fill('Thanks').join('\n\n'),
+      }),
+      ['paperTitle'],
+      true,
+    );
+    expect(problems).toEqual([
+      'Subject must be at most 500 characters.',
+      'Opening paragraph 1 exceeds 4,000 characters.',
+      'Closing text can have up to 12 paragraphs.',
+    ]);
+  });
+
   it('says what stops a save', () => {
     const allowed = ['paperTitle', 'reviewerName'];
     expect(draftProblems(draft(), allowed, true)).toEqual([]);

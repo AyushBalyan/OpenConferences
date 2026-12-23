@@ -1,18 +1,27 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Choice, LockedSection, Message, TextField, Loading } from '@/components';
+import {
+  Button,
+  IconButton,
+  Choice,
+  LockedSection,
+  Message,
+  TextField,
+  Loading,
+} from '@/components';
 import { api, expectStatus, problemText } from '@/lib/browser-api';
 import {
   CRITERIA_LIMIT,
-  formProblems,
+  formIssues,
   toCriteria,
   type CriterionDraft,
 } from '@/lib/review-form-edit';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
-import flow from '@/flow/flow.module.css';
-import styles from '@/running/running.module.css';
+import type { ReviewFormDto } from '@openconferences/schemas';
+import { Glyph } from '@/components/glyph';
+import s from './editors.module.css';
 
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 type Fixed = 'recommendation' | 'confidence' | 'commentsToAuthors' | 'commentsToChairs';
@@ -36,84 +45,86 @@ const FIXED: ReadonlyArray<{ key: Fixed; label: string; what: string }> = [
   },
 ];
 
-/** What reviewers are asked: the scored criteria, and which of the fixed parts are required. */
-export function ReviewForm() {
-  const conference = useConference();
-  const conferenceId = conference.id;
-  const [criteria, setCriteria] = useState<CriterionDraft[]>([]);
-  const [required, setRequired] = useState<Record<Fixed, boolean>>({
-    recommendation: true,
-    confidence: false,
-    commentsToAuthors: true,
-    commentsToChairs: false,
-  });
-  const [confidence, setConfidence] = useState({ min: '1', max: '5' });
-  const [changed, setChanged] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note>(null);
-  // The form is locked until a pencil is pressed, and locks again on Save or Cancel.
-  const [editing, setEditing] = useState(false);
+function draftOf({ version, definition: d }: ReviewFormDto) {
+  return {
+    version,
+    criteria: d.criteria.map((c): CriterionDraft => ({
+      ...c,
+      id: c.key,
+      min: String(c.min),
+      max: String(c.max),
+    })),
+    required: {
+      recommendation: d.recommendation.required,
+      confidence: d.confidence.required,
+      commentsToAuthors: d.commentsToAuthors.required,
+      commentsToChairs: d.commentsToChairs.required,
+    },
+    confidence: { min: String(d.confidence.min), max: String(d.confidence.max) },
+  };
+}
 
+export function ReviewForm() {
+  const { id: conferenceId } = useConference();
   const loaded = useLoad(
-    async () => {
-      const form = expectStatus(
+    async () =>
+      expectStatus(
         await api.review.getReviewForm({ params: { conferenceId } }),
         200,
-        "We couldn't load the review form.",
-      );
-      const { definition } = form;
-      setCriteria(
-        definition.criteria.map((criterion) => ({
-          id: criterion.key,
-          key: criterion.key,
-          label: criterion.label,
-          min: String(criterion.min),
-          max: String(criterion.max),
-          required: criterion.required,
-        })),
-      );
-      setRequired({
-        recommendation: definition.recommendation.required,
-        confidence: definition.confidence.required,
-        commentsToAuthors: definition.commentsToAuthors.required,
-        commentsToChairs: definition.commentsToChairs.required,
-      });
-      setConfidence({
-        min: String(definition.confidence.min),
-        max: String(definition.confidence.max),
-      });
-      setChanged(false);
-      return form.version;
-    },
+        'We couldn’t load the review form.',
+      ),
     [conferenceId],
     { remember: 'settings-review-form' },
   );
-
-  const edit = (id: string, change: Partial<CriterionDraft>) => {
-    setCriteria(criteria.map((item) => (item.id === id ? { ...item, ...change } : item)));
-    setChanged(true);
+  const [draft, setDraft] = useState<ReturnType<typeof draftOf> | null>(null);
+  const [saved, setSaved] = useState<ReviewFormDto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+  const [announcement, announce] = useState('');
+  if (loaded.state === 'failed')
+    return (
+      <Message tone="danger">
+        {loaded.problem} <Button onClick={loaded.reload}>Retry</Button>
+      </Message>
+    );
+  if (loaded.state === 'loading') return <Loading label="Loading the review form" shape="form" />;
+  const current = draftOf(saved && saved.version > loaded.data.version ? saved : loaded.data);
+  const form = draft ?? current;
+  const { criteria, confidence, required, version } = form;
+  const editing = !!draft;
+  const changed = editing && JSON.stringify(current) !== JSON.stringify(form);
+  const stale = version !== current.version;
+  const issues = formIssues(criteria, confidence);
+  const start = () => {
+    setDraft(current);
+    setNote(null);
+    announce('');
   };
+  const update = (patch: Partial<typeof form>) => {
+    setNote(null);
+    setDraft({ ...form, ...patch });
+  };
+  const edit = (id: string, patch: Partial<CriterionDraft>) =>
+    update({ criteria: criteria.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
   const move = (index: number, step: number) => {
     const next = [...criteria];
     const [item] = next.splice(index, 1);
     if (!item) return;
     next.splice(index + step, 0, item);
-    setCriteria(next);
-    setChanged(true);
+    update({ criteria: next });
+    announce(
+      `${item.label || 'Criterion'} moved to position ${index + step + 1} of ${next.length}.`,
+    );
   };
-
-  const problems = formProblems(criteria, confidence);
-
   const save = async () => {
-    if (busy || problems.length > 0 || loaded.data === null) return;
-    setNote(null);
+    if (!changed || busy || issues.length || stale) return;
     setBusy(true);
     try {
-      const saved = expectStatus(
+      const result = expectStatus(
         await api.review.updateReviewForm({
           params: { conferenceId },
           body: {
-            version: loaded.data,
+            version,
             definition: {
               criteria: toCriteria(criteria),
               recommendation: { required: required.recommendation },
@@ -128,215 +139,292 @@ export function ReviewForm() {
           },
         }),
         200,
-        "We couldn't save the review form. Reload the page and try again.",
+        'We couldn’t save the review form. Try again.',
       );
-      setNote({
-        tone: 'good',
-        text: `The review form is saved as version ${saved.version}. Reviews already sent in keep the form they were written with.`,
-      });
-      setEditing(false);
+      setSaved(result);
+      setDraft(null);
       loaded.reload();
+      setNote({ tone: 'good', text: `The review form is saved as version ${result.version}.` });
     } catch (error) {
       setNote({
         tone: 'danger',
-        text: problemText(
-          error,
-          "We couldn't save the review form. Reload the page and try again.",
-        ),
+        text: problemText(error, 'We couldn’t save the review form. Try again.'),
       });
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
-
-  if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
-  if (loaded.state === 'loading') return <Loading label="Loading the review form" shape="form" />;
-
+  const range = (
+    item: { min: string; max: string },
+    change: (patch: Partial<typeof confidence>) => void,
+    unit: string,
+    error?: string,
+  ) => (
+    <div className={s.range}>
+      {(['min', 'max'] as const).map((bound) => (
+        <TextField
+          key={bound}
+          label={`${bound === 'min' ? 'Lowest' : 'Highest'} ${unit}`}
+          inputMode="numeric"
+          size={4}
+          value={item[bound]}
+          error={bound === 'max' ? error : undefined}
+          onChange={(e) => change({ [bound]: e.target.value })}
+        />
+      ))}
+    </div>
+  );
+  const requiredCount =
+    criteria.filter((c) => c.required).length + Object.values(required).filter(Boolean).length;
   return (
     <>
-      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      <LockedSection title="Scored criteria" editing={editing} onEdit={() => setEditing(true)}>
-        <div className={flow.stack}>
-          <p className={flow.small}>
-            Each criterion is a score between a lowest and a highest number. This is version{' '}
-            {loaded.data} of the form. Saving a change makes a new version: reviews already sent in
-            keep theirs, and a draft moves to the new one the next time it is saved.
-          </p>
-          {criteria.length === 0 ? (
-            <p className={flow.small}>
-              There are no scored criteria. Reviewers give only the parts below.
+      {note && !editing ? <Message tone={note.tone}>{note.text}</Message> : null}
+      <div className={s.layout}>
+        <div className={s.main}>
+          <LockedSection title="Scored criteria" editing={editing} onEdit={start}>
+            <p className={s.hint}>
+              Reviewers see these scores in order.{' '}
+              {editing
+                ? 'Use whole numbers from 0 to 10.'
+                : 'Edit the form to change the order or scoring scales.'}
             </p>
-          ) : null}
-          {criteria.map((criterion, index) => {
-            const name = criterion.label.trim() || `criterion ${index + 1}`;
-            return (
-              <fieldset key={criterion.id} className={styles.criterion}>
-                <legend className={flow.strong}>Criterion {index + 1}</legend>
-                <div className={styles.filters}>
-                  <div className={styles.search}>
-                    <TextField
-                      label="Name"
-                      maxLength={80}
-                      value={criterion.label}
-                      onChange={(event) => edit(criterion.id, { label: event.target.value })}
-                    />
+            <span role="status" className={s.hidden}>
+              {announcement}
+            </span>
+            {criteria.length === 0 ? (
+              <p className={s.empty}>No scored criteria. Reviewers only see the questions below.</p>
+            ) : null}
+            <div>
+              {criteria.map((c, i) => {
+                const name = c.label.trim() || `criterion ${i + 1}`;
+                const errors = issues.filter((issue) => issue.id === c.id);
+                const position = <span className={s.number}>{String(i + 1).padStart(2, '0')}</span>;
+                return (
+                  <fieldset
+                    key={c.id}
+                    aria-label={`Criterion ${i + 1}`}
+                    className={s.item}
+                    disabled={busy}
+                  >
+                    {editing ? (
+                      <>
+                        <div className={s.row}>
+                          {position}
+                          <div className={s.position}>
+                            <b>Criterion {i + 1}</b>
+                          </div>
+                          <div className={s.tools}>
+                            {[-1, 1].map((step) => {
+                              const label = `Move ${name} ${step === 1 ? 'down' : 'up'}`;
+                              return (
+                                <IconButton
+                                  key={step}
+                                  label={label}
+                                  title={label}
+                                  disabled={i + step < 0 || i + step >= criteria.length}
+                                  onClick={() => move(i, step)}
+                                >
+                                  <span className={step === 1 ? s.down : s.up}>
+                                    <Glyph name="Arrow" />
+                                  </span>
+                                </IconButton>
+                              );
+                            })}
+                            <IconButton
+                              label={`Remove ${name}`}
+                              title="Remove criterion"
+                              onClick={() => {
+                                update({ criteria: criteria.filter((row) => row.id !== c.id) });
+                                announce(`Removed ${name}.`);
+                              }}
+                            >
+                              <Glyph name="Close" />
+                            </IconButton>
+                          </div>
+                        </div>
+                        <div className={s.fields}>
+                          <TextField
+                            id={`criterion-${c.id}`}
+                            label="Name"
+                            maxLength={80}
+                            value={c.label}
+                            error={errors.find((e) => e.field === 'name')?.message}
+                            onChange={(e) => edit(c.id, { label: e.target.value })}
+                          />
+                          {range(
+                            c,
+                            (patch) => edit(c.id, patch),
+                            'score',
+                            errors.find((e) => e.field === 'range')?.message,
+                          )}
+                        </div>
+                        <Choice
+                          label="Required score"
+                          checked={c.required}
+                          onChange={(e) => edit(c.id, { required: e.target.checked })}
+                        />
+                      </>
+                    ) : (
+                      <div className={s.row}>
+                        {position}
+                        <div className={s.grow}>
+                          <strong>{c.label}</strong>
+                          <small>{c.required ? 'Required' : 'Optional'}</small>
+                        </div>
+                        <div
+                          className={s.scale}
+                          role="group"
+                          aria-label={`Scores from ${c.min} to ${c.max}`}
+                        >
+                          {Array.from({ length: Number(c.max) - Number(c.min) + 1 }, (_, j) => (
+                            <span key={j}>{Number(c.min) + j}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </fieldset>
+                );
+              })}
+            </div>
+            {editing ? (
+              <div className={s.spread}>
+                <Button
+                  kind="second"
+                  disabled={busy || criteria.length >= CRITERIA_LIMIT}
+                  onClick={() => {
+                    const id = crypto.randomUUID();
+                    update({
+                      criteria: [
+                        ...criteria,
+                        { id, key: null, label: '', min: '1', max: '5', required: true },
+                      ],
+                    });
+                    requestAnimationFrame(() =>
+                      document.getElementById(`criterion-${id}`)?.focus(),
+                    );
+                  }}
+                >
+                  <Glyph name="Create a conference" />
+                  Add a criterion
+                </Button>
+                <small>
+                  {criteria.length} of {CRITERIA_LIMIT} criteria
+                </small>
+              </div>
+            ) : null}
+          </LockedSection>
+          <LockedSection title="Review questions" editing={editing} onEdit={start}>
+            <div>
+              {FIXED.map(({ key, label, what }) => (
+                <div className={s.item} key={key}>
+                  <div className={s.row}>
+                    <div className={s.grow}>
+                      <strong>
+                        {label}
+                        {key === 'confidence' && !editing
+                          ? ` · ${confidence.min}–${confidence.max}`
+                          : ''}
+                      </strong>
+                      <small>{what}</small>
+                    </div>
+                    {editing ? (
+                      <Choice
+                        label="Required"
+                        aria-label={`${label} is required`}
+                        disabled={busy}
+                        checked={required[key]}
+                        onChange={(e) =>
+                          update({ required: { ...required, [key]: e.target.checked } })
+                        }
+                      />
+                    ) : (
+                      <span className={s.tag} data-required={required[key]}>
+                        {required[key] ? 'Required' : 'Optional'}
+                      </span>
+                    )}
                   </div>
-                  <TextField
-                    label="Lowest score"
-                    inputMode="numeric"
-                    size={4}
-                    value={criterion.min}
-                    onChange={(event) => edit(criterion.id, { min: event.target.value })}
-                  />
-                  <TextField
-                    label="Highest score"
-                    inputMode="numeric"
-                    size={4}
-                    value={criterion.max}
-                    onChange={(event) => edit(criterion.id, { max: event.target.value })}
-                  />
+                  {key === 'confidence' && editing ? (
+                    <fieldset className={s.plain} disabled={busy}>
+                      {range(
+                        confidence,
+                        (patch) => update({ confidence: { ...confidence, ...patch } }),
+                        'confidence',
+                        issues.find((e) => e.id === null && e.field === 'range')?.message,
+                      )}
+                    </fieldset>
+                  ) : null}
                 </div>
-                <div className={flow.row}>
-                  <Choice
-                    label="Reviewers must give it"
-                    checked={criterion.required}
-                    onChange={(event) => edit(criterion.id, { required: event.target.checked })}
-                  />
-                  <Button
-                    kind="quiet"
-                    disabled={index === 0}
-                    aria-label={`Move ${name} up`}
-                    onClick={() => move(index, -1)}
-                  >
-                    Move up
-                  </Button>
-                  <Button
-                    kind="quiet"
-                    disabled={index === criteria.length - 1}
-                    aria-label={`Move ${name} down`}
-                    onClick={() => move(index, 1)}
-                  >
-                    Move down
-                  </Button>
-                  <Button
-                    kind="quiet"
-                    aria-label={`Remove ${name}`}
-                    onClick={() => {
-                      setCriteria(criteria.filter((item) => item.id !== criterion.id));
-                      setChanged(true);
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </fieldset>
-            );
-          })}
-          <div>
-            <Button
-              kind="second"
-              disabled={criteria.length >= CRITERIA_LIMIT}
-              onClick={() => {
-                setCriteria([
-                  ...criteria,
-                  {
-                    id: crypto.randomUUID(),
-                    key: null,
-                    label: '',
-                    min: '1',
-                    max: '5',
-                    required: true,
-                  },
-                ]);
-                setChanged(true);
-              }}
-            >
-              Add a criterion
-            </Button>
-          </div>
-          {criteria.length >= CRITERIA_LIMIT ? (
-            <p className={flow.small}>A form can have at most {CRITERIA_LIMIT} criteria.</p>
-          ) : null}
-        </div>
-      </LockedSection>
-
-      <LockedSection
-        title="The other parts of a review"
-        editing={editing}
-        onEdit={() => setEditing(true)}
-      >
-        <div className={flow.stack}>
-          <p className={flow.small}>
-            Every review has these. You choose which ones a reviewer must fill in before sending.
-          </p>
-          {FIXED.map((part) => (
-            <div key={part.key}>
-              <Choice
-                label={`${part.label} is required`}
-                checked={required[part.key]}
-                onChange={(event) => {
-                  setRequired({ ...required, [part.key]: event.target.checked });
-                  setChanged(true);
-                }}
-              />
-              <span className={styles.load}>{part.what}</span>
+              ))}
             </div>
-          ))}
-          <div className={styles.filters}>
-            <TextField
-              label="Lowest confidence"
-              inputMode="numeric"
-              size={4}
-              value={confidence.min}
-              onChange={(event) => {
-                setConfidence({ ...confidence, min: event.target.value });
-                setChanged(true);
-              }}
-            />
-            <TextField
-              label="Highest confidence"
-              inputMode="numeric"
-              size={4}
-              value={confidence.max}
-              onChange={(event) => {
-                setConfidence({ ...confidence, max: event.target.value });
-                setChanged(true);
-              }}
-            />
-          </div>
-          {changed && problems.length > 0 ? (
-            <Message tone="attention">
-              Before this can be saved:
-              <ul className={flow.list}>
-                {problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            </Message>
-          ) : null}
-          {editing ? (
-            <div className={flow.row}>
-              <Button
-                kind="main"
-                busy={busy}
-                disabled={!changed || problems.length > 0}
-                onClick={() => void save()}
-              >
-                Save the review form
-              </Button>
-              <Button
-                kind="quiet"
-                onClick={() => {
-                  // Back to the saved form.
-                  loaded.reload();
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </Button>
-            </div>
-          ) : null}
+          </LockedSection>
         </div>
-      </LockedSection>
+        <div role="complementary" aria-label="Form version" className={s.rail}>
+          <div className={s.summary}>
+            <div className={s.spread}>
+              <Glyph name="Reviews" size={22} />
+              <span className={s.pill}>Version {version}</span>
+            </div>
+            <h2>{editing ? 'Editing review form' : 'Review form setup'}</h2>
+            <p>
+              {requiredCount} of {criteria.length + FIXED.length} answers required
+            </p>
+            <div className={s.meter} aria-hidden="true">
+              {Array.from({ length: criteria.length + FIXED.length }, (_, index) => (
+                <span key={index} data-on={index < requiredCount} />
+              ))}
+            </div>
+            {!editing ? (
+              <Button kind="main" onClick={start}>
+                <Glyph name="My reviews" />
+                Edit review form
+              </Button>
+            ) : null}
+          </div>
+          <div className={s.info}>
+            <h3>When you save</h3>
+            <p>
+              New reviews use version {version + 1}. Drafts switch the next time reviewers save
+              them.
+            </p>
+            <p>Submitted reviews keep their original form.</p>
+          </div>
+        </div>
+      </div>
+      {editing ? (
+        <div className={s.bar}>
+          <div className={s.grow} role="status">
+            {stale
+              ? 'Another organiser saved a newer version. Cancel to see it.'
+              : note
+                ? note.text
+                : issues.length
+                  ? `Check ${issues.length} ${issues.length === 1 ? 'field' : 'fields'} before saving.`
+                  : changed
+                    ? `Save as version ${version + 1}`
+                    : 'No changes yet'}
+          </div>
+          <Button
+            kind="quiet"
+            disabled={busy}
+            onClick={() => {
+              setDraft(null);
+              setNote(null);
+              announce('');
+              loaded.reload();
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            kind="main"
+            busy={busy}
+            disabled={!changed || !!issues.length || stale}
+            onClick={() => void save()}
+          >
+            Save the review form
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

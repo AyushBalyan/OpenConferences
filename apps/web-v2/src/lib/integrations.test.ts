@@ -70,3 +70,18 @@ describe('the audit log', () => {
     expect(diffLines(null)).toEqual([]);
   });
 });
+
+it('keeps the full change and masks nested credential values', () => {
+  const note = 'A'.repeat(480);
+  const [line] = diffLines({
+    changes: {
+      note,
+      accessToken: 'test-value',
+      items: [{ api_key: 'private-value' }],
+      example: 'ocbot_v1.example.test',
+    },
+  });
+  expect(line).toContain(note);
+  expect(line).not.toMatch(/test-value|private-value|ocbot_v1/);
+  expect(line?.match(/\[hidden\]/g)).toHaveLength(3);
+});
