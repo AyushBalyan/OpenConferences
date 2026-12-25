@@ -58,6 +58,8 @@ const WORKER_QUEUES = [
 // pg-boss v10 waits between fetches even with a backlog. Keep bulk delivery
 // at its original cadence and allow longer waits for periodic maintenance.
 const deliveryPolling = { pollingIntervalSeconds: 2 };
+// Reconciliation can enqueue more than 30 invoices every five minutes.
+const invoicePolling = { pollingIntervalSeconds: 5 };
 const maintenancePolling = { pollingIntervalSeconds: 30 };
 
 const WORKER_SCHEDULES = [
@@ -365,7 +367,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${INVOICE_GENERATE_JOB_NAME}`, () =>
-    boss!.work(INVOICE_GENERATE_JOB_NAME, async (jobs) => {
+    boss!.work(INVOICE_GENERATE_JOB_NAME, invoicePolling, async (jobs) => {
       for (const job of jobs) {
         const parsed = invoiceGenerateJobPayloadSchema.safeParse(job.data);
         if (!parsed.success) {
