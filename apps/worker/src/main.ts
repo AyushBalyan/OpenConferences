@@ -55,6 +55,11 @@ const WORKER_QUEUES = [
   OUTREACH_SEND_JOB_NAME,
 ] as const;
 
+// pg-boss v10 waits between fetches even with a backlog. Keep bulk delivery
+// at its original cadence and allow longer waits for periodic maintenance.
+const deliveryPolling = { pollingIntervalSeconds: 2 };
+const maintenancePolling = { pollingIntervalSeconds: 30 };
+
 const WORKER_SCHEDULES = [
   { name: INVITATION_BATCH_JOB, cron: '* * * * *', singletonKey: 'invitation-lifecycle-sweep' },
   {
@@ -180,6 +185,7 @@ async function startWorker(): Promise<void> {
     connectionString: config.databaseUrl,
     schema: 'pgboss',
     application_name: 'openconferences-worker',
+    pollingIntervalSeconds: 10,
   });
 
   boss.on('error', (err) => {
@@ -232,7 +238,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${INTEGRATION_ACCESS_RETENTION_JOB_NAME}`, () =>
-    boss!.work(INTEGRATION_ACCESS_RETENTION_JOB_NAME, async (jobs) => {
+    boss!.work(INTEGRATION_ACCESS_RETENTION_JOB_NAME, maintenancePolling, async (jobs) => {
       const jobIds = jobs.map((job) => job.id);
       logger.info({ jobIds }, 'Integration access retention started');
       try {
@@ -260,7 +266,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${NOOP_JOB_NAME}`, () =>
-    boss!.work(NOOP_JOB_NAME, async (jobs) => {
+    boss!.work(NOOP_JOB_NAME, maintenancePolling, async (jobs) => {
       for (const job of jobs) {
         logger.info({ jobId: job.id, name: job.name }, 'Processed noop job');
       }
@@ -292,7 +298,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${NOTIFICATION_SEND_JOB_NAME}`, () =>
-    boss!.work(NOTIFICATION_SEND_JOB_NAME, async (jobs) => {
+    boss!.work(NOTIFICATION_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
       for (const job of jobs) {
         const parsed = notificationJobPayloadSchema.safeParse(job.data);
         if (!parsed.success) {
@@ -315,7 +321,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${REMINDER_SWEEP_JOB_NAME}`, () =>
-    boss!.work(REMINDER_SWEEP_JOB_NAME, async (jobs) => {
+    boss!.work(REMINDER_SWEEP_JOB_NAME, maintenancePolling, async (jobs) => {
       for (const job of jobs) {
         logger.info({ jobId: job.id }, 'Reminder sweep started');
         const parsed = reminderSweepJobPayloadSchema.safeParse(job.data ?? {});
@@ -379,7 +385,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${DISCARD_SWEEP_JOB_NAME}`, () =>
-    boss!.work(DISCARD_SWEEP_JOB_NAME, async (jobs) => {
+    boss!.work(DISCARD_SWEEP_JOB_NAME, maintenancePolling, async (jobs) => {
       for (const job of jobs) {
         const parsed = discardSweepJobPayloadSchema.safeParse(job.data ?? {});
         if (!parsed.success) {
@@ -399,7 +405,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${PAYMENT_RECONCILE_JOB_NAME}`, () =>
-    boss!.work(PAYMENT_RECONCILE_JOB_NAME, async (jobs) => {
+    boss!.work(PAYMENT_RECONCILE_JOB_NAME, maintenancePolling, async (jobs) => {
       for (const job of jobs) {
         logger.info({ jobId: job.id }, 'Payment reconcile started');
         const parsed = paymentReconcileJobPayloadSchema.safeParse(job.data ?? {});
@@ -420,7 +426,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${OUTREACH_SEND_JOB_NAME}`, () =>
-    boss!.work(OUTREACH_SEND_JOB_NAME, async (jobs) => {
+    boss!.work(OUTREACH_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
       for (const job of jobs) {
         const parsed = outreachSendJobPayloadSchema.safeParse(job.data);
         if (!parsed.success) {
@@ -443,7 +449,7 @@ async function startWorker(): Promise<void> {
   );
 
   await startupStep(`subscribe:${STUDENT_SCAN_RECOVERY_JOB_NAME}`, () =>
-    boss!.work(STUDENT_SCAN_RECOVERY_JOB_NAME, async () => {
+    boss!.work(STUDENT_SCAN_RECOVERY_JOB_NAME, maintenancePolling, async () => {
       const queued = await recoverStudentScans(boss!);
       logger.info({ queued }, 'Student document scan recovery completed');
     }),
