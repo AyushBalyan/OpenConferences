@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -284,7 +285,7 @@ export function Decisions() {
     router.replace(query ? `${base}?${query}` : base, { scroll: false });
   };
 
-  if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
+  if (loaded.state === 'failed') return <LoadFailure {...loaded} />;
 
   const wanted = typed.trim().toLowerCase();
   const shareFor = (paperId: string, cycleId: string | null): ShareState | null => {

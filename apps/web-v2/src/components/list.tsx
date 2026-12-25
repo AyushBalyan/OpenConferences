@@ -16,11 +16,10 @@ export const LIST_ROWS_SHOWN = 20;
 
 /**
  * The one list every dense screen uses. A row can be selected to open its
- * details in a side panel. Its box always has the height of twenty rows, so a
- * page keeps its size whatever the list holds; more rows scroll inside the
+ * details in a side panel. Its box grows up to twenty rows, so additional rows scroll inside the
  * box, under headings that stay in place, and a list that is fetched a page
  * at a time asks for the next page when its end comes into view. On a narrow
- * screen the list also scrolls sideways inside its box.
+ * screen each record shows its own field labels.
  */
 export function DataList<Row>({
   caption,
@@ -34,6 +33,7 @@ export function DataList<Row>({
   hasMore = false,
   onReachEnd,
   empty,
+  failure,
 }: {
   /** Read out by screen readers, such as "Papers that need reviewers". */
   caption: string;
@@ -51,12 +51,13 @@ export function DataList<Row>({
   onReachEnd?: () => void;
   /** Shown in place of the rows when there are none. */
   empty?: ReactNode;
+  failure?: ReactNode;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const reach = useRef(onReachEnd);
   reach.current = onReachEnd;
-  const wantsMore = hasMore && !loading && Boolean(onReachEnd);
+  const wantsMore = !failure && hasMore && !loading && Boolean(onReachEnd);
 
   // The next rows are asked for when the end of the list comes into view.
   useEffect(() => {
@@ -72,9 +73,18 @@ export function DataList<Row>({
     return () => watcher.disconnect();
   }, [wantsMore, rows.length]);
 
+  const summary = (
+    <span className={styles.fileInput} role="status" aria-atomic="true">
+      {loading
+        ? 'Loading ' + caption
+        : caption + ': ' + rows.length + (total !== undefined ? ' of ' + total : '') + ' shown'}
+    </span>
+  );
+  if (failure) return <>{failure}</>;
   if (!loading && rows.length === 0 && empty) {
     return (
       <div className={styles.listBox}>
+        {summary}
         <div className={cx(styles.listScroll, styles.listEmpty)}>{empty}</div>
       </div>
     );
@@ -82,6 +92,7 @@ export function DataList<Row>({
 
   return (
     <div className={styles.listBox}>
+      {summary}
       <div ref={scroll} className={styles.listScroll}>
         <table className={styles.list} aria-busy={loading || undefined}>
           <caption className={styles.fileInput}>{caption}</caption>
@@ -101,14 +112,32 @@ export function DataList<Row>({
                 <tr
                   key={key}
                   aria-selected={onSelect ? key === selectedKey : undefined}
-                  onClick={onSelect ? () => onSelect(row) : undefined}
+                  onClick={
+                    onSelect
+                      ? (event) => {
+                          if (
+                            (event.target as Element).closest(
+                              'a,button,input,select,textarea,label',
+                            )
+                          )
+                            return;
+                          event.currentTarget
+                            .querySelector('button')
+                            ?.focus({ preventScroll: true });
+                          onSelect(row);
+                        }
+                      : undefined
+                  }
                 >
                   {columns.map((column, index) => (
-                    <td key={column.key}>
+                    <td key={column.key} data-label={column.heading}>
                       {index === 0 && onSelect ? (
                         <button
                           type="button"
                           className={styles.rowButton}
+                          aria-expanded={
+                            selectedKey === undefined ? undefined : key === selectedKey
+                          }
                           onClick={(event) => {
                             event.stopPropagation();
                             onSelect(row);
@@ -126,9 +155,9 @@ export function DataList<Row>({
             })}
             {loading
               ? [0, 1, 2, 3, 4, 5].map((line) => (
-                  <tr key={`loading-${line}`}>
+                  <tr aria-hidden="true" key={`loading-${line}`}>
                     {columns.map((column, index) => (
-                      <td key={column.key}>
+                      <td key={column.key} data-label={column.heading}>
                         {index === 0 ? (
                           <span className={styles.skeletonGroup}>
                             <Skeleton width={line % 2 === 0 ? '62%' : '48%'} />

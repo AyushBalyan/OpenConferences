@@ -1,8 +1,11 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Message, Loading } from '@/components';
+import { Loading } from '@/components';
+import { signInAddress } from '@/lib/sign-in-address';
+export { signInAddress } from '@/lib/sign-in-address';
 import { authClient } from '@/lib/auth';
 import { api, expectStatus } from '@/lib/browser-api';
 import { useLoad } from '@/lib/use-load';
@@ -60,11 +63,6 @@ export function useRefreshMe(): () => void {
   return useContext(RefreshContext);
 }
 
-/** Sign-in for someone who was on their way to `path`; they are returned there afterwards. */
-export function signInAddress(path: string): string {
-  return `/account/sign-in?next=${encodeURIComponent(path)}`;
-}
-
 /**
  * The gate in front of every signed-in screen. Someone who is not signed in
  * is sent to sign in and brought back to the address they asked for.
@@ -92,7 +90,7 @@ export function SignedIn({ children, guest }: { children: ReactNode; guest?: Rea
       <div className={shell.frame} data-workspace="" data-theme="sage" data-style="soft">
         <div className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
-            <Message tone="danger">{me.problem}</Message>
+            <LoadFailure screen="Your account" {...me} />
           </div>
         </div>
       </div>

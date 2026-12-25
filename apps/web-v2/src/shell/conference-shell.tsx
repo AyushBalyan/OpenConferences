@@ -1,10 +1,12 @@
 'use client';
 
+import { Interruption } from '@/components/interruption';
+import { LoadFailure } from '@/components/load-failure';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
-import { EmptyState, ButtonLink, Message, NavMenu, SectionCard, Loading } from '@/components';
+import { EmptyState, ButtonLink, NavMenu, SectionCard, Loading } from '@/components';
 import { brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
@@ -129,7 +131,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
         <main className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
             {loaded.state === 'failed' ? (
-              <Message tone="danger">{loaded.problem}</Message>
+              <LoadFailure screen="Conference workspace" {...loaded} />
             ) : (
               <Loading label="Opening the conference" shape="page" />
             )}
@@ -150,17 +152,10 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
         {bar(null)}
         <main className={shell.main}>
           <div className={`${shell.column} ${shell.narrow}`}>
-            <SectionCard>
-              <EmptyState
-                illustration="notFound"
-                title="This conference isn't here"
-                text="It may have been removed, or you may not be part of it."
-              >
-                <ButtonLink kind="main" href="/">
-                  Go to Home
-                </ButtonLink>
-              </EmptyState>
-            </SectionCard>
+            <Interruption title="This conference isn't here" label="Conference unavailable">
+              It may have been removed, or you may not be part of it. Check your invitation or ask
+              the organiser for help.
+            </Interruption>
           </div>
         </main>
       </div>
@@ -227,6 +222,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
         <div
           className={shell.frame}
           data-workspace=""
+          data-branded={look.brand ? '' : undefined}
           data-style={look.style}
           data-theme={look.theme}
           style={look.brand ? brandStyle(look.brand) : undefined}
@@ -267,7 +263,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
                 </>
               }
             >
-              {opening && slow ? <ScreenLoading /> : children}
+              {opening && slow ? <ScreenLoading href={opening} /> : children}
             </Workspace>
           </UpdatesContext.Provider>
         </div>
@@ -311,8 +307,10 @@ export function ConferenceLanding() {
           <EmptyState
             illustration="startConference"
             title="Nothing to do here yet"
-            text="The screens for your role in this conference are not built yet."
-          />
+            text="Ask the organiser to check your role if you expected a workspace here."
+          >
+            <ButtonLink href="/">Go to Home</ButtonLink>
+          </EmptyState>
         )}
       </SectionCard>
     </div>

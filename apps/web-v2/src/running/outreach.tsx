@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import type {
@@ -683,7 +684,7 @@ export function Outreach({
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+
       {loaded.state !== 'failed' ? (
         <SummaryCards cards={cards} loading={loaded.state === 'loading'} />
       ) : null}
@@ -747,6 +748,7 @@ export function Outreach({
       <div className={styles.split}>
         <div className={work.list + ' ' + c.list + ' ' + c.campaigns}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Outreach campaigns"
             columns={columns}
             rows={visible}
@@ -767,8 +769,6 @@ export function Outreach({
                     Clear filters
                   </Button>
                 </div>
-              ) : loaded.state === 'failed' ? (
-                <Button onClick={loaded.reload}>Retry</Button>
               ) : (
                 <EmptyState
                   illustration="allDone"

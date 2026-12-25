@@ -151,7 +151,7 @@ async function open(page: Page, title: string) {
     .getByRole('row', { name: new RegExp(title) })
     .getByRole('button', { name: new RegExp(title) })
     .click();
-  return page.getByRole('complementary', { name: title });
+  return page.getByRole('dialog', { name: title });
 }
 
 test('outcomes are drafted, kept across a reload, and recorded together without any email', async ({

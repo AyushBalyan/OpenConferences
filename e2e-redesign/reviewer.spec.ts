@@ -146,13 +146,13 @@ test('a reviewer sees what is due, reads what a paper is about, and declines it 
   await row(page, titles.decline)
     .getByRole('button', { name: new RegExp(titles.decline) })
     .click();
-  const panel = page.getByRole('complementary', { name: titles.decline });
+  const panel = page.getByRole('dialog', { name: titles.decline });
   await expect(panel.getByText('An abstract about river sensors')).toBeVisible();
   await expect(page.getByText(author.name)).toHaveCount(0);
 
   // Declining asks for a reason, and the paper then leaves the list.
   await panel.getByRole('button', { name: 'Decline this paper' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('dialog[open]');
   await dialog.getByRole('button', { name: 'Keep the paper' }).click();
   await panel.getByRole('button', { name: 'Decline this paper' }).click();
   const confirm = dialog.getByRole('button', { name: 'Decline the paper' });

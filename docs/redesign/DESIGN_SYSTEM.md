@@ -34,7 +34,7 @@ In CSS a role is written in lower case with hyphens: `ink2` is `var(--ink-2)`, `
 | Ink and line  | Paper, Slate, Forest           | Paper     |
 | Soft          | Sage, Sage night               | Sage      |
 
-A new conference starts on Colour blocks, Classic.
+A new conference starts on Soft, Sage. Sage night is the dark mode.
 
 ### Colour roles
 

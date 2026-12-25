@@ -1,23 +1,15 @@
 import type { Metadata } from 'next';
-import { ButtonLink, EmptyState, SectionCard } from '@/components';
+import { Interruption } from '@/components/interruption';
 import { ParticipantEntry } from '@/flow/entry';
-
 export const metadata: Metadata = { title: 'Page not found' };
 
 export default function NotFound() {
   return (
     <ParticipantEntry>
-      <SectionCard>
-        <EmptyState
-          illustration="notFound"
-          title="This page isn't here"
-          text="The address may be mistyped, or the page may have moved."
-        >
-          <ButtonLink kind="main" href="/">
-            Go to Home
-          </ButtonLink>
-        </EmptyState>
-      </SectionCard>
+      <Interruption title="This page isn't here">
+        Check the address or return home to find your conference. If you followed an invitation, ask
+        the organiser for a fresh link.
+      </Interruption>
     </ParticipantEntry>
   );
 }

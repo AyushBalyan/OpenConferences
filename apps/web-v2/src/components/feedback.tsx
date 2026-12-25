@@ -12,10 +12,11 @@ const MESSAGE_CLASS: Record<MessageTone, string> = {
 };
 
 function ToneIcon({ tone }: { tone: MessageTone }) {
-  if (tone === 'attention') return null;
   return (
     <svg className={styles.messageIcon} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      {tone === 'good' ? (
+      {tone === 'attention' ? (
+        <path d="M8 7v5M8 4v.2" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+      ) : tone === 'good' ? (
         <path
           d="M3 8.5l3.2 3.2L13 5"
           stroke="currentColor"
@@ -38,6 +39,7 @@ export function Message({ tone, children }: { tone: MessageTone; children: React
   return (
     <div
       className={cx(styles.message, MESSAGE_CLASS[tone])}
+      aria-atomic="true"
       role={tone === 'danger' ? 'alert' : 'status'}
     >
       <ToneIcon tone={tone} />
@@ -55,7 +57,7 @@ export interface Toast {
 /** Short messages that appear in the corner after an action, newest last. */
 export function Toasts({ toasts }: { toasts: ReadonlyArray<Toast> }) {
   return (
-    <div className={styles.toasts} aria-live="polite">
+    <div className={styles.toasts}>
       {toasts.map((toast) => (
         <Message key={toast.id} tone={toast.tone}>
           {toast.text}
@@ -79,11 +81,13 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className={styles.empty}>
-      <Illustration name={illustration} />
+    <div className={styles.empty} data-scene={illustration}>
+      <div className={styles.emptyArt} aria-hidden="true">
+        <Illustration name={illustration} />
+      </div>
       <h2 className={styles.emptyTitle}>{title}</h2>
       <p className={styles.emptyText}>{text}</p>
-      {children}
+      {children ? <div className={styles.emptyActions}>{children}</div> : null}
     </div>
   );
 }
@@ -128,7 +132,7 @@ function SkeletonCard({ children }: { children: ReactNode }) {
   return <div className={styles.skeletonCard}>{children}</div>;
 }
 
-export type LoadingShape = 'lines' | 'card' | 'cards' | 'form' | 'page' | 'overview';
+export type LoadingShape = 'lines' | 'card' | 'cards' | 'form' | 'page' | 'overview' | 'queue';
 
 /**
  * What a screen, or a part of one, shows while it loads: grey shapes laid out
@@ -140,7 +144,8 @@ export type LoadingShape = 'lines' | 'card' | 'cards' | 'form' | 'page' | 'overv
  * - `cards`: several cards side by side
  * - `form`: a card with a heading and fields
  * - `page`: a title, then a card and a form, for a whole screen
- * - `overview`: a header and four cards with a figure and a bar
+ * - `overview`: snapshot and chart
+ * - `queue`: summary, filters and rows
  */
 export function Loading({
   label,
@@ -169,14 +174,22 @@ export function Loading({
       ))}
     </SkeletonCard>
   );
-  const figureCard = (key: number) => (
-    <SkeletonCard key={key}>
-      <Skeleton width="45%" size="title" />
-      <Skeleton width="30%" />
-      <Skeleton width="38%" size="figure" />
-      <Skeleton width="100%" size="field" />
-      <SkeletonLines count={2} />
-    </SkeletonCard>
+  const heading = (
+    <div className={styles.skeletonGroup}>
+      <Skeleton width="min(60%, 270px)" size="figure" />
+      <Skeleton width="min(76%, 390px)" />
+    </div>
+  );
+  const summaries = (
+    <div className={styles.skeletonStats}>
+      {[0, 1, 2, 3].map((index) => (
+        <SkeletonCard key={index}>
+          <Skeleton width="54%" />
+          <Skeleton width="32%" size="figure" />
+          <Skeleton width="78%" />
+        </SkeletonCard>
+      ))}
+    </div>
   );
   return (
     <div
@@ -200,22 +213,41 @@ export function Loading({
       ) : null}
       {shape === 'page' ? (
         <>
-          <span className={styles.skeletonGroup}>
-            <Skeleton width="34%" size="figure" />
-            <Skeleton width="52%" />
-          </span>
+          {heading}
           {card}
           {form}
         </>
       ) : null}
-      {shape === 'overview' ? (
+      {shape === 'overview' || shape === 'queue' ? (
         <>
-          <div className={styles.skeletonHero}>
-            <Skeleton width="28%" />
-            <Skeleton width="42%" size="figure" />
-            <Skeleton width="36%" />
-          </div>
-          <div className={styles.skeletonGrid}>{[0, 1, 2, 3].map(figureCard)}</div>
+          {heading}
+          {summaries}
+          {shape === 'overview' ? (
+            <SkeletonCard>
+              <Skeleton width="32%" size="title" />
+              <div className={styles.chartGhost} aria-hidden="true">
+                {[23, 36, 32, 48, 61, 55, 48, 69, 56, 79, 65, 86].map((height, index) => (
+                  <i key={index} style={{ height: height + '%' }} />
+                ))}
+              </div>
+            </SkeletonCard>
+          ) : (
+            <>
+              <div className={styles.ghostRow}>
+                <Skeleton width="43%" size="field" />
+                <Skeleton width="25%" size="field" />
+              </div>
+              <SkeletonCard>
+                {Array.from({ length: count }, (_, index) => (
+                  <div className={styles.ghostRow} key={index}>
+                    <Skeleton width={index % 2 ? '39%' : '50%'} />
+                    <Skeleton width="15%" />
+                    <Skeleton width="11%" />
+                  </div>
+                ))}
+              </SkeletonCard>
+            </>
+          )}
         </>
       ) : null}
     </div>

@@ -34,7 +34,7 @@ import {
   type Toast,
 } from '@/components';
 import { BRAND_SAMPLES, brandStyle, fitBrandColour } from '@/design/brand';
-import { STYLES, THEME_KEYS, THEMES, type ThemeKey } from '@/design/themes';
+import { DEFAULT_THEME, STYLES, THEME_KEYS, THEMES, type ThemeKey } from '@/design/themes';
 import page from './design.module.css';
 
 interface Paper {
@@ -89,7 +89,7 @@ const BRANDS = ['', ...BRAND_SAMPLES] as const;
 
 /** Every component in every theme, with invented content. Not part of the product's menu. */
 export function Showcase() {
-  const [theme, setTheme] = useState<ThemeKey>('classic');
+  const [theme, setTheme] = useState<ThemeKey>(DEFAULT_THEME);
   const [brand, setBrand] = useState<string>('');
   const [queue, setQueue] = useState<(typeof QUEUES)[number]['key']>('needs');
   const [view, setView] = useState<(typeof VIEWS)[number]['key']>('paper');

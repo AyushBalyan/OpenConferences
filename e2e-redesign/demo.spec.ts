@@ -29,7 +29,7 @@ test('an author sees the demo conference and their papers on Home', async ({ pag
   await expect(card.getByText('2 papers', { exact: true })).toBeVisible();
 
   await card.getByRole('link', { name: 'Open' }).click();
-  await expect(page.getByText(SYMPOSIUM, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(SYMPOSIUM, { exact: true })).toBeVisible();
   // Their papers are listed. Submissions have closed, so the menu does not offer to submit.
   const menu = page.getByRole('navigation', { name: 'Conference' });
   await expect(menu.getByRole('link', { name: 'My papers' })).toBeVisible();
@@ -54,17 +54,7 @@ test('someone with two roles is told both', async ({ page }) => {
 test('a pressed menu entry opens at once and shows a skeleton until its screen arrives', async ({
   page,
 }) => {
-  await signIn(page, 'reviewer4@example.org');
-  const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
-  await card.getByRole('link', { name: 'Open' }).click();
-  const menu = page.getByRole('navigation', { name: 'Conference' });
-  await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-
-  // Hold the request for the next screen, as a slow server would.
+  // Intercept before navigation so production prefetch cannot warm the papers route.
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route(
@@ -75,16 +65,28 @@ test('a pressed menu entry opens at once and shows a skeleton until its screen a
     },
   );
 
-  await menu.getByRole('link', { name: 'My papers' }).click();
-  // The old screen is gone, the entry is marked and a skeleton stands in.
-  await expect(page.getByRole('status', { name: 'Opening this screen' })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'My papers' })).toHaveAttribute(
+  await signIn(page, 'reviewer4@example.org');
+  const card = page.locator('section', { has: page.getByRole('heading', { name: SYMPOSIUM }) });
+  await card.getByRole('link', { name: 'Open' }).click();
+  const menu = page.getByRole('navigation', { name: 'Conference' });
+  await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
     'aria-current',
     'page',
   );
-  await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toHaveCount(0);
 
-  release();
+  try {
+    await menu.getByRole('link', { name: 'My papers' }).click();
+    // The old screen is gone, the entry is marked and a skeleton stands in.
+    await expect(page.getByRole('status', { name: 'Opening this screen' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'My papers' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByRole('heading', { name: 'My reviews', level: 1 })).toHaveCount(0);
+  } finally {
+    release();
+  }
   await expect(page.getByRole('heading', { name: 'My papers', level: 1 })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Opening this screen' })).toHaveCount(0);
 });

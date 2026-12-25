@@ -376,6 +376,9 @@
   min-height: 76px;
   padding: 12px 32px;
 }
+.compactGreeting {
+  display: none;
+}
 .greeting {
   margin-right: auto;
   line-height: 1.2;
@@ -511,11 +514,15 @@
   .side {
     display: none;
     position: fixed;
-    width: min(100%, 320px);
+    width: min(calc(100% - 36px), 336px);
     background: var(--page);
     z-index: 12;
-    top: 68px;
-    height: calc(100dvh - 68px);
+    inset: 8px auto 8px 8px;
+    height: calc(100dvh - 16px);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+    scroll-padding: 64px 0 16px;
     box-shadow: 8px 12px 22px color-mix(in srgb, var(--ink) 12%, transparent);
   }
   .side[data-expanded='true'] {
@@ -551,8 +558,9 @@
   .identity,
   .utility .switcher {
     order: 4;
-    max-width: 100%;
-    width: 100%;
+    margin-left: -54px;
+    max-width: calc(100% + 54px);
+    width: calc(100% + 54px);
     min-height: 32px;
     line-height: 30px;
   }
@@ -570,9 +578,49 @@
 }
 @media (max-width: 800px) {
   .side[data-expanded='true'] {
-    top: 0;
-    height: 100dvh;
-    padding-top: 72px;
+    background: var(--surface);
+  }
+  .side .brand {
+    padding-left: 52px;
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .side .brand > span {
+    display: none;
+  }
+  .mobile[aria-expanded='true'] {
+    left: 20px;
+    top: 20px;
+    background: var(--action-tint);
+    color: var(--action-text);
+  }
+  .side .brand,
+  .side .bottom {
+    flex-shrink: 0;
+  }
+  .greeting strong,
+  .greeting small {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .utility .switcher {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .side .bottom > button,
+  .side .shortcut,
+  .side .accountButton {
+    min-height: 44px;
+  }
+  .side .brand {
+    position: sticky;
+    top: -12px;
+    background: var(--surface);
+    z-index: 2;
+    padding-block: 12px;
+    margin-top: -12px;
   }
 }
 
@@ -698,5 +746,45 @@
 @keyframes openSide {
   from {
     transform: translateX(-100%);
+  }
+}
+
+@media (max-height: 460px) {
+  .workspace .utility {
+    position: static;
+  }
+  .workspace .mobile:not([aria-expanded='true']) {
+    position: absolute;
+  }
+  .jump {
+    max-height: 94dvh;
+  }
+}
+
+@media (max-width: 480px) {
+  .greeting {
+    display: none;
+  }
+  .compactGreeting {
+    display: grid;
+    min-width: 0;
+    max-width: calc(100% - 102px);
+    margin-right: auto;
+    line-height: 1.3;
+  }
+  .compactGreeting strong {
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .compactGreeting small {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .utility .switcher {
+    padding-inline: 8px;
+    text-overflow: ellipsis;
   }
 }

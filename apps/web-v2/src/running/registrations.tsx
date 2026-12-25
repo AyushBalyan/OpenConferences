@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure, AccessNotice } from '@/components/load-failure';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -745,11 +746,11 @@ function List({
           <Glyph name="Submissions" size={16} /> Export as CSV
         </Button>
       </div>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
 
       <div className={styles.split}>
         <div className={work.list + ' ' + f.list}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Registrations"
             hasMore={Boolean(cursor)}
             onReachEnd={() => void showMore()}
@@ -982,10 +983,11 @@ function Proof({
           }}
         />
       </div>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+
       <div className={styles.split}>
         <div className={work.list + ' ' + f.list}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Student proof"
             columns={columns}
             rows={shown}
@@ -1182,9 +1184,9 @@ export function Registrations() {
     !conference.myRoles.some((role) => (RUNS_CONFERENCE as readonly string[]).includes(role))
   )
     return (
-      <Message tone="danger">
+      <AccessNotice>
         Registration management is unavailable for this conference or role.
-      </Message>
+      </AccessNotice>
     );
   const view: View =
     params.get('view') === 'finance'

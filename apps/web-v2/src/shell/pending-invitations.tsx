@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState } from 'react';
 import type { MyPendingInvitation } from '@openconferences/schemas';
 import { Button, Message, SectionCard, Modal } from '@/components';
@@ -67,12 +68,7 @@ export function PendingInvitations({ onAnswered }: { onAnswered: () => void }) {
     return (
       <SectionCard title="Invitations">
         {note && <Message tone={note.tone}>{note.text}</Message>}
-        <Message tone="danger">
-          {invitations.problem}{' '}
-          <Button kind="quiet" onClick={invitations.reload}>
-            Try again
-          </Button>
-        </Message>
+        <LoadFailure {...invitations} />
       </SectionCard>
     );
   if (waiting.length === 0 && !note) return null;

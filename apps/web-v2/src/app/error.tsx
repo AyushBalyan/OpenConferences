@@ -1,23 +1,23 @@
 'use client';
 
-import { Button, Message, SectionCard } from '@/components';
+import { Button } from '@/components';
+import { Interruption } from '@/components/interruption';
 import { ParticipantEntry } from '@/flow/entry';
 
-/** Shown when a screen fails in a way it did not handle itself. */
 export default function ScreenError({ reset }: { error: Error; reset: () => void }) {
   return (
     <ParticipantEntry>
-      <SectionCard title="Something went wrong on this screen">
-        <Message tone="danger">
-          Nothing you entered elsewhere is lost. Try again; if it keeps happening, tell the
-          organisers what you were doing.
-        </Message>
-        <div>
+      <Interruption
+        title="Something went wrong on this screen"
+        retry={
           <Button kind="main" onClick={reset}>
             Try again
           </Button>
-        </div>
-      </SectionCard>
+        }
+      >
+        Try opening this page again. If you were saving changes, check what was saved before
+        repeating the action.
+      </Interruption>
     </ParticipantEntry>
   );
 }

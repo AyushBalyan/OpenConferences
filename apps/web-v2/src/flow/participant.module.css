@@ -296,44 +296,6 @@
   }
 }
 @media (max-width: 760px) {
-  .table table,
-  .table tbody {
-    display: block;
-    width: 100%;
-  }
-  .table thead {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .table table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 16px;
-    gap: 10px;
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-  }
-  .table table td {
-    min-width: 0;
-    display: block;
-    height: auto;
-    border: none;
-    padding: 0;
-    font-size: 13px;
-  }
-  .table td:first-child,
-  .table td:last-child {
-    grid-column: 1/-1;
-  }
-  .table table td:first-child {
-    font-size: 15px;
-  }
-  .table td:last-child :is(a, button) {
-    min-height: 40px;
-  }
   .progress,
   .submit {
     padding: 16px;

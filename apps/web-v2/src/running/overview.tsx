@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure, AccessNotice } from '@/components/load-failure';
 import x from './exceptions.module.css';
 import { figureRows, reportCsv, financeRows } from '@/lib/reports';
 import Link from 'next/link';
@@ -8,7 +9,6 @@ import {
   Button,
   ButtonLink,
   Loading,
-  Message,
   SectionCard,
   SegmentBar,
   SelectField,
@@ -82,7 +82,7 @@ function Attention({
 export function Overview({ analytics = false }: { analytics?: boolean }) {
   const conference = useConference();
   if (!conference.myRoles.some((role) => (RUNS_REVIEWS as readonly string[]).includes(role)))
-    return <Message tone="danger">This view is for the conference committee.</Message>;
+    return <AccessNotice>This view is for the conference committee.</AccessNotice>;
   return <Dashboard key={conference.id} analytics={analytics} />;
 }
 function Dashboard({ analytics }: { analytics: boolean }) {
@@ -110,15 +110,7 @@ function Dashboard({ analytics }: { analytics: boolean }) {
     { remember: 'overview' },
   );
 
-  if (loaded.state === 'failed')
-    return (
-      <Message tone="danger">
-        {loaded.problem}{' '}
-        <Button kind="quiet" onClick={loaded.reload}>
-          Try again
-        </Button>
-      </Message>
-    );
+  if (loaded.state === 'failed') return <LoadFailure {...loaded} />;
   if (loaded.state === 'loading') {
     return (
       <div className={shell.column}>
@@ -373,12 +365,7 @@ export function Money({
   if (loaded.state === 'failed') {
     return (
       <SectionCard title="Registration and money">
-        <Message tone="danger">
-          {loaded.problem}{' '}
-          <Button kind="quiet" onClick={loaded.reload}>
-            Try again
-          </Button>
-        </Message>
+        <LoadFailure {...loaded} />
       </SectionCard>
     );
   }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { problemText } from './browser-api';
-import { currentGeneration, recall, remember, sameData } from './remembered';
+import { ApiProblem, problemText } from './browser-api';
+import { forgetEverything, currentGeneration, recall, remember, sameData } from './remembered';
 
 export type Loaded<T> =
   | { state: 'loading'; data: null; problem: null }
-  | { state: 'failed'; data: null; problem: string }
+  | { state: 'failed'; data: null; problem: string; statusCode?: number }
   | { state: 'ready'; data: T; problem: null };
 
 export interface LoadOptions {
@@ -82,11 +82,19 @@ export function useLoad<T>(
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        // A quiet refresh that fails leaves what is on screen where it is.
+        // Keep cached content through temporary outages, but drop it on loss of access.
+        const lostAccess =
+          error instanceof ApiProblem && (error.status === 401 || error.status === 403);
+        if (lostAccess && memoryKey) forgetEverything();
         setResult((current) =>
-          known && current.state === 'ready'
+          known && current.state === 'ready' && !lostAccess
             ? current
-            : { state: 'failed', data: null, problem: problemText(error, fallback) },
+            : {
+                state: 'failed',
+                data: null,
+                problem: problemText(error, fallback),
+                ...(error instanceof ApiProblem ? { statusCode: error.status } : {}),
+              },
         );
       });
     return () => {
@@ -94,6 +102,11 @@ export function useLoad<T>(
     };
   }, [key, memoryKey, turn, fallback]);
 
-  const reload = useCallback(() => setTurn((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setResult((current) =>
+      current.state === 'failed' ? { state: 'loading', data: null, problem: null } : current,
+    );
+    setTurn((value) => value + 1);
+  }, []);
   return { ...result, reload };
 }

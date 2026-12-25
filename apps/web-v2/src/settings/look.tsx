@@ -1,6 +1,8 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState } from 'react';
+import { DEFAULT_THEME } from '@/design/themes';
 import { APPEARANCE_THEMES, type AppearanceTheme } from '@openconferences/schemas';
 import {
   Badge,
@@ -38,7 +40,7 @@ export function LookSettings() {
   const refresh = useRefreshConference();
   const id = conference.id;
   const current = conference.appearance;
-  const [theme, setTheme] = useState<AppearanceTheme>(current?.theme ?? 'classic');
+  const [theme, setTheme] = useState<AppearanceTheme>(current?.theme ?? DEFAULT_THEME);
   const [colour, setColour] = useState(current?.brandColour ?? '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -62,7 +64,7 @@ export function LookSettings() {
   const typed = colour.trim();
   const colourOk = typed === '' || COLOUR.test(typed);
   const changed =
-    theme !== (current?.theme ?? 'classic') ||
+    theme !== (current?.theme ?? DEFAULT_THEME) ||
     typed.toUpperCase() !== (current?.brandColour ?? '').toUpperCase();
   const preview = conferenceLook({ theme, brandColour: colourOk && typed ? typed : null });
 
@@ -101,7 +103,7 @@ export function LookSettings() {
   return (
     <>
       {note ? <Message tone={note.tone}>{note.text}</Message> : null}
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
       <div className={styles.appearance}>
         <div className={styles.appearanceChoices}>
           <LockedSection title="Style and theme" editing={editing} onEdit={() => setEditing(true)}>
@@ -136,8 +138,8 @@ export function LookSettings() {
           <LockedSection title="Brand colour" editing={editing} onEdit={() => setEditing(true)}>
             <div className={flow.stack}>
               <p className={flow.small}>
-                Your own colour takes the place of the theme&apos;s accent, on buttons and links. If
-                it would be hard to read, it is darkened or lightened just enough.
+                Your brand colour highlights the current page in the conference menu. If it would be
+                hard to read, it is darkened or lightened just enough.
               </p>
               <TextField
                 label="Colour (optional)"
@@ -195,7 +197,7 @@ export function LookSettings() {
                 <Button
                   kind="quiet"
                   onClick={() => {
-                    setTheme(current?.theme ?? 'classic');
+                    setTheme(current?.theme ?? DEFAULT_THEME);
                     setColour(current?.brandColour ?? '');
                     setEditing(false);
                   }}

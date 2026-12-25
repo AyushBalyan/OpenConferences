@@ -347,6 +347,7 @@ const sections: LegalSection[] = [
 export default function TermsPage() {
   return (
     <LegalDocument
+      kind="terms"
       title="Terms of use"
       updated={updated}
       lede={`These terms govern use of ${productName}. They cover the account you sign in with and the conference work that account is allowed to do.`}

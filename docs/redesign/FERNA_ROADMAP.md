@@ -2,7 +2,7 @@
 
 Audit baseline [8c767c3](https://github.com/AyushBalyan/OpenConferences/commit/8c767c39008a895824dec81bcdbf2e2be25ca105) on `redesign`. This tracks the visual work within [product Phase 4](PLAN.md#phase-4-new-frontend). The phase numbers below follow the design iterations. The product plan, [decisions](DECISIONS.md) and [cutover criteria](CUTOVER.md) still apply.
 
-**Phase 13 is implemented.** Next is Phase 14, shared states, accessibility and release review.
+**Phase 14E passed local release review.** See the [test results and deployment checks](PHASE_14E_REVIEW.md).
 
 ## What is in place
 
@@ -60,10 +60,11 @@ Implemented means the primary surface exists in [web-v2](../../apps/web-v2/src).
 
 ### 14 · Shared states, accessibility and release review
 
-- Apply the same hierarchy and recovery actions to [404](../../apps/web-v2/src/app/not-found.tsx), [unexpected errors](../../apps/web-v2/src/app/error.tsx), expired sessions, permission failures and empty workspaces. Review [feedback](../../apps/web-v2/src/components/feedback.tsx), [illustrations](../../apps/web-v2/src/components/illustrations.tsx) and [loading](../../apps/web-v2/src/shell/screen-loading.tsx) together. Keep high-density tools quiet and reserve large scenes for entry and completion.
-- Align [Privacy and Terms](../../apps/web-v2/src/legal/legal-document.tsx) with the public header, readable line lengths, contents navigation and a clear return path.
-- Run a visual and functional pass with author, reviewer, chair, organiser, organisation admin and multi-role demo accounts. Check 320–390 px phones, tablet and desktop, 200% zoom, keyboard-only navigation, visible focus, screen-reader announcements, reduced motion, long names and alternate conference themes. Include loading, no results, failure, success and retry.
-- Extend the [redesign browser tests](../../e2e-redesign) with public route, return-link and visual checks. Verify the preview tabs pause and resume, the keynote stays clear of controls, the campus appears at the end, and motion remains optional. Re-run the existing workflows against the local API before sign-off.
+- **14A · Implemented.** [Shared feedback](../../apps/web-v2/src/components/feedback.tsx) now includes queue and overview skeletons, illustrated empty results and distinct notices. [Read failures](../../apps/web-v2/src/components/load-failure.tsx) offer retry, sign-in with a return address or a route home. Confirmations restore focus and let the calling screen handle Escape. Full-page errors and missing routes share a campus illustration.
+- **14B · Implemented.** Narrow tables show labelled records. The mobile drawer keeps keyboard focus inside and phone detail sheets open from the bottom. Browser checks cover 320, 390, 768 and 1024 px.
+- **14C · Implemented.** Shared sheets expose modal semantics, validation and lists announce changes, and animated counts expose final values. Checks cover keyboard navigation, theme contrast, reduced motion and a 640 × 400 viewport equivalent to 200% zoom on 1280 × 800. Native zoom and screen-reader listening tests remain manual.
+- **14D · Implemented.** The product tour, Privacy and Terms share navigation and a footer. The legal pages have dedicated illustrations, a responsive section index, stable anchors and links back to the tour.
+- **14E · Local review complete.** All 69 Chromium scenarios passed on the production build. The [review](PHASE_14E_REVIEW.md) covers role journeys, mobile and desktop layouts, navigation fixes, public previews, recovery and performance.
 
 ## Inventory questions and scope
 
@@ -86,4 +87,4 @@ Reviewed the 32 page entries in [the app router](../../apps/web-v2/src/app), the
 | Conference participants |     7 | Under the same prefix, updates, submit, papers, paper detail, submitted receipt, my-reviews and assignment detail               |
 | Internal                |     2 | `/design` and `/health`                                                                                                         |
 
-Browser spot checks at 375 and 1280 px covered sign-in, incomplete reset, missing invitation and decline tokens, invalid submission links, Privacy and 404. The running development server returned 404 for `/welcome` while `/` returned 200. A clean temporary Next.js server using the same web source returned 200 with the landing headline at `/welcome`. The normal preview returned 200 for `/welcome` during Phase 10A. At the original audit, the local API had no listener on port 3101, so authenticated findings are source and test reviews. The browser suite was not run in this audit.
+The [Phase 14E release review](PHASE_14E_REVIEW.md) supersedes the original browser spot checks. The public tour at `/welcome` and the guest landing page at `/` both passed against the local release environment. Deployment checks remain in [CUTOVER.md](CUTOVER.md).

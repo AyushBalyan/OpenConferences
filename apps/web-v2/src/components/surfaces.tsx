@@ -176,7 +176,7 @@ export function SidePanel({
   children: ReactNode;
 }) {
   const titleId = useId();
-  const sheet = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   // The newest onClose, so the listeners below never hold on to an old one.
   const closeNow = useRef(onClose);
@@ -246,7 +246,10 @@ export function SidePanel({
         aria-hidden="true"
         onClick={close}
       />
-      <aside
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-detail-sheet=""
         ref={sheet}
         tabIndex={-1}
         className={cx(styles.panel, styles.sheet, leaving && styles.sheetLeaving)}
@@ -265,7 +268,7 @@ export function SidePanel({
         </div>
         <div className={styles.panelBody}>{children}</div>
         {footer ? <div className={styles.sheetFoot}>{footer}</div> : null}
-      </aside>
+      </div>
     </>
   );
 }
@@ -303,28 +306,64 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const descriptionId = useId();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!open || !dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus({ preventScroll: true });
+    };
   }, [open]);
 
   return (
-    <dialog ref={ref} className={styles.modal} aria-labelledby={titleId} onClose={onClose}>
+    <dialog
+      ref={ref}
+      className={styles.modal}
+      aria-labelledby={titleId}
+      aria-describedby={typeof children === 'string' ? descriptionId : undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <div className={cx(styles.panelHead, warning && styles.panelHeadWarning)}>
+        <span className={styles.modalMark} aria-hidden="true">
+          {warning ? (
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4v.1" />
+            </svg>
+          ) : (
+            <Glyph name="Decisions" size={22} />
+          )}
+        </span>
         <div>
           {kicker ? <div className={styles.panelKicker}>{kicker}</div> : null}
           <h2 id={titleId} className={styles.panelTitle}>
             {title}
           </h2>
         </div>
-        <IconButton label="Cancel" onClick={onClose}>
+        <IconButton label="Close dialog" onClick={onClose}>
           <CloseIcon />
         </IconButton>
       </div>
-      {children ? <div className={styles.panelBody}>{children}</div> : null}
+      {children ? (
+        <div id={descriptionId} className={styles.panelBody}>
+          {children}
+        </div>
+      ) : null}
       <div className={styles.modalActions}>{actions}</div>
     </dialog>
   );
@@ -358,7 +397,14 @@ export function NavMenu({
   const [glide, setGlide] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
     const item = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    setGlide(item ? { top: item.offsetTop, height: item.offsetHeight } : null);
+    const measure = () => {
+      setGlide(item?.offsetHeight ? { top: item.offsetTop, height: item.offsetHeight } : null);
+    };
+    measure();
+    if (!item || !nav.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav.current);
+    return () => observer.disconnect();
   }, [currentHref, entries]);
 
   return (

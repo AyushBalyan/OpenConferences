@@ -390,7 +390,7 @@ export const THEMES: Record<ThemeKey, Theme> = {
 };
 
 /** The theme a conference starts on, and the first theme of each style (decision D9). */
-export const DEFAULT_THEME: ThemeKey = 'classic';
+export const DEFAULT_THEME: ThemeKey = 'sage';
 export const FIRST_THEME_OF_STYLE: Record<StyleKey, ThemeKey> = {
   blocks: 'classic',
   ink: 'paper',

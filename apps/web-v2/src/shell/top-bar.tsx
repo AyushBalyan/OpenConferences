@@ -48,6 +48,18 @@ export function AccountMenu() {
         className={shell.accountButton}
         aria-expanded={open}
         aria-controls={id}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          event.preventDefault();
+          setOpen(true);
+          const last = event.key === 'ArrowUp';
+          requestAnimationFrame(() => {
+            const items = box.current?.querySelectorAll<HTMLElement>(
+              'a,button:not([aria-controls])',
+            );
+            items?.item(last ? items.length - 1 : 0)?.focus();
+          });
+        }}
         onClick={() => setOpen((value) => !value)}
       >
         <span aria-hidden="true" className={shell.initial}>

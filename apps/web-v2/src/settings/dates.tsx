@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState, type FormEvent } from 'react';
 import { CONFERENCE_PHASES, type ConferencePhaseKind } from '@openconferences/schemas';
 import {
@@ -267,7 +268,7 @@ export function Dates() {
             Times are in {zone === 'UTC' ? 'UTC' : zone}, the conference&apos;s time zone. A phase
             that belongs to a feature shows here while that feature is on.
           </p>
-          {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+          {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
           <div className={s.schedule}>
             {kinds.map((kind) => {
               const phase = CONFERENCE_PHASES[kind];

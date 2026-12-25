@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';
@@ -165,7 +166,7 @@ function Write({ conferenceId, onSent }: { conferenceId: string; onSent: (note: 
             <option value="REVIEWERS">Reviewers</option>
           </SelectField>
 
-          {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+          {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
           {loaded.state === 'ready' && all.length === 0 ? (
             <Message tone="attention">This conference has no {who} to write to yet.</Message>
           ) : null}
@@ -477,12 +478,13 @@ function EmailLog({
           Check again
         </Button>
       </div>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+
       {problem ? <Message tone="danger">{problem}</Message> : null}
 
       <div className={styles.split}>
         <div className={work.list + ' ' + c.list}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Emails this conference has sent"
             columns={columns}
             rows={rows}

@@ -27,7 +27,7 @@ export const APPEARANCE_THEME_KEYS = Object.keys(APPEARANCE_THEMES) as [
 ];
 
 /** The theme a conference has until its organiser chooses another. */
-export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = 'classic';
+export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = 'sage';
 
 export const appearanceThemeSchema = z.enum(APPEARANCE_THEME_KEYS);
 

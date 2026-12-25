@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { Glyph } from '@/components/glyph';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -188,7 +189,7 @@ export function MyPapers() {
           </ButtonLink>
         ) : null}
       </PageHeader>
-      {papers.state === 'failed' ? <Message tone="danger">{papers.problem}</Message> : null}
+      {papers.state === 'failed' ? <LoadFailure {...papers} /> : null}
       {papers.state !== 'failed' ? (
         <>
           {all.length > 0 ? (

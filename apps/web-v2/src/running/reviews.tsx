@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';
@@ -414,7 +415,7 @@ export function Reviews() {
     loaded.reload();
   };
 
-  if (loaded.state === 'failed') return <Message tone="danger">{loaded.problem}</Message>;
+  if (loaded.state === 'failed') return <LoadFailure {...loaded} />;
 
   const rows = loaded.data?.papers.data ?? [];
   const summary = loaded.data?.papers.summary;

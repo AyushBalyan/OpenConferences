@@ -141,7 +141,7 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
     .getByRole('row', { name: new RegExp(title) })
     .getByRole('button', { name: new RegExp(title) })
     .click();
-  const panel = page.getByRole('complementary', { name: title });
+  const panel = page.getByRole('dialog', { name: title });
   await expect(panel.getByText('Nora Varga, Delta University (corresponding)')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -203,7 +203,7 @@ test('a chair assigns through a draft, confirms once, and releases a reviewer wi
     .getByRole('row', { name: new RegExp(title) })
     .getByRole('button', { name: new RegExp(title) })
     .click();
-  const panel = page.getByRole('complementary', { name: title });
+  const panel = page.getByRole('dialog', { name: title });
   await expect(panel.getByText('1 of the 2 reviewers it needs')).toBeVisible();
 
   // Adding to the draft saves nothing yet.
@@ -276,7 +276,7 @@ test('a chair reads a reminder before sending it, from the reviewer view', async
     .getByRole('row', { name: new RegExp(name) })
     .getByRole('button', { name: new RegExp(name) })
     .click();
-  const panel = page.getByRole('complementary', { name });
+  const panel = page.getByRole('dialog', { name });
   await panel.getByRole('button', { name: 'Send reminder' }).click();
 
   const first = page.getByRole('dialog', { name: `Remind ${name}` });
@@ -329,7 +329,7 @@ test('a chair writes to chosen reviewers, reads the message, sends it, and finds
   await expect(row).toContainText('To reviewer1@example.org');
   await expect(row).toContainText(/Queued|Sent/);
   await row.getByRole('button', { name: new RegExp(subject) }).click();
-  await expect(page.getByRole('complementary', { name: subject })).toContainText(
+  await expect(page.getByRole('dialog', { name: subject })).toContainText(
     'Kind of email: conference.message',
   );
 });
@@ -348,7 +348,7 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   // Invite with a name and a research field, as a link to send by hand.
   const email = `e2e-people-${stamp()}@example.org`;
   await page.getByRole('button', { name: 'Invite a reviewer' }).click();
-  await expect(page.getByRole('complementary', { name: 'Invite a reviewer' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Invite a reviewer' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Name (optional)').fill('Dr Lena Fischer');
   const fields = page.getByLabel('Research fields (optional)');
@@ -367,7 +367,7 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
 
   // Withdrawing asks first.
   await row.getByRole('button', { name: /Dr Lena Fischer/ }).click();
-  const panel = page.getByRole('complementary', { name: 'Dr Lena Fischer' });
+  const panel = page.getByRole('dialog', { name: 'Dr Lena Fischer' });
   await panel.getByRole('button', { name: 'Withdraw' }).click();
   const confirm = page.getByRole('dialog', { name: 'Withdraw the invitation to Dr Lena Fischer?' });
   await confirm.getByRole('button', { name: 'Withdraw the invitation' }).click();
@@ -383,7 +383,10 @@ test('a chair invites a reviewer with what they work on, withdraws the invitatio
   await expect(page.getByText('An organiser changes who has which role.')).toBeVisible();
   await page.getByRole('button', { name: /^Chairs\s*1$/ }).click();
   await expect(page.getByRole('row', { name: /Chidi Okafor/ })).toContainText('Chair');
-  await page.getByRole('button', { name: /^Everyone/ }).click();
+  await page
+    .getByRole('group', { name: 'Show members' })
+    .getByRole('button', { name: /^Everyone/ })
+    .click();
   await page.getByLabel('Search by name or email').fill('reviewer1@');
   await expect(page.getByRole('row', { name: /Rana Lindqvist/ })).toContainText('Reviewer');
 });

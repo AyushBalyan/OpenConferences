@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
@@ -80,7 +81,7 @@ function Form() {
           title="Create a conference"
           lead="You’ll be the organiser. Submissions stay closed until you open them."
         />
-        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+        {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
         {loaded.state === 'loading' && (
           <Loading shape="lines" label="Loading organisations" count={4} />
         )}

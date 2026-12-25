@@ -90,11 +90,11 @@ code {
 }
 
 /* Keep keyboard targets clear of the sticky workspace header. */
-html:has([data-workspace]) {
+html:has([data-workspace]:not(#top)) {
   scroll-padding-top: 88px;
 }
 @media (max-width: 800px) {
-  html:has([data-workspace]) {
+  html:has([data-workspace]:not(#top)) {
     scroll-padding-top: 124px;
   }
 }
@@ -149,5 +149,22 @@ html:has([data-workspace]) {
   :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true']) {
     outline: 2px solid Highlight;
     outline-offset: -3px;
+  }
+}
+
+/* Keep focus visible on tinted controls, including at high magnification. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  scroll-margin-block: 12px;
+}
+:where(input, textarea)::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  :is(button, select, input, textarea, [role='dialog']) {
+    border: 1px solid ButtonText;
+  }
+  [aria-invalid='true'] {
+    border: 2px dashed CanvasText;
   }
 }

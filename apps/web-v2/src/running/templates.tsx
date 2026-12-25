@@ -1,7 +1,8 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState } from 'react';
-import { Badge, DataList, Message, QueueChips, type Column } from '@/components';
+import { Badge, DataList, QueueChips, type Column } from '@/components';
 import { api, expectStatus, PAGE_SIZE } from '@/lib/browser-api';
 import { emailName, inUse, wordings, type EmailWording, type Template } from '@/lib/templates';
 import { useLoad } from '@/lib/use-load';
@@ -96,7 +97,6 @@ export function Templates({
 
   return (
     <>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
       <p className={flow.small}>
         Every email the product sends. Open one to reword it in plain text and see how it will read.
         Your own wording applies to every conference of your organisation.
@@ -126,6 +126,7 @@ export function Templates({
       </div>
       <div className={work.list + ' ' + c.list}>
         <DataList
+          failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
           caption="Email templates"
           columns={columns}
           rows={shown}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { z } from 'zod';
@@ -452,11 +453,10 @@ function Invitations({
         <Invite conferenceId={conferenceId} onDone={done} onClose={() => setInviting(false)} />
       ) : null}
 
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-
       <div className={styles.split}>
         <div className={work.list + ' ' + c.list}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Reviewer invitations"
             columns={columns}
             rows={shown}
@@ -1002,11 +1002,10 @@ function Members({
         />
       ) : null}
 
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
-
       <div className={styles.split}>
         <div className={work.list + ' ' + c.list}>
           <DataList
+            failure={loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
             caption="Members of the conference"
             columns={columns}
             rows={shown}

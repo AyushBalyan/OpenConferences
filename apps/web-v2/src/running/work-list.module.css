@@ -398,7 +398,7 @@
   height: 7px;
   accent-color: var(--action);
 }
-.page aside {
+.page [data-detail-sheet] {
   inset: 10px 10px 10px auto;
   width: min(560px, calc(100vw - 20px));
   border-radius: 24px;
@@ -406,26 +406,26 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.page aside > div:first-child {
+.page [data-detail-sheet] > div:first-child {
   flex: none;
   background: var(--surface);
   padding: 18px 22px;
   border-bottom: 1px solid var(--line);
 }
-.page aside h2 {
+.page [data-detail-sheet] h2 {
   font-size: 21px;
   letter-spacing: -0.4px;
   line-height: 1.25;
   max-height: 19dvh;
   overflow: auto;
 }
-.page aside > div:nth-child(2) {
+.page [data-detail-sheet] > div:nth-child(2) {
   overflow-y: auto;
   overscroll-behavior: contain;
   flex: 1 1 auto;
   padding: 22px;
 }
-.page aside > div:nth-child(3) {
+.page [data-detail-sheet] > div:nth-child(3) {
   flex: none;
   background: var(--surface);
   color: var(--ink);
@@ -433,44 +433,44 @@
   padding: 14px 22px;
   gap: 10px;
 }
-.page aside > div:nth-child(3) > span {
+.page [data-detail-sheet] > div:nth-child(3) > span {
   flex: 1 1 210px;
   font-size: 13px;
 }
-.page aside button,
-.page aside a,
+.page [data-detail-sheet] button,
+.page [data-detail-sheet] a,
 .page dialog button {
   font-size: 14px;
   min-height: 38px;
   padding-inline: 12px;
 }
-.page aside dl {
+.page [data-detail-sheet] dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.page aside dd {
+.page [data-detail-sheet] dd {
   margin: 0;
 }
-.page aside h3 {
+.page [data-detail-sheet] h3 {
   font-size: 16px;
   letter-spacing: -0.2px;
 }
-.page aside input,
-.page aside textarea {
+.page [data-detail-sheet] input,
+.page [data-detail-sheet] textarea {
   font-size: 14px;
   border: 1px solid var(--line);
 }
-.page aside fieldset > div {
+.page [data-detail-sheet] fieldset > div {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.page aside fieldset label {
+.page [data-detail-sheet] fieldset label {
   border-width: 1px;
   gap: 8px;
   padding: 12px;
 }
-.page aside fieldset label span {
+.page [data-detail-sheet] fieldset label span {
   font-size: 13px;
 }
-.page aside fieldset label[data-checked] {
+.page [data-detail-sheet] fieldset label[data-checked] {
   box-shadow: inset 0 0 0 1px var(--action);
 }
 .page dialog {
@@ -503,64 +503,24 @@
   .page > header {
     margin-bottom: 10px;
   }
-  .list table,
-  .list tbody {
-    display: block;
-  }
-  .list thead {
-    position: absolute;
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-  }
-  .list tbody tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    padding: 13px 15px;
-    gap: 7px;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-  }
-  .list table td {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: 0;
-    font-size: 13px;
-    min-width: 0;
-  }
-  .list table td:first-child {
-    grid-column: 1/-1;
-    font-size: 14px;
-  }
-  .list table td:last-child {
-    display: none;
-  }
-  .list table td:nth-child(3) {
-    max-width: 40vw;
-  }
-  .list tbody tr:hover td {
-    background: transparent;
-  }
   .page .controls > div {
     flex: 1 1 120px;
   }
   .page .controls .search {
     flex-basis: 100%;
   }
-  .page aside > div:first-child,
-  .page aside > div:nth-child(2),
-  .page aside > div:nth-child(3) {
+  .page [data-detail-sheet] > div:first-child,
+  .page [data-detail-sheet] > div:nth-child(2),
+  .page [data-detail-sheet] > div:nth-child(3) {
     padding: 14px;
   }
-  .page aside h2 {
+  .page [data-detail-sheet] h2 {
     font-size: 18px;
   }
-  .page aside fieldset > div {
+  .page [data-detail-sheet] fieldset > div {
     grid-template-columns: 1fr;
   }
-  .page aside > div:nth-child(3) > button {
+  .page [data-detail-sheet] > div:nth-child(3) > button {
     width: 100%;
   }
   .tabs button[aria-pressed] {

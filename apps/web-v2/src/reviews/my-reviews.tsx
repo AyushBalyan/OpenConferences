@@ -1,4 +1,5 @@
 'use client';
+import { LoadFailure } from '@/components/load-failure';
 import { Recovery } from '@/components/recovery';
 
 import { useState } from 'react';
@@ -201,7 +202,7 @@ export function MyReviews() {
     <div className={work.page}>
       <PageHeader title="My reviews" lead={conference.name} />
       {notice ? <Message tone="good">{notice}</Message> : null}
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
       {loaded.state === 'ready' && all.length > 0 ? (
         <>
           <SummaryCards

@@ -1,11 +1,12 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState, type ReactNode } from 'react';
 import {
   Badge,
+  Button,
   ButtonLink,
   EmptyState,
-  Message,
   PageHeader,
   SectionCard,
   Loading,
@@ -119,7 +120,7 @@ function Conferences() {
           )}
         </PageHeader>
         <PendingInvitations onAnswered={loaded.reload} />
-        {loaded.state === 'failed' && <Message tone="danger">{loaded.problem}</Message>}
+        {loaded.state === 'failed' && <LoadFailure {...loaded} />}
         {loaded.state === 'loading' && (
           <Loading label="Loading your conferences" shape="cards" count={2} />
         )}
@@ -195,7 +196,17 @@ function Conferences() {
                         ? 'Try another conference name.'
                         : 'Choose All conferences to see your full list.'
                     }
-                  />
+                  >
+                    {' '}
+                    <Button
+                      onClick={() => {
+                        setQuery('');
+                        setFilter('All conferences');
+                      }}
+                    >
+                      Show all conferences
+                    </Button>
+                  </EmptyState>
                 )}
               </div>
             </div>

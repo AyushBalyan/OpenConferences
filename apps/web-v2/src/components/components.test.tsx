@@ -52,6 +52,14 @@ describe('fields', () => {
     expect(markup).toContain('id="email-error"');
   });
 
+  it('preserves external instructions when validation changes', () => {
+    const markup = html(
+      <TextField id="title" label="Title" aria-describedby="guide" error="Include a title" />,
+    );
+    expect(markup).toContain('aria-describedby="guide title-error"');
+    expect(markup).toContain('aria-live="polite"');
+  });
+
   it('leaves a valid field unmarked', () => {
     const markup = html(
       <SelectField id="track" label="Track">
@@ -122,6 +130,37 @@ describe('DataList', () => {
     expect(markup).not.toContain('Showing');
   });
 
+  it('never reports no matches or offers pagination after a failed read', () => {
+    const markup = html(
+      <DataList
+        caption="Papers"
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.title}
+        failure={<Message tone="danger">Try again</Message>}
+        empty="No papers"
+        hasMore
+        onReachEnd={() => {}}
+      />,
+    );
+    expect(markup).toContain('Try again');
+    expect(markup).not.toMatch(/No papers|Show more|<table/);
+  });
+  it('announces a single loading label and hides the placeholder rows', () => {
+    const markup = html(
+      <DataList
+        caption="Papers"
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.title}
+        loading
+        empty="No papers"
+      />,
+    );
+    expect(markup).toContain('Loading Papers');
+    expect(markup).toContain('<tr aria-hidden="true">');
+    expect(markup).not.toContain('No papers');
+  });
   it('shows the empty state in place of an empty list', () => {
     const markup = html(
       <DataList
@@ -260,7 +299,7 @@ describe('SidePanel', () => {
       </SidePanel>,
     );
     expect(markup).toMatch(/<div[^>]*data-scrim=""[^>]*aria-hidden="true"/);
-    expect(markup).toMatch(/<aside[^>]*aria-labelledby=/);
+    expect(markup).toMatch(/<div role="dialog" aria-modal="true"[^>]*aria-labelledby=/);
     expect(markup).toContain('Close details');
   });
 });
@@ -296,7 +335,7 @@ describe('Loading', () => {
     expect(markup).not.toMatch(/>[A-Za-z]/);
   });
 
-  it.each(['lines', 'card', 'cards', 'form', 'page', 'overview'] as const)(
+  it.each(['lines', 'card', 'cards', 'form', 'page', 'overview', 'queue'] as const)(
     'draws the %s shape',
     (shape) => {
       expect(html(<Loading label="Loading" shape={shape} />)).toContain(`data-shape="${shape}"`);

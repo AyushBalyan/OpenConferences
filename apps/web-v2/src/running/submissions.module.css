@@ -39,7 +39,7 @@
   color: var(--ink-2);
 }
 .heading a,
-.page aside a {
+.page [data-detail-sheet] a {
   box-shadow: 0 7px 16px -7px var(--action);
   min-height: 40px;
   font-size: 14px;
@@ -161,7 +161,7 @@
   border-radius: 50%;
   margin-right: 5px;
 }
-.page aside {
+.page [data-detail-sheet] {
   width: min(480px, calc(100vw - 20px));
   inset: 10px 10px 10px auto;
   border-radius: 24px;
@@ -169,25 +169,25 @@
   overflow: hidden;
   overscroll-behavior: contain;
 }
-.page aside > div:first-child,
-.page aside > div:last-child {
+.page [data-detail-sheet] > div:first-child,
+.page [data-detail-sheet] > div:last-child {
   background: var(--surface);
   color: var(--ink);
   padding: 18px 22px;
   flex: none;
   border-bottom: 1px solid var(--line);
 }
-.page aside > div:last-child {
+.page [data-detail-sheet] > div:last-child {
   border-top: 1px solid var(--line);
   gap: 8px;
 }
-.page aside > div:nth-child(2) {
+.page [data-detail-sheet] > div:nth-child(2) {
   overflow-y: auto;
   overscroll-behavior: contain;
   flex: 1 1 auto;
   padding: 22px;
 }
-.page aside h2 {
+.page [data-detail-sheet] h2 {
   font-weight: 650;
   font-size: 21px;
   line-height: 1.24;
@@ -196,7 +196,7 @@
   max-height: 22dvh;
   overflow: auto;
 }
-.page aside h3 {
+.page [data-detail-sheet] h3 {
   font-size: 11px;
   letter-spacing: 1.25px;
   text-transform: uppercase;
@@ -272,13 +272,13 @@
   .list th:first-child {
     width: 62%;
   }
-  .page aside > div:last-child > * {
+  .page [data-detail-sheet] > div:last-child > * {
     width: 100%;
   }
-  .page aside > div:last-child {
+  .page [data-detail-sheet] > div:last-child {
     padding: 10px 14px;
   }
-  .page aside > div:nth-child(2) {
+  .page [data-detail-sheet] > div:nth-child(2) {
     padding: 16px;
   }
 }

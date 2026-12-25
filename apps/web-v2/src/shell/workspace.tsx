@@ -67,12 +67,35 @@ export function Workspace({
   };
   useEffect(() => {
     if (!expanded) return;
+    const menu = document.getElementById('workspace-menu');
+    const trigger = menuButton.current;
+    menu?.querySelector<HTMLElement>('a[aria-current="page"],button[aria-current="page"]')?.focus();
+    const cycle = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !menu || !trigger || document.querySelector('dialog[open]'))
+        return;
+      const items = Array.from(
+        menu.querySelectorAll<HTMLElement>(
+          'a[href],button:enabled,select:enabled,input:enabled,[tabindex="0"]',
+        ),
+      ).filter((item) => item.getClientRects().length && item.tabIndex >= 0);
+      const last = items.at(-1);
+      if (!last) return;
+      if (event.shiftKey && document.activeElement === trigger) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        trigger.focus();
+      }
+    };
+    document.addEventListener('keydown', cycle);
     const desktop = window.matchMedia('(min-width: 801px)');
     const close = () => setExpanded(false);
     desktop.addEventListener('change', close);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      document.removeEventListener('keydown', cycle);
       desktop.removeEventListener('change', close);
       document.body.style.overflow = overflow;
     };
@@ -133,6 +156,7 @@ export function Workspace({
       <aside
         className={s.side}
         id="workspace-menu"
+        aria-label={personal ? 'Workspace navigation' : 'Conference navigation'}
         data-expanded={expanded}
         onClick={(event) => {
           if ((event.target as Element).closest('a')) setExpanded(false);
@@ -169,6 +193,16 @@ export function Workspace({
       </aside>
       <div className={s.content} inert={expanded}>
         <header className={s.utility}>
+          <div className={s.compactGreeting}>
+            <strong>{current}</strong>
+            <small>
+              {now?.toLocaleDateString('en-GB', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+              })}
+            </small>
+          </div>
           <div className={s.greeting}>
             <strong>
               Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}

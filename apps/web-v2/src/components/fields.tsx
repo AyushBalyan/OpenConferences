@@ -43,11 +43,14 @@ function FieldShell({
           {hint}
         </span>
       ) : null}
-      {error ? (
-        <span id={`${id}-error`} className={styles.error}>
-          {error}
-        </span>
-      ) : null}
+      <span
+        id={`${id}-error`}
+        className={error ? styles.error : styles.fileInput}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {error}
+      </span>
     </div>
   );
 }
@@ -67,8 +70,11 @@ export function TextField({
         {...rest}
         id={id}
         className={styles.field}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={
+          [rest['aria-describedby'], describedBy(id, hint, error)].filter(Boolean).join(' ') ||
+          undefined
+        }
       />
     </FieldShell>
   );
@@ -89,8 +95,11 @@ export function TextArea({
         {...rest}
         id={id}
         className={cx(styles.field, styles.textarea)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={
+          [rest['aria-describedby'], describedBy(id, hint, error)].filter(Boolean).join(' ') ||
+          undefined
+        }
       />
     </FieldShell>
   );
@@ -111,8 +120,11 @@ export function SelectField({
         {...rest}
         id={id}
         className={styles.field}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={
+          [rest['aria-describedby'], describedBy(id, hint, error)].filter(Boolean).join(' ') ||
+          undefined
+        }
       >
         {children}
       </select>

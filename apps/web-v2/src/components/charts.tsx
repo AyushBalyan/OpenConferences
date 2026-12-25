@@ -173,7 +173,11 @@ function Counted({ text }: { text: string }) {
     setShown(countAt(text, 0));
   }, [text]);
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) {
+      setShown(text);
+      return;
+    }
     let frame = 0;
     const started = performance.now();
     const step = (now: number) => {
@@ -182,9 +186,23 @@ function Counted({ text }: { text: string }) {
       if (progress < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    const finish = () => {
+      if (!motion.matches) return;
+      cancelAnimationFrame(frame);
+      setShown(text);
+    };
+    motion.addEventListener('change', finish);
+    return () => {
+      motion.removeEventListener('change', finish);
+      cancelAnimationFrame(frame);
+    };
   }, [text]);
-  return <>{shown}</>;
+  return (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className={styles.fileInput}>{text}</span>
+    </>
+  );
 }
 
 /** One figure that matters, large, with what it counts and a line of context. */

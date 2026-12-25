@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useState } from 'react';
 import type { z } from 'zod';
 import type { organizationSchema } from '@openconferences/schemas';
@@ -307,7 +308,7 @@ function Page() {
           title="Organisation"
           lead="Manage shared defaults here. Change conference roles in People."
         />
-        {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+        {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
         {loaded.state === 'loading' ? (
           <Loading label="Loading the organisation" shape="lines" count={4} />
         ) : null}

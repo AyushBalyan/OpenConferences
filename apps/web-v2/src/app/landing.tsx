@@ -3,8 +3,8 @@ import { Glyph } from '@/components/glyph';
 import { productName } from '@/lib/product';
 import { ProcessIllustration } from '@/design/process-illustration';
 import { RoleIllustration } from '@/design/role-illustrations';
-import { ConferenceKeynote, FooterFoliage } from '@/design/conference-keynote';
-import keynote from '@/design/conference-keynote.module.css';
+import { ConferenceKeynote } from '@/design/conference-keynote';
+import { PublicHeader, PublicFooter } from './public-navigation';
 import { CampusPanorama } from '@/design/campus-panorama';
 import { IllustratedLanding } from './illustrated-landing';
 import { Preview } from './preview';
@@ -56,36 +56,11 @@ const questions = [
   ],
 ];
 
-function Brand() {
-  return (
-    <a className={s.brand} href="#top">
-      <span>
-        <Glyph name="Logo" size={25} />
-      </span>
-      {productName}
-    </a>
-  );
-}
-
 export function Landing() {
   return (
     <IllustratedLanding>
-      <header className={s.header}>
-        <Brand />
-        <nav aria-label="Explore">
-          <a href="#demo">Product</a>
-          <a href="#process">How it works</a>
-          <a href="#roles">Who it’s for</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <div className={s.actions}>
-          <Link href="/account/sign-in">Sign in</Link>
-          <Link className={s.primary} href="/account/create">
-            Get started <Glyph name="Arrow" size={17} />
-          </Link>
-        </div>
-      </header>
-      <main>
+      <PublicHeader />
+      <main id="public-main" tabIndex={-1}>
         <section className={s.hero}>
           <div className={s.intro}>
             <ConferenceKeynote />
@@ -171,16 +146,7 @@ export function Landing() {
           </Link>
         </section>
       </main>
-      <footer className={keynote.base}>
-        <FooterFoliage />
-        <div className={s.footer}>
-          <Brand />
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/account/sign-in">Sign in</Link>
-        </div>
-        <FooterFoliage />
-      </footer>
+      <PublicFooter />
     </IllustratedLanding>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadFailure } from '@/components/load-failure';
 import { useEffect, useState } from 'react';
 import {
   Badge,
@@ -242,7 +243,7 @@ export function Submissions() {
           onChange={setTyped}
         />
       </div>
-      {loaded.state === 'failed' ? <Message tone="danger">{loaded.problem}</Message> : null}
+      {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
 
       {loaded.state !== 'failed' ? (
         <>
@@ -264,7 +265,17 @@ export function Submissions() {
                     illustration="noResults"
                     title="No papers match"
                     text="Try part of the title, the paper's number, or an author's name."
-                  />
+                  >
+                    <Button
+                      onClick={() => {
+                        setSearch('');
+                        setTyped('');
+                        setOpenId(null);
+                      }}
+                    >
+                      Clear search
+                    </Button>
+                  </EmptyState>
                 ) : all.length === 0 ? (
                   <EmptyState
                     illustration="noPapers"
@@ -276,7 +287,16 @@ export function Submissions() {
                     illustration="noResults"
                     title="Nothing in this queue"
                     text="No paper is in this state right now."
-                  />
+                  >
+                    <Button
+                      onClick={() => {
+                        setQueue('all');
+                        setOpenId(null);
+                      }}
+                    >
+                      Show all submissions
+                    </Button>
+                  </EmptyState>
                 )
               }
             />

@@ -69,7 +69,7 @@ describe('Conference configuration', () => {
       'reminders.leadDays': 3,
       'registration.graceDays': 7,
       'registration.withdrawUnpaidPapers': false,
-      'appearance.theme': 'classic',
+      'appearance.theme': 'sage',
       'appearance.brandColour': null,
     });
   });
@@ -209,8 +209,8 @@ describe('Conference configuration', () => {
 
     // A conference with nothing chosen looks like the default theme.
     expect((await conference()).body.appearance).toEqual({
-      style: 'blocks',
-      theme: 'classic',
+      style: 'soft',
+      theme: 'sage',
       brandColour: null,
     });
 
@@ -243,6 +243,6 @@ describe('Conference configuration', () => {
       settings: { 'appearance.theme': null, 'appearance.brandColour': null },
     });
     expect(reset.status).toBe(200);
-    expect((await conference()).body.appearance.theme).toBe('classic');
+    expect((await conference()).body.appearance.theme).toBe('sage');
   });
 });

@@ -375,6 +375,7 @@ const sections: LegalSection[] = [
 export default function PrivacyPage() {
   return (
     <LegalDocument
+      kind="privacy"
       title="Privacy policy"
       updated={updated}
       lede={`This policy describes the personal information ${productName} handles so organizers, authors, and reviewers can run a conference in one place.`}

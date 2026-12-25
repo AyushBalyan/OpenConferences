@@ -80,7 +80,7 @@ test('an organiser adds a person, changes their roles, and removes them', async 
   const row = page.getByRole('row', { name: /Pia Lindahl/ });
   await expect(row).toContainText('Reviewer');
   await row.getByRole('button', { name: /Pia Lindahl/ }).click();
-  const panel = page.getByRole('complementary', { name: 'Pia Lindahl' });
+  const panel = page.getByRole('dialog', { name: 'Pia Lindahl' });
   await expect(panel.getByText('They are also an author')).toBeVisible();
 
   // An organiser cannot make another organiser.
@@ -133,12 +133,10 @@ test('an organiser adds someone who has no account, and they are invited', async
   await page.getByRole('button', { name: /Pending invitations/ }).click();
   await row.getByRole('button', { name: /Dr Tove Halvorsen/ }).click();
   await expect(
-    page
-      .getByRole('complementary', { name: 'Dr Tove Halvorsen' })
-      .getByText('Chair', { exact: true }),
+    page.getByRole('dialog', { name: 'Dr Tove Halvorsen' }).getByText('Chair', { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole('complementary', { name: 'Dr Tove Halvorsen' })
+    .getByRole('dialog', { name: 'Dr Tove Halvorsen' })
     .getByRole('button', { name: 'Withdraw' })
     .click();
   await page
@@ -189,7 +187,7 @@ test('an organiser follows registrations: the list, one registration, more time 
   await expect(page.getByText('Exported 1 registration.')).toBeVisible();
 
   await row.getByRole('button', { name: new RegExp(title) }).click();
-  const panel = page.getByRole('complementary', { name: title });
+  const panel = page.getByRole('dialog', { name: title });
   await expect(panel.getByText('Billing details', { exact: true })).toBeVisible();
   await expect(panel.getByText('Payments', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Refund a payment' })).toHaveCount(0);
@@ -219,7 +217,7 @@ test('a refund asks for an amount within what was paid, and a reason', async ({ 
   await expect(page.getByRole('row').filter({ hasText: 'Waiting for payment' })).toHaveCount(0);
   await page.getByRole('row').nth(1).getByRole('button').first().click();
   // The details panel, not the menu beside the page.
-  const panel = page.locator('aside[aria-labelledby]');
+  const panel = page.locator('[data-detail-sheet]');
   await expect(panel.getByText(/has been paid and not refunded/)).toBeVisible();
   await panel.getByRole('button', { name: 'Refund a payment' }).click();
 
@@ -476,10 +474,10 @@ test('an organiser changes the look, which everyone in the conference then sees'
   await expect(page.getByRole('radio', { name: 'Slate' })).toBeDisabled();
   await unlock(page, 'style and theme');
   // A run that stopped half way may have left another look saved.
-  if (!(await page.getByRole('radio', { name: 'Classic' }).isChecked())) {
-    await page.getByRole('radio', { name: 'Classic' }).check();
+  if (!(await page.getByRole('radio', { name: 'Sage', exact: true }).isChecked())) {
+    await page.getByRole('radio', { name: 'Sage', exact: true }).check();
     await save.click();
-    await expect(frame).toHaveAttribute('data-theme', 'classic');
+    await expect(frame).toHaveAttribute('data-theme', 'sage');
     await unlock(page, 'style and theme');
   }
   await expect(save).toBeDisabled();
@@ -504,13 +502,24 @@ test('an organiser changes the look, which everyone in the conference then sees'
   ).toBeVisible();
   await expect(frame).toHaveAttribute('data-theme', 'slate');
   await expect(frame).toHaveAttribute('data-style', 'ink');
+  // Reopen the navigation at phone width, where the hidden menu had no measured height.
+  const originalSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  const drawer = page.getByRole('button', { name: 'Conference menu' });
+  await drawer.click();
+  const current = page.locator('#workspace-menu nav a[aria-current="page"]');
+  await expect(current).toHaveText('Settings');
+  await expect(current).toHaveCSS('background-color', 'rgb(15, 110, 110)');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeFocused();
+  await page.setViewportSize(originalSize);
 
   // Back to how it was.
   await unlock(page, 'style and theme');
-  await page.getByRole('radio', { name: 'Classic' }).check();
+  await page.getByRole('radio', { name: 'Sage', exact: true }).check();
   await page.getByRole('button', { name: "Use the theme's colour" }).click();
   await page.getByRole('button', { name: 'Save the appearance' }).click();
-  await expect(frame).toHaveAttribute('data-theme', 'classic');
+  await expect(frame).toHaveAttribute('data-theme', 'sage');
 });
 
 test('an organiser connects a bot, sees its key once, and finds it all in the audit log', async ({
@@ -551,7 +560,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await expect(page.getByText(`“${name}” is added. Make a key to connect it.`)).toBeVisible();
 
   // The key is shown once.
-  const panel = page.getByRole('complementary', { name });
+  const panel = page.getByRole('dialog', { name });
   await panel.getByRole('button', { name: 'Change permissions' }).click();
   await expect(panel.getByRole('button', { name: 'Save permissions' })).toBeDisabled();
   await panel.getByLabel('Read who reviews which paper, and the dates').uncheck();
@@ -584,7 +593,10 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
   await expect(panel.getByText('Bot key')).toBeVisible();
 
   await panel.getByRole('button', { name: 'Revoke the key Bot key' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Revoke the key' }).click();
+  await page
+    .getByRole('dialog', { name: 'Revoke the key “Bot key”?' })
+    .getByRole('button', { name: 'Revoke the key', exact: true })
+    .click();
   await expect(panel.getByText('Revoked', { exact: true })).toBeVisible();
   // Pausing stops new keys; removing asks first.
   await panel.getByRole('button', { name: 'Pause' }).click();
@@ -619,7 +631,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
     .first()
     .getByRole('button')
     .click();
-  await expect(page.getByRole('complementary', { name: 'Integration key issued' })).toContainText(
+  await expect(page.getByRole('dialog', { name: 'Integration key issued' })).toContainText(
     'By Omar Haddad',
   );
 
@@ -643,7 +655,7 @@ test('an organiser connects a bot, sees its key once, and finds it all in the au
     .getByRole('row', { name: /Integration test change/ })
     .getByRole('button')
     .click();
-  const event = page.getByRole('complementary', { name: 'Integration test change' });
+  const event = page.getByRole('dialog', { name: 'Integration test change' });
   await event.getByText(/Show full value/).click();
   await expect(event.getByText(/End of change/)).toBeVisible();
   await expect(event).not.toContainText('example-only');
@@ -762,7 +774,7 @@ test('an organiser sends an outreach campaign from a list, after reading it', as
   await page.getByRole('button', { name: 'Start a campaign' }).click();
   await page.getByLabel('Name').fill(name);
   await page.getByRole('button', { name: 'Start the campaign' }).click();
-  const panel = page.getByRole('complementary', { name });
+  const panel = page.getByRole('dialog', { name });
   await expect(panel.getByText('Nobody is on the list yet.')).toBeVisible();
 
   // A list with one good row and one without an address.
