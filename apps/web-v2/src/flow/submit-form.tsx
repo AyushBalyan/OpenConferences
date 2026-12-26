@@ -604,13 +604,13 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
           </SectionCard>
 
           <SectionCard id="paper-pdf" title="3. Your PDF">
-            {/icamcds/i.test(conference.slug + ' ' + conference.name) && (
+            {process.env.NEXT_PUBLIC_TEMPLATE_SLUGS?.split(',').includes(conference.slug) && (
               <div className={flow.row}>
                 <span className={flow.small}>Manuscript templates</span>
-                <a download href="/icamcds-2026-latex-template.zip">
+                <a download href={`/${conference.slug}-latex-template.zip`}>
                   LaTeX template
                 </a>
-                <a download href="/icamcds-2026-word-template.zip">
+                <a download href={`/${conference.slug}-word-template.zip`}>
                   Word template
                 </a>
               </div>

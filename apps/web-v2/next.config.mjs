@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse as parseDotenv } from 'dotenv';
 
@@ -41,8 +41,16 @@ if (process.env.VERCEL) {
   }
 }
 
+// Only offer downloads for a conference with a complete pair of public assets.
+const assets = new Set(readdirSync(path.join(__dirname, 'public')));
+const templateSlugs = [...assets]
+  .filter((file) => file.endsWith('-latex-template.zip'))
+  .map((file) => file.slice(0, -'-latex-template.zip'.length))
+  .filter((slug) => /^[a-z0-9-]+$/.test(slug) && assets.has(slug + '-word-template.zip'));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { NEXT_PUBLIC_TEMPLATE_SLUGS: templateSlugs.join(',') },
   outputFileTracingRoot: monorepoRoot,
   // Addresses that emails already point at. The query, which carries the
   // link's token, is passed on.
