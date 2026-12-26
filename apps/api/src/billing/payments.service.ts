@@ -581,7 +581,7 @@ export class PaymentsService {
           SELECT billing_internal.invoice_issued(${capturedPayment.id}::uuid) AS issued
         `,
         );
-        if (!invoice.issued) {
+        if (invoice?.issued === false) {
           await this.queue.enqueueInvoiceGeneration({
             paymentId: capturedPayment.id,
             organizationId: capturedPayment.organizationId,
