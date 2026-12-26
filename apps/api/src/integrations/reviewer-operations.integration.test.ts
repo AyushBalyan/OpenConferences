@@ -56,7 +56,10 @@ const ctx = { userId: organizer, organizationId: org, conferenceId: conf };
 const conferenceService = {
   loadConference: (userId: string, conferenceId: string) =>
     withTenantContext({ userId, conferenceId }, (tx) =>
-      tx.conference.findFirstOrThrow({ where: { id: conferenceId } }),
+      tx.conference.findFirstOrThrow({
+        where: { id: conferenceId },
+        include: { phases: true },
+      }),
     ),
 } as ConferenceService;
 const invitations = new InvitationsService(

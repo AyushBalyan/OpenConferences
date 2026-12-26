@@ -11,25 +11,36 @@ import { BidsService, CoiService } from './bids.service';
 import { CoiCheckService } from './coi-check.service';
 import { InvitationsService } from './invitations.service';
 import { RebuttalsService } from './rebuttals.service';
+import { ReviewFormService } from './review-form.service';
 import { DecisionsService } from './decisions.service';
 import { ReviewController, ReviewInvitationController } from './review.controller';
 import { ReviewsService } from './reviews.service';
 import { RoundsService } from './rounds.service';
 
+import { MembersController } from './members.controller';
+import { MembersService } from './members.service';
+
 @Module({
   imports: [AuthModule, TenancyModule, AuditModule, BillingModule],
-  controllers: [ReviewController, ReviewInvitationController, InvitationPublicController],
+  controllers: [
+    ReviewController,
+    ReviewInvitationController,
+    InvitationPublicController,
+    MembersController,
+  ],
   providers: [
     ReviewCoordinationService,
     ReviewerOverviewService,
     RoundsService,
     InvitationsService,
+    MembersService,
     BidsService,
     CoiService,
     CoiCheckService,
     AssignmentsService,
     ReviewsService,
     RebuttalsService,
+    ReviewFormService,
     DecisionsService,
   ],
   exports: [
@@ -39,6 +50,7 @@ import { RoundsService } from './rounds.service';
     CoiCheckService,
     ReviewsService,
     RebuttalsService,
+    ReviewFormService,
     DecisionsService,
   ],
 })

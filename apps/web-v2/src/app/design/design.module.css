@@ -1,0 +1,48 @@
+/* Layout for the page that shows every component. Tokens only. */
+.root {
+  min-height: 100vh;
+  padding: var(--space-7) var(--space-4);
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--space-4);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-4);
+}
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+.split > :first-child {
+  flex: 3 1 420px;
+  min-width: 0;
+}
+.split > :nth-child(2) {
+  flex: 2 1 300px;
+  min-width: 0;
+}
+.menu {
+  max-width: 260px;
+}

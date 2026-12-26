@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema } from './pagination.js';
+import { appearanceSchema } from './appearance.js';
+import { conferenceModuleStatesSchema } from './modules.js';
+import { conferenceProfileSchema, organizationProfileSchema } from './profile.js';
 
 export const roleKindSchema = z.enum([
   'PLATFORM_ADMIN',
@@ -36,17 +39,21 @@ export const createOrganizationSchema = z.object({
   name: z.string().min(1).max(255),
 });
 
-export const updateOrganizationSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-});
+export const updateOrganizationSchema = z
+  .object({
+    name: z.string().min(1).max(255).optional(),
+  })
+  .merge(organizationProfileSchema.partial());
 
-export const organizationSchema = z.object({
-  id: z.string().uuid(),
-  slug: z.string(),
-  name: z.string(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
+export const organizationSchema = z
+  .object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .merge(organizationProfileSchema);
 
 export const feeScheduleSchema = z.object({
   currency: z.string().length(3),
@@ -54,22 +61,19 @@ export const feeScheduleSchema = z.object({
   registrationDeadlineAt: z.string().datetime().nullable().optional(),
   additionalPaperMinor: z.number().int().positive().optional(),
   domesticInrPerUsd: z.number().positive().max(1000).optional(),
+  /** Payers billed in one country are charged in its currency, at this rate. */
+  localPrice: z
+    .object({
+      country: z.string().length(2),
+      currency: z.string().length(3),
+      rate: z.number().positive().max(100_000),
+    })
+    .optional(),
   matrix: z.record(
     z.enum(['REGULAR', 'STUDENT']),
     z.record(z.enum(['EARLY', 'REGULAR']), z.number().int().nonnegative()),
   ),
 });
-
-// USD cents. "Before 20 November" is midnight at the start of that day in India.
-export const CONFERENCE_2026_FEES = {
-  currency: 'USD',
-  earlyBirdEndsAt: '2026-11-19T18:30:00.000Z',
-  additionalPaperMinor: 5000,
-  matrix: {
-    REGULAR: { EARLY: 12500, REGULAR: 15000 },
-    STUDENT: { EARLY: 7500, REGULAR: 10000 },
-  },
-} as const;
 
 export const reviewConfigSchema = z.object({
   scoreDimensions: z.array(z.string().min(1)).default(['originality', 'clarity', 'significance']),
@@ -97,10 +101,12 @@ export const createConferenceSchema = z.object({
   blindingMode: blindingModeSchema.optional(),
 });
 
-export const updateConferenceSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  slug: slugSchema.optional(),
-});
+export const updateConferenceSchema = z
+  .object({
+    name: z.string().min(1).max(255).optional(),
+    slug: slugSchema.optional(),
+  })
+  .merge(conferenceProfileSchema.partial());
 
 export const updateConferenceSettingsSchema = z
   .object({
@@ -130,6 +136,15 @@ export const conferenceSchema = z.object({
   registrationDueAt: z.string().datetime().nullable(),
   reviewConfig: reviewConfigSchema,
   feeSchedule: feeScheduleSchema,
+  contactEmail: z.string().nullable(),
+  websiteUrl: z.string().nullable(),
+  timeZone: z.string().nullable(),
+  locale: z.string().nullable(),
+  invoicePrefix: z.string().nullable(),
+  /** Every optional feature, on or off, for building menus. */
+  modules: conferenceModuleStatesSchema,
+  /** How the conference looks in the new app. Always sent; older fixtures may omit it. */
+  appearance: appearanceSchema.optional(),
   version: z.number().int(),
   myRoles: z.array(roleKindSchema),
   createdAt: z.string().datetime(),
@@ -198,7 +213,42 @@ export const memberListSchema = z.object({
 
 export const memberListQuerySchema = cursorPaginationQuerySchema.extend({
   role: roleKindSchema.optional(),
+  /** Part of a name or an email address. */
+  q: z.string().trim().max(200).optional(),
 });
+
+/** The roles an organiser gives by hand. Author comes from submitting a paper. */
+export const staffRoleSchema = z.enum(['ORGANIZER', 'CHAIR', 'REVIEWER']);
+export type StaffRole = z.infer<typeof staffRoleSchema>;
+
+export const addMemberSchema = z.object({
+  email: z.string().trim().email().max(254),
+  /** Used to greet someone who has no account yet. */
+  name: z.string().trim().min(1).max(200).optional(),
+  roles: z.array(staffRoleSchema).min(1).max(3),
+});
+export type AddMemberInput = z.infer<typeof addMemberSchema>;
+
+export const addMemberResponseSchema = z.object({
+  /** ADDED: they had an account and have the roles now. INVITED: they were emailed an invitation. */
+  outcome: z.enum(['ADDED', 'INVITED']),
+  email: z.string().email(),
+  /** For ADDED, the roles they did not have before. */
+  addedRoles: z.array(staffRoleSchema),
+  message: z.string(),
+});
+export type AddMemberResponse = z.infer<typeof addMemberResponseSchema>;
+
+export const removeMemberSchema = z.object({ userId: z.string().uuid() });
+export type RemoveMemberInput = z.infer<typeof removeMemberSchema>;
+
+export const removeMemberResponseSchema = z.object({
+  removedRoles: z.array(roleKindSchema),
+  /** True when they stay in the conference as an author of a paper. */
+  staysAsAuthor: z.boolean(),
+  message: z.string(),
+});
+export type RemoveMemberResponse = z.infer<typeof removeMemberResponseSchema>;
 
 export const transitionStatusSchema = z.object({
   status: conferenceStatusSchema,
@@ -238,6 +288,22 @@ export const joinAsAuthorResponseSchema = z.object({
   alreadyMember: z.boolean(),
 });
 
+/** What the public page for a submit link may show. Nothing else about the conference is public. */
+export const SUBMIT_LINK_STATES = ['OPEN', 'NOT_OPEN_YET', 'CLOSED', 'INVALID'] as const;
+
+export const publicSubmitLinkSchema = z.object({
+  /** INVALID means the link matches no conference; every other field is then null. */
+  state: z.enum(SUBMIT_LINK_STATES),
+  conferenceName: z.string().nullable(),
+  organizationName: z.string().nullable(),
+  websiteUrl: z.string().nullable(),
+  timeZone: z.string().nullable(),
+  submissionsOpenAt: z.string().datetime().nullable(),
+  submissionsCloseAt: z.string().datetime().nullable(),
+});
+
+export type PublicSubmitLink = z.infer<typeof publicSubmitLinkSchema>;
+
 export const authorJoinLinkSchema = z.object({
   token: z.string().uuid(),
   urlPath: z.string(),
@@ -250,6 +316,9 @@ export type BlindingMode = z.infer<typeof blindingModeSchema>;
 export type ConferenceDto = z.infer<typeof conferenceSchema>;
 export type ConferenceListDto = z.infer<typeof conferenceListSchema>;
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
+export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
+export type OrganizationDto = z.infer<typeof organizationSchema>;
+export type UpdateConferenceInput = z.infer<typeof updateConferenceSchema>;
 export type CreateConferenceInput = z.infer<typeof createConferenceSchema>;
 export type UpdateConferenceSettingsInput = z.infer<typeof updateConferenceSettingsSchema>;
 export type CreateTrackInput = z.infer<typeof createTrackSchema>;

@@ -11,7 +11,6 @@ import { assertSafeDatabaseRole, pruneIntegrationAccessLogs } from '@openconfere
 import {
   REVIEWER_DIGEST_JOB_NAME,
   reviewerDigestJobSchema,
-  EMAIL_SEND_JOB_NAME,
   FILE_SCAN_JOB_NAME,
   INVOICE_GENERATE_JOB_NAME,
   DISCARD_SWEEP_JOB_NAME,
@@ -19,7 +18,6 @@ import {
   NOTIFICATION_SEND_JOB_NAME,
   REMINDER_SWEEP_JOB_NAME,
   OUTREACH_SEND_JOB_NAME,
-  emailJobPayloadSchema,
   fileScanJobPayloadSchema,
   invoiceGenerateJobPayloadSchema,
   discardSweepJobPayloadSchema,
@@ -46,7 +44,6 @@ const WORKER_QUEUES = [
   REVIEWER_DIGEST_JOB_NAME,
   NOOP_JOB_NAME,
   INTEGRATION_ACCESS_RETENTION_JOB_NAME,
-  EMAIL_SEND_JOB_NAME,
   NOTIFICATION_SEND_JOB_NAME,
   REMINDER_SWEEP_JOB_NAME,
   FILE_SCAN_JOB_NAME,
@@ -64,6 +61,7 @@ const invoicePolling = { pollingIntervalSeconds: 5 };
 const maintenancePolling = { pollingIntervalSeconds: 30 };
 
 const WORKER_SCHEDULES = [
+  { name: DISCARD_SWEEP_JOB_NAME, cron: '30 2 * * *', singletonKey: 'daily-nonpayment-sweep' },
   { name: INVITATION_BATCH_JOB, cron: '* * * * *', singletonKey: 'invitation-lifecycle-sweep' },
   {
     name: STUDENT_SCAN_RECOVERY_JOB_NAME,
@@ -292,30 +290,6 @@ async function startWorker(): Promise<void> {
       }),
     );
 
-    await subscribe(EMAIL_SEND_JOB_NAME, idle, () =>
-      boss!.work(EMAIL_SEND_JOB_NAME, idle ? slow : {}, async (jobs) => {
-        for (const job of jobs) {
-          const parsed = emailJobPayloadSchema.safeParse(job.data);
-          if (!parsed.success) {
-            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid email job payload');
-            continue;
-          }
-
-          // Dev log adapter — production uses Zepto in Phase 9
-          logger.info(
-            {
-              jobId: job.id,
-              to: parsed.data.to,
-              subject: parsed.data.subject,
-              replyTo: parsed.data.replyTo,
-              tags: parsed.data.tags,
-            },
-            'Email sent (dev log adapter)',
-          );
-        }
-      }),
-    );
-
     await subscribe(NOTIFICATION_SEND_JOB_NAME, false, () =>
       boss!.work(NOTIFICATION_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
         for (const job of jobs) {
@@ -414,7 +388,7 @@ async function startWorker(): Promise<void> {
           }
 
           try {
-            const result = await processDiscardSweepJob(parsed.data);
+            const result = await processDiscardSweepJob(boss!, parsed.data);
             logger.info({ jobId: job.id, ...result }, 'Discard sweep completed');
           } catch (err) {
             logger.error({ jobId: job.id, err }, 'Discard sweep job failed');

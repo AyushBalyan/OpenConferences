@@ -13,6 +13,16 @@ vi.mock('@openconferences/db', async (importOriginal) => {
     // The real renderer and name helper, so the test reads what is actually sent.
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    resolveNotificationTemplate: actual.resolveNotificationTemplate,
+    // No profile: the deployment's own contact address, UTC and US English, as before.
+    loadEmailProfile: async () => ({
+      contactEmail: null,
+      senderName: null,
+      timeZone: null,
+      locale: null,
+    }),
+    conferencePhasesSelect: actual.conferencePhasesSelect,
+    phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
     withTenantContext: (_: unknown, callback: (tx: unknown) => unknown) =>
       callback({
@@ -20,11 +30,17 @@ vi.mock('@openconferences/db', async (importOriginal) => {
         emailSuppression: { findUnique: async () => null },
         notificationLog: { findUnique: async () => null, create: mocks.create },
         notificationTemplate: {
-          findFirst: async () => ({
-            subject: 'Reminder',
-            bodyHtml: 'Dear Dr. {{reviewerName}}, {{dueAt}} {{reviewUrl}}',
-            version: 2,
-          }),
+          // A platform template: no organisation and no conference.
+          findMany: async () => [
+            {
+              organizationId: null,
+              conferenceId: null,
+              enabled: true,
+              subject: 'Reminder',
+              bodyHtml: 'Dear Dr. {{reviewerName}}, {{dueAt}} {{reviewUrl}}',
+              version: 2,
+            },
+          ],
         },
       }),
   };
@@ -42,7 +58,10 @@ function assignment(id: string, roundId = 'current', dueAt = new Date('2026-10-0
     reviewer: { email: `${id}@example.test`, name: 'Dr. Arun Mehta' },
     paper: { title: 'Paper', reviewRounds: [{ id: 'current' }] },
     round: { reviewDueAt: new Date('2026-10-01') },
-    conference: { name: 'Conference', reviewDueAt: new Date('2026-10-01') },
+    conference: {
+      name: 'Conference',
+      phases: [{ kind: 'REVIEW', opensAt: null, closesAt: new Date('2026-10-01') }],
+    },
   };
 }
 beforeEach(() => {
@@ -74,9 +93,7 @@ describe('scheduled review reminders', () => {
         }),
       }),
     );
-    expect(mocks.send.mock.calls[0]?.[1]?.html).toContain(
-      '/dashboard/conferences/conference/reviews/my-assignments',
-    );
+    expect(mocks.send.mock.calls[0]?.[1]?.html).toContain('/c/conference/my-reviews');
     expect(mocks.assignments.mock.calls[0]?.[0]?.where).toMatchObject({
       status: { in: ['ASSIGNED', 'ACCEPTED'] },
       round: { reviewsReleasedAt: null, decisions: { none: {} } },

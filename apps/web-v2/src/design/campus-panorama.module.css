@@ -1,0 +1,81 @@
+.scene {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -1px;
+  width: max(600px, 100%);
+  height: auto;
+  mask-image: linear-gradient(transparent, black 22%);
+}
+.flight {
+  transform: translate(88px, -8px);
+}
+@media (max-width: 600px) {
+  .hall {
+    transform: translate(285px, 0);
+  }
+  .flight {
+    transform: translate(-245px, 0);
+  }
+  .sun {
+    transform: translateX(-275px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-entered] .plane {
+    animation: glide 2.2s var(--ease) both;
+  }
+  .scene[data-entered] .clouds {
+    animation: drift 3.6s ease-out both;
+  }
+  .scene[data-entered] .birds {
+    animation: soar 2.6s ease-out both;
+  }
+  .scene[data-entered] .sun {
+    animation: rise 2.8s var(--ease) both;
+  }
+  .flight {
+    transition: translate 0.55s var(--ease);
+  }
+  .scene:has(~ a:is(:hover, :focus-visible)) .flight {
+    translate: 10px -6px;
+  }
+}
+@keyframes glide {
+  from {
+    translate: -52px 39px;
+  }
+  62% {
+    translate: -5px -6px;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes drift {
+  from {
+    translate: -26px 0;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes soar {
+  from {
+    translate: -22px 10px;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 22px;
+  }
+  to {
+    translate: 0;
+  }
+}

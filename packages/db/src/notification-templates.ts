@@ -54,7 +54,7 @@ const MONO = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
 /** The address is filled in when the email is sent, so it is not tied to one conference. */
 const MAIL_DISCLAIMER =
   'This is a system generated mail. For any queries contact: {{contactEmail}}';
-const CONFERENCE_SIGN_OFF = 'Regards,<br>Organising Committee<br>{{conferenceName}}';
+const CONFERENCE_SIGN_OFF = 'Regards,<br>{{conferenceName}}';
 
 function signOffFor(options: LayoutOptions, brand: string | null): string {
   if (options.signOff === false) return '';
@@ -179,7 +179,8 @@ function toPlainText(value: string): string {
   return value
     .replace(/<a href="([^"]+)">([^<]*)<\/a>/g, '$2 <$1>')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(?:strong|em)>/g, '');
+    .replace(/<\/?(?:strong|em)>/g, '')
+    .replace(/<\/?span[^>]*>/g, '');
 }
 
 function plainText(parts: LayoutOptions): string {
@@ -234,7 +235,11 @@ function plainText(parts: LayoutOptions): string {
   return lines.join('\n').trim();
 }
 
+/** Every platform email's layout, by key, so an organisation's wording can be laid out the same way. */
+const LAYOUTS = new Map<string, LetterInput>();
+
 function letter(input: LetterInput): PlatformNotificationTemplate {
+  LAYOUTS.set(input.key, input);
   const layout: LayoutOptions = {
     headline: input.headline,
     paragraphs: input.paragraphs,
@@ -272,8 +277,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
       '{{reviewItems}}',
     ],
     cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
-    secondaryNote:
-      'Deadlines are shown in UTC. Please contact the organisers if you need an extension.',
+    secondaryNote: 'Each deadline is shown with its time zone.',
     variables: ['conferenceName', 'reviewerName', 'reviewItems', 'reviewUrl'],
   }),
   letter({
@@ -397,7 +401,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Submission withdrawn',
     paragraphs: [
       'The paper below has been withdrawn from {{conferenceName}}.',
-      'This cannot be undone from the submission. Contact the organisers if this was a mistake.',
+      'If this was a mistake, contact the organisers.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -450,28 +454,48 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Reviewer invitation for {{conferenceName}}',
     headline: 'Reviewer invitation',
     paragraphs: [
-      'Dear Professor,',
-      'You have been invited to serve as a reviewer for {{conferenceName}}. The programme organisers would value your expertise in evaluating submissions for this conference.',
+      '{{greeting}}',
+      'You have been invited to serve as a reviewer for {{conferenceName}}. The organisers would value your expertise in evaluating submissions for this conference.',
     ],
     stepsTitle: 'How to accept',
     steps: [
-      'Open the invitation link below.',
-      'Sign in with the same email address that received this message. If you are new, you will be asked to choose a name and password.',
-      'After you accept, the dashboard may appear empty at first. Please wait until a paper is assigned to you.',
+      'Press “Accept invitation” below. It signs you in with this email address and accepts the invitation in one step.',
+      'If you are new, you will be asked for your name. A password is optional.',
+      'We will email you when a paper is assigned to you. Until then there is nothing you need to do.',
     ],
     details: [{ label: 'Expires', value: '{{expiresAt}}' }],
     cta: { label: 'Accept invitation', url: '{{signupUrl}}' },
     secondaryNote:
       'To decline this invitation, open {{declineUrl}}. You will be asked to confirm; no login is needed.',
-    variables: ['conferenceName', 'signupUrl', 'declineUrl', 'expiresAt'],
+    variables: ['greeting', 'conferenceName', 'signupUrl', 'declineUrl', 'expiresAt'],
+  }),
+  letter({
+    key: 'member.invitation',
+    subject: 'Invitation to help run {{conferenceName}}',
+    headline: 'Invitation',
+    paragraphs: [
+      '{{greeting}}',
+      'You have been invited to join {{conferenceName}} as {{roleWords}}.',
+    ],
+    stepsTitle: 'How to accept',
+    steps: [
+      'Press “Accept invitation” below. It signs you in with this email address and accepts the invitation in one step.',
+      'If you are new, you will be asked for your name. A password is optional.',
+      'Running a conference needs a sign-in code by email each time you sign in. You will be asked to switch that on.',
+    ],
+    details: [{ label: 'Expires', value: '{{expiresAt}}' }],
+    cta: { label: 'Accept invitation', url: '{{signupUrl}}' },
+    secondaryNote:
+      'To decline this invitation, open {{declineUrl}}. You will be asked to confirm; no login is needed.',
+    variables: ['greeting', 'conferenceName', 'roleWords', 'signupUrl', 'declineUrl', 'expiresAt'],
   }),
   letter({
     key: 'assignment.notified',
     subject: 'Review request: {{paperTitle}}',
     headline: 'Review request',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
-      'Thank you for serving as a member of the Technical Programme Committee of the conference {{conferenceName}}.',
+      'Dear {{reviewerName}},',
+      'Thank you for reviewing for {{conferenceName}}.',
       'We would be grateful if you could review the paper below and submit your comments and recommendation by <strong>{{dueAt}}</strong>.',
     ],
     details: [
@@ -495,20 +519,60 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     ],
   }),
   letter({
+    key: 'assignment.batch_notified',
+    subject: 'Review requests for {{conferenceName}}',
+    headline: 'Review requests',
+    paragraphs: [
+      'Dear {{reviewerName}},',
+      'Thank you for reviewing for {{conferenceName}}. We would be grateful if you could review these papers. Each has its own date.',
+      '{{paperItems}}',
+    ],
+    extraParagraphs: [
+      'These manuscripts are confidential and are shared with you only for review. Please do not copy, forward, or discuss them with anyone outside the review, and do not use their unpublished ideas in your own work.',
+      'If you cannot review one of them, you can decline it with a reason from your list of reviews.',
+    ],
+    cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
+    variables: ['reviewerName', 'conferenceName', 'paperItems', 'reviewUrl'],
+  }),
+  letter({
+    key: 'assignment.released',
+    subject: 'You no longer need to review: {{paperTitle}}',
+    headline: 'A review is no longer needed',
+    paragraphs: [
+      'Dear {{reviewerName}},',
+      'The organisers of {{conferenceName}} have taken you off the paper below, so you no longer need to review it. Any draft you saved is kept but will not be used.',
+    ],
+    details: [{ label: 'Paper', value: '{{paperTitle}}' }],
+    extraParagraphs: ['Thank you for the time you gave to it.'],
+    cta: { label: 'Open your reviews', url: '{{reviewUrl}}' },
+    variables: ['reviewerName', 'conferenceName', 'paperTitle', 'reviewUrl'],
+  }),
+  letter({
+    key: 'conference.message',
+    subject: '{{messageSubject}}',
+    headline: '{{messageSubject}}',
+    paragraphs: [
+      'Dear {{recipientName}},',
+      // Keeps the line breaks the sender typed.
+      '<span style="white-space:pre-line;">{{messageBody}}</span>',
+    ],
+    signOff: 'Regards,<br>{{senderName}}<br>{{conferenceName}}',
+    variables: ['messageSubject', 'recipientName', 'messageBody', 'senderName', 'conferenceName'],
+  }),
+  letter({
     key: 'review.reminder',
     subject: 'Review reminder: {{paperTitle}}',
     headline: 'Review reminder',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
+      'Dear {{reviewerName}},',
       'This is a reminder to complete your review for {{conferenceName}}.',
-      'Your current deadline is shown below. If it has passed, please submit your review or contact the chair.',
+      'Your current deadline is shown below. If it has passed, please submit your review or contact the organisers.',
     ],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Due date', value: '{{dueAt}}' },
     ],
     cta: { label: 'Open review assignments', url: '{{reviewUrl}}' },
-    secondaryNote: 'Late reviews may delay editorial decisions for authors.',
     variables: ['reviewerName', 'paperTitle', 'dueAt', 'conferenceName', 'reviewUrl'],
   }),
   letter({
@@ -516,9 +580,9 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     subject: 'Thank you for your review: {{paperTitle}}',
     headline: 'Thank you for your review',
     paragraphs: [
-      'Dear Dr. {{reviewerName}},',
+      'Dear {{reviewerName}},',
       'Thank you for submitting your review of "{{paperTitle}}" for {{conferenceName}}.',
-      'Your comments have been received. The programme committee will use them when it reaches a decision.',
+      'Your comments have been received and will be taken into account in the decision.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -529,10 +593,10 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
   letter({
     key: 'decision.accepted',
     subject: 'Paper accepted — {{submissionNumber}} | {{conferenceName}}',
-    headline: 'Manuscript accepted for presentation',
+    headline: 'Paper accepted',
     paragraphs: [
       'Dear {{authorName}},',
-      'We are pleased to inform you that your manuscript has been <strong>accepted for presentation</strong> at <em>{{conferenceName}}</em>, subject to the incorporation of reviewers’ comments, if any.',
+      'We are pleased to tell you that your paper has been <strong>accepted</strong> for <em>{{conferenceName}}</em>.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -541,18 +605,10 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     extraParagraphs: [
       'Congratulations on this achievement!',
       '{{rationaleBlock}}',
-      'For all accepted manuscripts, at least one author must register for the conference to present the paper and ensure its further consideration for inclusion in the conference proceedings.',
-      'Please ensure that your camera-ready manuscript follows the conference manuscript format and incorporates the reviewers’ suggestions, if any.',
-      'For registration and further details, kindly log in to your account using the link provided below:',
+      'Sign in to see what happens next for your paper:',
     ],
     cta: { label: 'Login to registration', url: '{{registrationUrl}}' },
-    afterCtaParagraphs: [
-      'You may also access your account through the <strong>Registration</strong> tab on the conference website.',
-      'If you encounter any difficulty accessing your account or retrieving your details, please feel free to reply to this email. We will be happy to assist you.',
-      'Further details regarding the presentation schedule and other relevant instructions will be communicated to you in due course.',
-      'We look forward to your active participation in {{conferenceName}}.',
-    ],
-    signOff: 'Best regards,<br>Organising Committee<br>{{conferenceName}}',
+    afterCtaParagraphs: ['If you have any difficulty signing in, reply to this email.'],
     variables: [
       'authorName',
       'conferenceName',
@@ -568,7 +624,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Decision on your submission',
     paragraphs: [
       'Dear {{authorName}},',
-      'The programme committee has reached a decision on your submission to {{conferenceName}}.',
+      'A decision has been made on your submission to {{conferenceName}}.',
     ],
     details: [
       { label: 'Paper ID', value: '{{submissionNumber}}' },
@@ -594,7 +650,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     headline: 'Reviewer feedback released',
     paragraphs: [
       'Review feedback for your submission to {{conferenceName}} is now available.',
-      'You may read the released reviews and, if allowed, submit a rebuttal before the deadline.',
+      'You can read the reviews now, and respond to them if the conference asks for a response.',
     ],
     details: [{ label: 'Paper', value: '{{paperTitle}}' }],
     cta: { label: 'Read the reviews', url: '{{paperUrl}}' },
@@ -602,18 +658,17 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
   }),
   letter({
     key: 'cameraready.reminder',
-    subject: 'Camera-ready due soon: {{paperTitle}}',
-    headline: 'Camera-ready deadline approaching',
+    subject: 'Final version due soon: {{paperTitle}}',
+    headline: 'Final version deadline approaching',
     paragraphs: [
-      'Your accepted paper requires a camera-ready PDF before it can be included in the {{conferenceName}} proceedings.',
+      'Your accepted paper for {{conferenceName}} needs its final version.',
       'Please upload the final PDF before the deadline below.',
     ],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Deadline', value: '{{deadlineAt}}' },
     ],
-    cta: { label: 'Upload camera-ready PDF', url: '{{paperUrl}}' },
-    secondaryNote: 'Missing the camera-ready deadline may affect publication of your paper.',
+    cta: { label: 'Upload the final version', url: '{{paperUrl}}' },
     variables: ['paperTitle', 'deadlineAt', 'conferenceName', 'paperUrl'],
   }),
   letter({
@@ -636,10 +691,7 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     key: 'registration.confirmed',
     subject: 'Payment received — {{paperTitle}}',
     headline: 'Payment received',
-    paragraphs: [
-      'Thank you — your registration payment has been received for the paper below.',
-      'Student registrations remain subject to document verification where applicable.',
-    ],
+    paragraphs: ['Thank you — your registration payment has been received for the paper below.'],
     details: [
       { label: 'Paper', value: '{{paperTitle}}' },
       { label: 'Amount paid', value: '{{amountFormatted}}' },
@@ -735,8 +787,6 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
       { label: 'Registration deadline', value: '{{deadlineAt}}' },
     ],
     cta: { label: 'Complete registration', url: '{{registrationUrl}}' },
-    secondaryNote:
-      'Papers with unpaid registration after the deadline may be withdrawn for non-payment.',
     variables: ['paperTitle', 'deadlineAt', 'conferenceName', 'registrationUrl'],
   }),
   letter({
@@ -752,3 +802,95 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     variables: ['paperTitle', 'conferenceName', 'paperUrl'],
   }),
 ];
+
+/**
+ * The parts of an email an organisation may reword, as plain text. The
+ * details table, the numbered steps, the button's address and the footer stay
+ * the product's own.
+ */
+export type EmailWordingParts = {
+  headline: string;
+  /** Paragraphs before the details. */
+  opening: string[];
+  /** Paragraphs after the details. */
+  closing: string[];
+  /** The text on the button, for an email that has one. */
+  buttonLabel: string | null;
+};
+
+export type PlatformEmailWording = {
+  key: string;
+  subject: string;
+  parts: EmailWordingParts;
+  /** The names in double braces this email can fill in. */
+  variables: string[];
+  /** What the product adds around the parts, for showing beside the editor. */
+  fixed: { details: string[]; hasSteps: boolean; hasButton: boolean };
+};
+
+/** Plain text typed by a person, safe inside the HTML of an email. Names in double braces are kept. */
+function escapeTyped(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\r?\n/g, '<br>');
+}
+
+/** A paragraph of a platform layout as the plain text an organiser edits. */
+function asTyped(html: string): string {
+  return toPlainText(html)
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+/** The standard wording of a platform email, split into the parts that can be reworded. */
+export function platformEmailWording(key: string): PlatformEmailWording | null {
+  const layout = LAYOUTS.get(key);
+  if (!layout) return null;
+  return {
+    key,
+    subject: layout.subject,
+    parts: {
+      headline: asTyped(layout.headline),
+      opening: layout.paragraphs.map(asTyped).filter(Boolean),
+      closing: (layout.extraParagraphs ?? []).map(asTyped).filter(Boolean),
+      buttonLabel: layout.cta ? asTyped(layout.cta.label) : null,
+    },
+    variables: [...layout.variables, 'contactEmail'],
+    fixed: {
+      details: (layout.details ?? []).map((row) => row.label),
+      hasSteps: Boolean(layout.steps?.length),
+      hasButton: Boolean(layout.cta),
+    },
+  };
+}
+
+/**
+ * An email laid out like the platform's own, with an organisation's wording
+ * in place of the parts it may change. Null for a key the platform does not send.
+ */
+export function buildEmailFromParts(
+  key: string,
+  parts: EmailWordingParts,
+): { bodyHtml: string; bodyText: string; variables: string[] } | null {
+  const layout = LAYOUTS.get(key);
+  if (!layout) return null;
+  const reworded: LayoutOptions = {
+    ...layout,
+    headline: escapeTyped(parts.headline),
+    paragraphs: parts.opening.map(escapeTyped),
+    extraParagraphs: parts.closing.map(escapeTyped),
+    cta: layout.cta
+      ? { label: escapeTyped(parts.buttonLabel ?? layout.cta.label), url: layout.cta.url }
+      : undefined,
+  };
+  return {
+    bodyHtml: buildEmailHtml(reworded),
+    bodyText: plainText(reworded),
+    variables: [...layout.variables, 'contactEmail'],
+  };
+}

@@ -46,7 +46,7 @@ describe('registration invoice', () => {
   it('uses the registered account, public paper ID, and saved affiliation instead of the first coauthor', () => {
     const details = registrationInvoiceDetails(
       payment,
-      'ICAMCDS-202611040001',
+      'EXCONF-202611040001',
       new Date('2026-11-02'),
     );
     expect(details).toMatchObject({
@@ -110,7 +110,7 @@ describe('registration invoice', () => {
     };
     drawRegistrationInvoice(
       canvas as unknown as InvoiceCanvas,
-      registrationInvoiceDetails(payment, 'ICAMCDS-202611040001', new Date('2026-11-02')),
+      registrationInvoiceDetails(payment, 'EXCONF-202611040001', new Date('2026-11-02')),
     );
     const text = strings.join('\n');
     for (const value of [

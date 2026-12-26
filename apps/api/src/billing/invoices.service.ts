@@ -15,7 +15,7 @@ import { AuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { getS3Bucket, getS3Client } from '../files/s3.client';
 import type { RoleKind } from '@openconferences/db';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { mapInvoice } from './billing.mapper';
 
 @Injectable()
@@ -136,7 +136,7 @@ export class InvoicesService {
     if (!registration || registration.organizationId !== organizationId) {
       throw new NotFoundException('Registration not found');
     }
-    if (registration.userId !== userId && !canCoordinateReview(roles)) {
+    if (registration.userId !== userId && !canRunConference(roles)) {
       throw new ForbiddenException(
         'Only the registering author or organizers can download this invoice',
       );

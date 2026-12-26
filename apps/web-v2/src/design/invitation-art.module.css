@@ -1,0 +1,36 @@
+@media (prefers-reduced-motion: no-preference) {
+  .lens {
+    animation: inspect 1.6s var(--ease) both;
+  }
+  .letter {
+    animation: lift 1.1s var(--ease) both;
+  }
+  .reply {
+    animation: slide 1.1s var(--ease) both;
+  }
+  @keyframes inspect {
+    from {
+      transform: translate(-65px, 35px);
+    }
+  }
+  @keyframes lift {
+    from {
+      transform: translateY(44px);
+    }
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(-44px);
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .subject {
+    transform-origin: 380px 480px;
+    transform: scale(0.7);
+  }
+  svg[data-illustration='manuscript'] .subject {
+    transform: translateY(-8px) scale(0.68);
+  }
+}

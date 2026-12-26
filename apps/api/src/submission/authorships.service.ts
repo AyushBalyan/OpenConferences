@@ -97,6 +97,42 @@ export class AuthorshipsService {
     return mapAuthorship(updated);
   }
 
+  /** Makes one author the corresponding author, in place of whoever was. */
+  async setCorresponding(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    authorshipId: string,
+    roles: RoleKind[],
+  ) {
+    const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
+    this.assertEditable(paper.status, userId, paper, roles);
+
+    if (!paper.authorships.some((candidate) => candidate.id === authorshipId)) {
+      throw new NotFoundException('Authorship not found');
+    }
+
+    const authorships = await withTenantContext(
+      { userId, conferenceId, organizationId: paper.organizationId },
+      async (tx) => {
+        await lockOpenCfp(tx, conferenceId);
+        // The database allows one corresponding author per paper, so the
+        // current one steps down before the new one is marked.
+        await tx.authorship.updateMany({
+          where: { paperId, isCorresponding: true, id: { not: authorshipId } },
+          data: { isCorresponding: false },
+        });
+        await tx.authorship.update({
+          where: { id: authorshipId },
+          data: { isCorresponding: true },
+        });
+        return tx.authorship.findMany({ where: { paperId }, orderBy: { order: 'asc' } });
+      },
+    );
+
+    return authorships.map(mapAuthorship);
+  }
+
   async reorder(
     userId: string,
     conferenceId: string,

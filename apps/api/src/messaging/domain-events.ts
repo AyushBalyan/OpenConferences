@@ -70,6 +70,10 @@ export type ReviewerInvitationPayload = {
   conferenceId: string;
   organizationId: string;
   conferenceName: string;
+  /** The invited person's name, when they already have an account with one. */
+  reviewerName?: string;
+  /** For an invitation to help run the conference: the roles in words, such as "a chair". */
+  roleWords?: string;
   /** Magic link URL (legacy field name retained for template compatibility). */
   declineUrl?: string;
   signupUrl: string;
@@ -87,6 +91,29 @@ export type ReviewerAssignedPayload = {
   paperTitle: string;
   roundNumber: number;
   dueAt: string;
+  assignmentId: string;
+  idempotencyKey: string;
+};
+
+/** One email to a reviewer who was given several papers at once. */
+export type ReviewerAssignedBatchPayload = {
+  to: string;
+  conferenceId: string;
+  organizationId: string;
+  reviewerName: string;
+  conferenceName: string;
+  papers: Array<{ title: string; submissionNumber: string | null; dueAt: string | null }>;
+  idempotencyKey: string;
+};
+
+/** Tells a reviewer they were taken off a paper. */
+export type ReviewerReleasedPayload = {
+  to: string;
+  conferenceId: string;
+  organizationId: string;
+  reviewerName: string;
+  conferenceName: string;
+  paperTitle: string;
   assignmentId: string;
   idempotencyKey: string;
 };

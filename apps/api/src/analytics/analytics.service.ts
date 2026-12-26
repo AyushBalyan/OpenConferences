@@ -1,11 +1,14 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
-import { Prisma, withTenantContext } from '@openconferences/db';
-import type { ConferenceAnalyticsOverview } from '@openconferences/schemas';
-import { effectiveReviewDeadline } from '@openconferences/schemas';
+import { Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
+import type {
+  ConferenceAnalyticsOverview,
+  ConferenceReviewFigures,
+} from '@openconferences/schemas';
+import { NO_CURRENCY, effectiveReviewDeadline, reportingPairOf } from '@openconferences/schemas';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
-import { minimumReviewsFromConfig } from '../review/review-stage';
+import { canCoordinateReview, canRunConference } from '../tenancy/role-hierarchy';
+import { minimumReviewsFor } from '../review/review-stage';
 
 const TOP_NAMES = 12;
 export const EXCLUDED_PAPER_STATUSES = ['DRAFT', 'WITHDRAWN', 'WITHDRAWN_NONPAYMENT'] as const;
@@ -243,7 +246,7 @@ export function paymentContribution(payment: {
 }
 
 // This is reporting conversion at the current fee-schedule rate, not payment repricing.
-// Both USD and INR have 100 minor units. Round each positive ledger amount once,
+// The two currencies of a local price have the same number of minor units. Round each positive ledger amount once,
 // then apply its sign, so a refund reverses the same rounded conversion as a receipt.
 export function aggregateRevenue(
   payments: {
@@ -253,12 +256,16 @@ export function aggregateRevenue(
     currency: string;
     registration: { audience: string; lockedTiming: string | null };
   }[],
-  schedule: { currency?: string; domesticInrPerUsd?: number },
+  schedule: RevenueSchedule,
+  /** The currency to report in. The conference currency unless stated. */
+  reportCurrency?: string,
 ) {
-  const currency = schedule.currency ?? 'INR';
-  const rate = schedule.domesticInrPerUsd;
-  const inrPerUsd =
-    typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= 1000 ? rate : null;
+  // A conference with no currency of its own is reported in the currency of
+  // the money it actually took, if it took any.
+  const currency = reportCurrency ?? schedule.currency ?? payments[0]?.currency ?? NO_CURRENCY;
+  // Money taken at the local price can be shown in either of the two currencies.
+  const pair = reportingPairOf(schedule);
+  const inrPerUsd = pair ? pair.rate : null;
   const timing = new Map<string, number>(),
     audience = new Map<string, number>();
   const sources = new Map<
@@ -275,10 +282,10 @@ export function aggregateRevenue(
     const factor =
       payment.currency === currency
         ? new Prisma.Decimal(1)
-        : inrPerUsd && currency === 'USD' && payment.currency === 'INR'
-          ? new Prisma.Decimal(1).div(inrPerUsd)
-          : inrPerUsd && currency === 'INR' && payment.currency === 'USD'
-            ? new Prisma.Decimal(inrPerUsd)
+        : pair && currency === pair.base && payment.currency === pair.local
+          ? new Prisma.Decimal(1).div(pair.rate)
+          : pair && currency === pair.local && payment.currency === pair.base
+            ? new Prisma.Decimal(pair.rate)
             : null;
     const converted = factor
       ? new Prisma.Decimal(Math.abs(original))
@@ -333,18 +340,19 @@ export function aggregateRevenue(
   };
 }
 
+type RevenueSchedule = { currency?: string; localPrice?: unknown; domesticInrPerUsd?: unknown };
+
 export function aggregateRevenueReports(
   payments: Parameters<typeof aggregateRevenue>[0],
   schedule: Parameters<typeof aggregateRevenue>[1],
 ) {
   const report = aggregateRevenue(payments, schedule);
   const currencyReports = [report];
-  if (report.revenueConversion.inrPerUsd && ['USD', 'INR'].includes(report.currency)) {
+  // A second report in the local currency, where the conference has a local price.
+  const pair = reportingPairOf(schedule);
+  if (pair && [pair.base, pair.local].includes(report.currency)) {
     currencyReports.push(
-      aggregateRevenue(payments, {
-        ...schedule,
-        currency: report.currency === 'USD' ? 'INR' : 'USD',
-      }),
+      aggregateRevenue(payments, schedule, report.currency === pair.base ? pair.local : pair.base),
     );
   }
   return { ...report, currencyReports };
@@ -353,18 +361,44 @@ export function aggregateRevenueReports(
 @Injectable()
 export class AnalyticsService {
   constructor(private readonly conferences: ConferenceService) {}
+  /** Everything, including registrations and revenue: for the people who run the conference. */
   async getOverview(
     userId: string,
     conferenceId: string,
     roles: RoleKind[],
   ): Promise<ConferenceAnalyticsOverview> {
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Insufficient permissions to view analytics');
-    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
-    const feeSchedule = (conference.feeSchedule ?? {}) as {
-      currency?: string;
-      domesticInrPerUsd?: number;
+    return this.compute(userId, conferenceId, roles);
+  }
+
+  /** Papers, reviews and decisions only: for everyone who runs reviews (decision D22). */
+  async getReviewFigures(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+  ): Promise<ConferenceReviewFigures> {
+    if (!canCoordinateReview(roles))
+      throw new ForbiddenException('Insufficient permissions to view review figures');
+    const all = await this.compute(userId, conferenceId, roles);
+    return {
+      conferenceId: all.conferenceId,
+      submissions: all.submissions,
+      reviews: all.reviews,
+      decisions: all.decisions,
+      authors: all.authors,
+      institutions: all.institutions,
+      computedAt: all.computedAt,
     };
+  }
+
+  private async compute(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+  ): Promise<ConferenceAnalyticsOverview> {
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const feeSchedule = (conference.feeSchedule ?? {}) as RevenueSchedule;
     const tenant = { userId, conferenceId, organizationId: conference.organizationId };
     return withTenantContext(
       tenant,
@@ -390,8 +424,8 @@ export class AnalyticsService {
         ]);
         const { acceptedPaperIds, ...paperMetrics } = aggregatePaperAnalytics(
           papers,
-          conference.reviewDueAt,
-          minimumReviewsFromConfig(conference.reviewConfig),
+          phaseClosesAt(conference, 'REVIEW'),
+          minimumReviewsFor(conference),
           now,
         );
         const { unpaidAccepted, ...registrationMetrics } = aggregateRegistrations(

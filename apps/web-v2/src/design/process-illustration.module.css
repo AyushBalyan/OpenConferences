@@ -1,0 +1,80 @@
+.scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-entered] .sheet {
+    animation: deliver 1.15s var(--ease) both;
+  }
+  .scene[data-entered] .arrow {
+    animation: nudge 1s ease-in-out both;
+  }
+  .scene[data-entered] .note {
+    animation: lift 0.96s var(--ease) 0.12s both;
+  }
+  .scene[data-entered] .reply {
+    animation: lift 0.96s var(--ease) 0.32s both;
+  }
+  .scene[data-entered] .dot {
+    animation: pulse 0.48s ease-in-out both;
+  }
+  .scene[data-entered] .letter {
+    animation: lift 1.2s var(--ease) 0.28s both;
+  }
+  .scene[data-entered] .plane {
+    animation: fly 1.4s var(--ease) 0.43s both;
+  }
+}
+@keyframes deliver {
+  from {
+    translate: 0 -15px;
+  }
+  64% {
+    translate: 0 4px;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes nudge {
+  50% {
+    translate: 0 7px;
+  }
+}
+@keyframes lift {
+  from {
+    translate: 0 12px;
+  }
+  60% {
+    translate: 0 -4px;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes pulse {
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes fly {
+  from {
+    translate: -18px 9px;
+  }
+  65% {
+    translate: 3px -3px;
+  }
+  to {
+    translate: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .hall {
+    transform: translate(-52px, 0);
+  }
+}

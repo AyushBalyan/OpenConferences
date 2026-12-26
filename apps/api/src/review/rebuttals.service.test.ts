@@ -46,7 +46,9 @@ const row = {
 };
 const service = () =>
   new RebuttalsService(
-    { loadConference: async () => ({ organizationId: 'org' }) } as never,
+    {
+      loadConference: async () => ({ organizationId: 'org', modules: ['authorResponse'] }),
+    } as never,
     { log: mocks.audit } as never,
   );
 const submit = (version?: number) =>

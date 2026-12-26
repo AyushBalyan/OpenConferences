@@ -2,15 +2,24 @@ import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import {
+  conferencePhasesSelect,
   generateId,
   nameWithoutTitle,
+  phaseClosesAt,
   renderEmailTemplate,
   withTenantContext,
+  resolveNotificationTemplate,
+  loadEmailProfile,
 } from '@openconferences/db';
 import type { ReminderSweepJobPayload } from '@openconferences/schemas';
-import { NOTIFICATION_SEND_JOB_NAME, effectiveReviewDeadline } from '@openconferences/schemas';
+import {
+  CONFERENCE_SETTINGS,
+  NOTIFICATION_SEND_JOB_NAME,
+  effectiveReviewDeadline,
+  resolveConferenceSettings,
+} from '@openconferences/schemas';
 
-async function enqueueDirect(
+export async function enqueueDirect(
   boss: PgBoss,
   input: {
     templateKey: string;
@@ -36,21 +45,26 @@ async function enqueueDirect(
     });
     if (existing) return null;
 
-    const template = await tx.notificationTemplate.findFirst({
-      where: {
-        key: input.templateKey,
-        isActive: true,
-        OR: [{ organizationId: input.organizationId }, { organizationId: null }],
-      },
-      orderBy: [{ organizationId: 'desc' }, { version: 'desc' }],
+    const resolved = await resolveNotificationTemplate(tx, {
+      key: input.templateKey,
+      organizationId: input.organizationId,
+      conferenceId: input.conferenceId,
     });
-    if (!template) return null;
+    if (resolved.status !== 'found') return null;
+    const template = resolved.template;
 
-    const context = { contactEmail: getConfig().mail.contactEmail, ...input.context };
-    const subject = renderEmailTemplate(template.subject, context, 'subject');
-    const html = renderEmailTemplate(template.bodyHtml, context, 'html');
+    const profile = await loadEmailProfile(tx, {
+      organizationId: input.organizationId,
+      conferenceId: input.conferenceId,
+    });
+    const context = {
+      contactEmail: profile.contactEmail ?? getConfig().mail.contactEmail,
+      ...input.context,
+    };
+    const subject = renderEmailTemplate(template.subject, context, 'subject', profile);
+    const html = renderEmailTemplate(template.bodyHtml, context, 'html', profile);
     const text = template.bodyText
-      ? renderEmailTemplate(template.bodyText, context, 'text')
+      ? renderEmailTemplate(template.bodyText, context, 'text', profile)
       : undefined;
     const logId = generateId();
 
@@ -71,7 +85,7 @@ async function enqueueDirect(
       },
     });
 
-    return { logId, subject, html, text };
+    return { logId, subject, html, text, fromName: profile.senderName };
   });
 
   if (!prepared) return false;
@@ -84,6 +98,7 @@ async function enqueueDirect(
       subject: prepared.subject,
       html: prepared.html,
       text: prepared.text,
+      ...(prepared.fromName ? { fromName: prepared.fromName } : {}),
       tags: [input.templateKey],
       idempotencyKey: input.idempotencyKey,
     },
@@ -111,8 +126,13 @@ export async function processReminderSweepJob(
   const now = new Date();
   const webUrl = getConfig().webUrl.replace(/\/$/, '');
   const registrationUrl = (registration: { conferenceId: string; paperId: string }) =>
-    `${webUrl}/dashboard/conferences/${registration.conferenceId}/submissions/${registration.paperId}?section=registration`;
-  const inThreeDays = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    `${webUrl}/c/${registration.conferenceId}/papers/${registration.paperId}?section=registration`;
+  // How far ahead of a deadline a reminder goes out is a conference setting.
+  // Queries look as far ahead as any conference may ask for; each row is then
+  // checked against its own conference's lead time.
+  const horizon = new Date(now.getTime() + MAX_LEAD_DAYS * DAY_MS);
+  const dueSoon = (date: Date | null | undefined, conference: { settings?: unknown }): boolean =>
+    Boolean(date && date >= now && date.getTime() <= now.getTime() + leadDays(conference) * DAY_MS);
 
   for (const kind of kinds) {
     if (kind === 'review.reminder') {
@@ -134,7 +154,9 @@ export async function processReminderSweepJob(
                 reviewRounds: { select: { id: true }, orderBy: { roundNumber: 'desc' }, take: 1 },
               },
             },
-            conference: { select: { name: true, reviewDueAt: true } },
+            conference: {
+              select: { name: true, settings: true, phases: conferencePhasesSelect },
+            },
             round: { select: { reviewDueAt: true } },
           },
         }),
@@ -145,9 +167,9 @@ export async function processReminderSweepJob(
         const dueAt = effectiveReviewDeadline(
           assignment,
           assignment.round.reviewDueAt,
-          assignment.conference.reviewDueAt,
+          phaseClosesAt(assignment.conference, 'REVIEW'),
         );
-        if (!dueAt || dueAt > inThreeDays || dueAt < now) continue;
+        if (!dueSoon(dueAt, assignment.conference)) continue;
 
         const sent = await enqueueDirect(boss, {
           templateKey: 'review.reminder',
@@ -157,7 +179,7 @@ export async function processReminderSweepJob(
             paperTitle: assignment.paper.title,
             dueAt: dueAt.toISOString(),
             conferenceName: assignment.conference.name,
-            reviewUrl: `${webUrl}/dashboard/conferences/${assignment.conferenceId}/reviews/my-assignments`,
+            reviewUrl: `${webUrl}/c/${assignment.conferenceId}/my-reviews`,
           },
           organizationId: assignment.organizationId,
           conferenceId: assignment.conferenceId,
@@ -179,14 +201,16 @@ export async function processReminderSweepJob(
           },
           include: {
             authorships: true,
-            conference: { select: { cameraReadyDueAt: true, name: true } },
+            conference: {
+              select: { name: true, settings: true, phases: conferencePhasesSelect },
+            },
           },
         }),
       );
 
       for (const paper of papers) {
-        const deadlineAt = paper.conference.cameraReadyDueAt;
-        if (!deadlineAt || deadlineAt > inThreeDays || deadlineAt < now) continue;
+        const deadlineAt = phaseClosesAt(paper.conference, 'FINAL_VERSION');
+        if (!deadlineAt || !dueSoon(deadlineAt, paper.conference)) continue;
 
         const author = paper.authorships.find((a) => a.isCorresponding) ?? paper.authorships[0];
         if (!author?.email) continue;
@@ -198,7 +222,7 @@ export async function processReminderSweepJob(
             paperTitle: paper.title,
             deadlineAt: deadlineAt.toISOString(),
             conferenceName: paper.conference.name,
-            paperUrl: `${webUrl}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+            paperUrl: `${webUrl}/c/${paper.conferenceId}/papers/${paper.id}`,
           },
           organizationId: paper.organizationId,
           conferenceId: paper.conferenceId,
@@ -218,16 +242,17 @@ export async function processReminderSweepJob(
             status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
             conference: operational,
-            deadlineAt: { lte: inThreeDays, gte: now },
+            deadlineAt: { lte: horizon, gte: now },
           },
           include: {
             paper: { include: { authorships: true } },
-            conference: { select: { name: true } },
+            conference: { select: { name: true, settings: true } },
           },
         }),
       );
 
       for (const registration of registrations) {
+        if (!dueSoon(registration.deadlineAt, registration.conference)) continue;
         const author =
           registration.paper.authorships.find((a) => a.isCorresponding) ??
           registration.paper.authorships[0];
@@ -256,17 +281,13 @@ export async function processReminderSweepJob(
       const conferences = await withTenantContext({}, async (tx) =>
         tx.conference.findMany({
           where: { ...operational, ...(payload.conferenceId ? { id: payload.conferenceId } : {}) },
-          select: { id: true, feeSchedule: true },
+          include: { phases: conferencePhasesSelect },
         }),
       );
 
       for (const conference of conferences) {
-        const feeSchedule = conference.feeSchedule as { earlyBirdEndsAt?: string };
-        const conferenceEndsAt = feeSchedule.earlyBirdEndsAt
-          ? new Date(feeSchedule.earlyBirdEndsAt)
-          : null;
-        const endingSoon = (date: Date | null): date is Date =>
-          Boolean(date && date <= inThreeDays && date >= now);
+        const conferenceEndsAt = phaseClosesAt(conference, 'EARLY_PRICE');
+        const endingSoon = (date: Date | null): date is Date => dueSoon(date, conference);
         const conferenceEndingSoon = endingSoon(conferenceEndsAt);
 
         const registrations = await withTenantContext({}, async (tx) =>
@@ -279,7 +300,13 @@ export async function processReminderSweepJob(
               // Outside the conference's own window, only papers given their own cut-off qualify.
               ...(conferenceEndingSoon
                 ? {}
-                : { earlyBirdExtendedUntil: { gte: now, lte: inThreeDays } }),
+                : {
+                    earlyBirdExtendedUntil: {
+                      gte: now,
+                      // One conference at a time here, so its own lead time is used.
+                      lte: new Date(now.getTime() + leadDays(conference) * DAY_MS),
+                    },
+                  }),
             },
             include: {
               paper: { include: { authorships: true } },
@@ -336,12 +363,15 @@ export async function processReminderSweepJob(
             conference: {
               deletedAt: null,
               status: 'CFP_OPEN',
-              OR: [{ cfpClosesAt: null }, { cfpClosesAt: { gt: now } }],
+              // Submission has not closed: no submission phase that closed by now.
+              phases: { none: { kind: 'SUBMISSION', closesAt: { lte: now } } },
             },
           },
           include: {
             submittedBy: { select: { email: true } },
-            conference: { select: { name: true, status: true, cfpClosesAt: true } },
+            conference: {
+              select: { name: true, status: true, phases: conferencePhasesSelect },
+            },
           },
           take: 200,
         }),
@@ -357,10 +387,10 @@ export async function processReminderSweepJob(
           context: {
             paperTitle: paper.title.trim() || 'Untitled draft',
             conferenceName: paper.conference.name,
-            deadlineAt: paper.conference.cfpClosesAt
-              ? paper.conference.cfpClosesAt.toISOString()
+            deadlineAt: submissionCloses(paper.conference)
+              ? submissionCloses(paper.conference)!.toISOString()
               : 'Not set',
-            draftUrl: `${webUrl}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+            draftUrl: `${webUrl}/c/${paper.conferenceId}/papers/${paper.id}`,
           },
           organizationId: paper.organizationId,
           conferenceId: paper.conferenceId,
@@ -376,19 +406,35 @@ export async function processReminderSweepJob(
   return { enqueued };
 }
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_LEAD_DAYS = CONFERENCE_SETTINGS['reminders.leadDays'].schema.maxValue ?? 30;
+
+/** Days before a deadline that this conference wants its reminders sent. */
+export function leadDays(conference: { settings?: unknown }): number {
+  return resolveConferenceSettings(conference.settings).settings['reminders.leadDays'];
+}
+
+/** A draft left untouched this long gets one nudge. Not a deadline reminder, so not the lead time. */
+const THREE_DAYS_MS = 3 * DAY_MS;
+
+type SubmissionPhases = { kind: string; opensAt: Date | null; closesAt: Date | null }[];
+
+function submissionCloses(conference: { phases: SubmissionPhases }): Date | null {
+  return phaseClosesAt(conference, 'SUBMISSION');
+}
 
 export function isAbandonedDraft(
   paper: {
     status: string;
     createdAt: Date;
-    conference: { status: string; cfpClosesAt: Date | null };
+    conference: { status: string; phases: SubmissionPhases };
   },
   now: Date,
 ): boolean {
   if (paper.status !== 'DRAFT') return false;
   if (paper.conference.status !== 'CFP_OPEN') return false;
-  if (paper.conference.cfpClosesAt && paper.conference.cfpClosesAt.getTime() <= now.getTime()) {
+  const closesAt = submissionCloses(paper.conference);
+  if (closesAt && closesAt.getTime() <= now.getTime()) {
     return false;
   }
   return now.getTime() - paper.createdAt.getTime() >= THREE_DAYS_MS;

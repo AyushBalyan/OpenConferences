@@ -206,14 +206,24 @@ model Organization {
   id                      String                   @id @db.Uuid
   slug                    String
   name                    String
+  legalName               String?
+  address                 String?
+  taxNumber               String?
+  timeZone                String                   @default("UTC")
+  locale                  String                   @default("en")
+  contactEmail            String?
+  senderName              String?
+  settings                Json                     @default("{}")
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
 
-  users                 User[]
   conferences           Conference[]
   memberships           Membership[]
   tracks                Track[]
+  conferencePhases      ConferencePhase[]
+  reviewForms           ReviewForm[]
+  paymentAccounts       PaymentAccount[]
   papers                Paper[]
   fileAssets            FileAsset[]
   reviewRounds          ReviewRound[]
@@ -253,13 +263,18 @@ model User {
   emailVerified                 Boolean                           @default(false)
   image                         String?
   twoFactorEnabled              Boolean?
-  organizationId                String?                           @db.Uuid
+  /// Where the person works or studies, as they wrote it.
+  affiliation                   String?
+  /// What the person works on, in their own words. Shown to organisers choosing reviewers.
+  researchFields                String[]                          @default([])
+  // The column users."organizationId" still exists in the database and is left
+  // out here on purpose: a person belongs to an organisation only through a
+  // membership. It is dropped after cutover (docs/redesign/CUTOVER.md).
   version                       Int                               @default(0)
   createdAt                     DateTime                          @default(now())
   updatedAt                     DateTime                          @updatedAt
   deletedAt                     DateTime?
 
-  organization                 Organization?         @relation(fields: [organizationId], references: [id])
   sessions                     Session[]
   accounts                     Account[]
   twoFactor                    TwoFactor?
@@ -274,6 +289,7 @@ model User {
   reviewerAssignments          ReviewerAssignment[]  @relation("ReviewerAssignments")
   reviewerInvitations          ReviewerInvitation[]  @relation("InvitedReviewer")
   reviews                      Review[]              @relation("ReviewerReviews")
+  reviewFormsCreated           ReviewForm[]          @relation("ReviewFormCreator")
   rebuttals                    Rebuttal[]            @relation("AuthoredRebuttals")
   decisionsMade                Decision[]            @relation("DecidedDecisions")
   registrationsPaid            Registration[]        @relation("RegistrationPayer")
@@ -370,33 +386,109 @@ model Conference {
   reviewConfig            Json                     @default("{}")
   invitationLifetimeDays  Int                      @default(7)
   feeSchedule             Json                     @default("{}")
+  contactEmail            String?
+  websiteUrl              String?
+  timeZone                String?
+  locale                  String?
+  invoicePrefix           String?
+  /// The account this conference takes money with.
+  paymentAccountId        String?                  @db.Uuid
+  // The default is today's behaviour, not the product default: see the
+  // migration 20261129120000_settings_legacy_values and docs/redesign/CUTOVER.md.
+  settings                Json                     @default("{\"submission.maxPapersPerCorrespondingAuthor\": 2}")
+  // The default is what conferences could do before modules existed, not the
+  // product default: see migration 20261129130000_conference_modules.
+  modules                 String[]                 @default(["authorResponse", "revisions", "finalVersions", "registration", "studentRate", "multipleTracks", "outreach", "integrations", "reminderDigests"])
   version                 Int                      @default(0)
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
 
-  organization        Organization               @relation(fields: [organizationId], references: [id])
-  tracks              Track[]
-  memberships         Membership[]
-  papers              Paper[]
-  reviewRounds        ReviewRound[]
-  reviewerInvitations ReviewerInvitation[]
-  bids                Bid[]
-  conflictsOfInterest ConflictOfInterest[]
-  reviewerAssignments ReviewerAssignment[]
-  reviews             Review[]
-  rebuttals           Rebuttal[]
-  decisions           Decision[]
-  registrations       Registration[]
-  outreachCampaigns   OutreachCampaign[]
-  outreachTemplates   OutreachTemplate[]
-  outreachRecipients  OutreachRecipient[]
-  invitationChanges   ReviewerInvitationChange[]
-  invitationBatches   ReviewerInvitationBatch[]
+  organization          Organization               @relation(fields: [organizationId], references: [id])
+  tracks                Track[]
+  phases                ConferencePhase[]
+  reviewForms           ReviewForm[]
+  notificationTemplates NotificationTemplate[]
+  paymentAccount        PaymentAccount?            @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  memberships           Membership[]
+  papers                Paper[]
+  reviewRounds          ReviewRound[]
+  reviewerInvitations   ReviewerInvitation[]
+  bids                  Bid[]
+  conflictsOfInterest   ConflictOfInterest[]
+  reviewerAssignments   ReviewerAssignment[]
+  reviews               Review[]
+  rebuttals             Rebuttal[]
+  decisions             Decision[]
+  registrations         Registration[]
+  outreachCampaigns     OutreachCampaign[]
+  outreachTemplates     OutreachTemplate[]
+  outreachRecipients    OutreachRecipient[]
+  invitationChanges     ReviewerInvitationChange[]
+  invitationBatches     ReviewerInvitationBatch[]
 
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@map("conferences")
+}
+
+/// An organisation's account with a payment provider. Secret keys are not
+/// stored here; they stay in the server environment until Phase 5.
+model PaymentAccount {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @db.Uuid
+  provider       String
+  mode           String
+  label          String?
+  publicKeyId    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  conferences  Conference[]
+  payments     Payment[]
+
+  @@unique([organizationId, provider, mode])
+  @@map("payment_accounts")
+}
+
+/// One version of what a conference asks its reviewers. Never changed once it
+/// exists; a change to the form is a new version.
+model ReviewForm {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @db.Uuid
+  conferenceId   String   @db.Uuid
+  version        Int
+  definition     Json
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  conference   Conference   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User?        @relation("ReviewFormCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([conferenceId, version])
+  @@map("review_forms")
+}
+
+/// One dated phase of a conference. Kept in step with the older date columns on
+/// Conference by a database trigger until cutover; read phases from here.
+model ConferencePhase {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @db.Uuid
+  conferenceId   String    @db.Uuid
+  kind           String
+  opensAt        DateTime?
+  closesAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now())
+
+  conference   Conference   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([conferenceId, kind])
+  @@index([kind, closesAt])
+  @@map("conference_phases")
 }
 
 model Track {
@@ -481,6 +573,8 @@ model Paper {
   submissionNumber String?
   submittedAt      DateTime?
   version          Int         @default(0)
+  /// What the authors have written so far about a revision they have not uploaded yet.
+  revisionNoteDraft String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
@@ -613,6 +707,8 @@ model ReviewerInvitation {
   displayName            String?
   affiliation            String?
   researchFields         String[]         @default([])
+  /// The roles accepting gives. A reviewer invitation gives REVIEWER only.
+  roles                  RoleKind[]       @default([REVIEWER])
   externalReference      String?
   tokenCiphertext        String?
   sentAt                 DateTime?
@@ -692,6 +788,9 @@ model ReviewerAssignment {
   dueAt          DateTime?
   releasedAt     DateTime?
   releaseReason  String?
+  /// Set when the reviewer said they cannot review the paper (decision D21).
+  declinedAt     DateTime?
+  declineReason  String?
   version        Int              @default(0)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -722,6 +821,8 @@ model Review {
   confidence        Int?
   commentsToAuthors String?
   commentsToChairs  String?
+  /// The version of the conference's review form this was written against.
+  formVersion       Int              @default(1)
   visibility        ReviewVisibility @default(HIDDEN)
   submittedAt       DateTime?
   pendingEdit       Json?
@@ -814,6 +915,8 @@ model Registration {
   windowOpensAt          DateTime           @default(now())
   deadlineAt             DateTime
   additionalGraceUntil   DateTime?
+  /// When the non-payment sweep found it unpaid past its deadline and grace.
+  overdueAt              DateTime?
   /// Organiser-granted early-bird cut-off for this paper; wins when later than the conference's.
   earlyBirdExtendedUntil DateTime?
   /// When the registration fee was first paid.
@@ -833,6 +936,7 @@ model Registration {
   @@index([conferenceId, status])
   @@index([conferenceId, userId, isAdditionalPaper])
   @@index([conferenceId, registeredAt])
+  @@index([conferenceId, overdueAt])
   @@map("registrations")
 }
 
@@ -849,20 +953,24 @@ model Payment {
   kind              PaymentKind
   idempotencyKey    String?
   refundOfPaymentId String?       @db.Uuid
+  /// The account the money was taken with. Fixed when the order is created.
+  paymentAccountId  String?       @db.Uuid
   rawPayload        Json?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
-  invoice      Invoice?
-  refundOf     Payment?     @relation("CaptureRefunds", fields: [refundOfPaymentId], references: [id])
-  refunds      Payment[]    @relation("CaptureRefunds")
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  registration   Registration    @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  invoice        Invoice?
+  refundOf       Payment?        @relation("CaptureRefunds", fields: [refundOfPaymentId], references: [id])
+  refunds        Payment[]       @relation("CaptureRefunds")
+  paymentAccount PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   @@unique([provider, providerPaymentId])
   @@index([registrationId])
   @@index([idempotencyKey])
   @@index([refundOfPaymentId])
+  @@index([paymentAccountId])
   @@map("payments")
 }
 
@@ -930,6 +1038,8 @@ model InvoiceDailyCounter {
 model NotificationTemplate {
   id             String   @id @db.Uuid
   organizationId String?  @db.Uuid
+  /// Set when the template belongs to one conference of the organisation.
+  conferenceId   String?  @db.Uuid
   key            String
   version        Int
   locale         String   @default("en")
@@ -937,14 +1047,21 @@ model NotificationTemplate {
   bodyHtml       String
   bodyText       String?
   variables      Json     @default("[]")
+  /// The reworded parts an organisation typed without HTML, kept so they can be edited again.
+  parts          Json?
   isActive       Boolean  @default(true)
+  /// False on a conference or organisation row switches that email off there.
+  enabled        Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   organization Organization? @relation(fields: [organizationId], references: [id])
+  conference   Conference?   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId, key, version])
+  // One unique rule per level, as partial indexes in the migration
+  // 20261129200000_notification_template_scopes.
   @@index([organizationId, key, isActive])
+  @@index([conferenceId, key, isActive])
   @@map("notification_templates")
 }
 

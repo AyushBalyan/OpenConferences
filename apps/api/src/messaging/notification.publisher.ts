@@ -1,4 +1,4 @@
-import { nameWithoutTitle, type Prisma } from '@openconferences/db';
+import { formatEmailDate, nameWithoutTitle, type Prisma } from '@openconferences/db';
 import { Injectable, Logger } from '@nestjs/common';
 import { getConfig } from '@openconferences/config/env';
 import {
@@ -16,7 +16,9 @@ import {
   type RegistrationStudentRateRejectedPayload,
   type ReviewReleasedPayload,
   type ReviewThankYouPayload,
+  type ReviewerAssignedBatchPayload,
   type ReviewerAssignedPayload,
+  type ReviewerReleasedPayload,
   type ReviewerInvitationPayload,
 } from './domain-events';
 import { NotificationService } from './notification.service';
@@ -25,6 +27,12 @@ import { NotificationService } from './notification.service';
  * Direct notification dispatch — avoids relying on @OnEvent listener registration,
  * which can be skipped when subscriber providers are not eagerly instantiated.
  */
+/** How an invitation greets the person: by name when one is known, otherwise plainly. */
+export function invitationGreeting(name: string | null | undefined): string {
+  const known = nameWithoutTitle(name ?? '').trim();
+  return known ? `Dear ${known},` : 'Hello,';
+}
+
 @Injectable()
 export class NotificationPublisher {
   private readonly logger = new Logger(NotificationPublisher.name);
@@ -33,7 +41,7 @@ export class NotificationPublisher {
 
   /** Link to a paper's page, optionally opened on one of its sections. */
   private paperUrl(conferenceId: string, paperId: string, section?: 'registration'): string {
-    const base = `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/submissions/${paperId}`;
+    const base = `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/papers/${paperId}`;
     return section ? `${base}?section=${section}` : base;
   }
 
@@ -154,10 +162,15 @@ export class NotificationPublisher {
       { to: payload.to, invitationId: payload.invitationId },
       'Publishing reviewer invitation',
     );
+    // An invitation to help run the conference has its own wording.
+    const templateKey = payload.roleWords ? 'member.invitation' : 'reviewer.invitation';
     await this.notifications.enqueue({
-      templateKey: 'reviewer.invitation',
+      templateKey,
       to: payload.to,
       context: {
+        ...(payload.roleWords ? { roleWords: payload.roleWords } : {}),
+        // "Dear {name}," when a name is known, otherwise "Hello," (decision D20).
+        greeting: invitationGreeting(payload.reviewerName),
         conferenceName: payload.conferenceName,
         signupUrl: payload.signupUrl,
         declineUrl: payload.declineUrl ?? '',
@@ -166,7 +179,7 @@ export class NotificationPublisher {
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
       idempotencyKey: payload.idempotencyKey,
-      tags: ['reviewer.invitation'],
+      tags: [templateKey],
       relatedEntity: 'ReviewerInvitation',
       relatedEntityId: payload.invitationId,
     });
@@ -182,7 +195,7 @@ export class NotificationPublisher {
         paperTitle: payload.paperTitle,
         roundNumber: payload.roundNumber,
         dueAt: payload.dueAt,
-        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${payload.conferenceId}/reviews/my-assignments`,
+        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${payload.conferenceId}/my-reviews`,
       },
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
@@ -192,6 +205,61 @@ export class NotificationPublisher {
       relatedEntityId: payload.assignmentId,
     });
     return queued !== null;
+  }
+
+  /** One email listing every paper a reviewer was given in one go (decision D21). */
+  async publishReviewerAssignedBatch(payload: ReviewerAssignedBatchPayload): Promise<boolean> {
+    const paperItems = payload.papers
+      .map((paper) =>
+        [
+          paper.submissionNumber,
+          paper.title,
+          paper.dueAt ? `due ${formatEmailDate(new Date(paper.dueAt))}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )
+      .join('\n');
+    const queued = await this.notifications.enqueue({
+      templateKey: 'assignment.batch_notified',
+      to: payload.to,
+      context: {
+        reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
+        conferenceName: payload.conferenceName,
+        paperItems,
+        reviewUrl: this.myReviewsUrl(payload.conferenceId),
+      },
+      organizationId: payload.organizationId,
+      conferenceId: payload.conferenceId,
+      idempotencyKey: payload.idempotencyKey,
+      tags: ['assignment.batch_notified'],
+    });
+    return queued !== null;
+  }
+
+  /** Tells a reviewer they no longer need to review a paper. */
+  async publishReviewerReleased(payload: ReviewerReleasedPayload): Promise<boolean> {
+    const queued = await this.notifications.enqueue({
+      templateKey: 'assignment.released',
+      to: payload.to,
+      context: {
+        reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
+        conferenceName: payload.conferenceName,
+        paperTitle: payload.paperTitle,
+        reviewUrl: this.myReviewsUrl(payload.conferenceId),
+      },
+      organizationId: payload.organizationId,
+      conferenceId: payload.conferenceId,
+      idempotencyKey: payload.idempotencyKey,
+      tags: ['assignment.released'],
+      relatedEntity: 'ReviewerAssignment',
+      relatedEntityId: payload.assignmentId,
+    });
+    return queued !== null;
+  }
+
+  private myReviewsUrl(conferenceId: string): string {
+    return `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/my-reviews`;
   }
 
   async publishReviewReminder(payload: {
@@ -213,7 +281,7 @@ export class NotificationPublisher {
         reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
         paperTitle: payload.paperTitle,
         dueAt: payload.dueAt,
-        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${payload.conferenceId}/reviews/my-assignments`,
+        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${payload.conferenceId}/my-reviews`,
       },
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,

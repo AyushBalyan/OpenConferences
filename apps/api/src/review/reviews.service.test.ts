@@ -27,11 +27,32 @@ const {
   readRound: vi.fn(),
 }));
 vi.mock('@openconferences/db', () => ({
+  phaseClosesAt: (
+    conference: { phases: { kind: string; closesAt: Date | null }[] },
+    kind: string,
+  ) => conference.phases.find((phase) => phase.kind === kind)?.closesAt ?? null,
   generateId: () => 'test-id',
   Prisma: { DbNull: 'DbNull' },
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
     callback({
       $queryRaw: lockRound,
+      // A form that asks for nothing, so these tests stay about locking and versions.
+      reviewForm: {
+        findFirst: async () => null,
+        findUnique: async () => ({
+          version: 1,
+          createdAt: new Date(0),
+          definition: {
+            criteria: [
+              { key: 'originality', label: 'Originality', min: 1, max: 5, required: false },
+            ],
+            recommendation: { required: false },
+            confidence: { required: false, min: 1, max: 5 },
+            commentsToAuthors: { required: false },
+            commentsToChairs: { required: false },
+          },
+        }),
+      },
       reviewRound: {
         findFirst: async () => ({ reviewsReleasedAt: new Date(), decisions: [] }),
         updateMany: transitionRound,
@@ -73,6 +94,7 @@ function service(_status: string, blindingMode = 'DOUBLE') {
         organizationId: 'org',
         name: 'Test Conference',
         reviewConfig: {},
+        phases: [],
         blindingMode,
       }),
     } as never,
@@ -174,7 +196,7 @@ describe('review phase capabilities', () => {
       expect(JSON.stringify(result)).not.toContain('ada@example.test');
       expect(JSON.stringify(result)).not.toContain('Ada Reviewer');
     });
-    it('does not grant identity access to an organization admin alone', async () => {
+    it('shows an organisation admin the reviewer, as it does an organiser', async () => {
       paperLookup.mockResolvedValue({
         conferenceId: 'conf',
         submittedById: 'author',
@@ -187,8 +209,8 @@ describe('review phase capabilities', () => {
         'paper',
         ['ORG_ADMIN'],
       );
-      expect(result.data[0]?.reviewerName).toBeUndefined();
-      expect(result.data[0]?.reviewerEmail).toBeUndefined();
+      expect(result.data[0]?.reviewerName).toBe('Ada Reviewer');
+      expect(result.data[0]?.reviewerEmail).toBe('ada@example.test');
     });
   });
   it('does not expose hidden reviews to a chair who authored the paper', async () => {

@@ -32,8 +32,7 @@ import { AuditService } from '../../src/audit/audit.service';
 import { PaymentsService } from '../../src/billing/payments.service';
 import { QueueService } from '../../src/queue/queue.service';
 import { NotificationPublisher } from '../../src/messaging/notification.publisher';
-
-const config = getConfig();
+import { createUserWithSession } from '../kit/index.ts';
 
 const FEE_SCHEDULE = {
   currency: 'INR',
@@ -44,49 +43,6 @@ const FEE_SCHEDULE = {
     STUDENT: { EARLY: 1_000_000, REGULAR: 1_300_000 },
   },
 };
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password })
-    .expect(200);
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((c) => c?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
-}
 
 async function simulateCapture(
   app: INestApplication,
@@ -241,7 +197,8 @@ describe('Billing integration (Phase 8)', () => {
       });
 
       for (const [userId, role] of [
-        [chair.userId, 'CHAIR'],
+        // Registrations and refunds belong to the people who run the conference (decision D22).
+        [chair.userId, 'ORGANIZER'],
         [authorRegular.userId, 'AUTHOR'],
         [authorStudent.userId, 'AUTHOR'],
       ] as const) {
@@ -531,7 +488,35 @@ describe('Billing integration (Phase 8)', () => {
     });
   });
 
+  it('answers 404 on the address of a payment account that does not exist', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/webhooks/payments/${generateId()}`)
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({})
+      .expect(404);
+  });
+
   it('regular author completes early-bird payment', async () => {
+    // The organisation's payment account. The order must record it.
+    const account = await prisma.paymentAccount.create({
+      data: { organizationId: orgId, provider: 'mock', mode: 'TEST', label: 'Test account' },
+    });
+    await prisma.conference.update({
+      where: { id: confId },
+      data: { paymentAccountId: account.id },
+    });
+    // A notification sent to the account's own address is checked like any other.
+    const refused = await request(app.getHttpServer())
+      .post(`/api/v1/webhooks/payments/${account.id}`)
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({});
+    const refusedOnSharedAddress = await request(app.getHttpServer())
+      .post('/api/v1/webhooks/razorpay')
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send({});
+    expect(refused.status).toBe(refusedOnSharedAddress.status);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+
     await request(app.getHttpServer())
       .post(`/api/v1/conferences/${confId}/papers/${paperRegularId}/registration`)
       .set('Cookie', authorRegularCookie)
@@ -544,6 +529,12 @@ describe('Billing integration (Phase 8)', () => {
       .set('Idempotency-Key', generateId())
       .send({})
       .expect(200);
+
+    expect(payRes.body.paymentAccountId).toBe(account.id);
+    expect(
+      (await prisma.payment.findUniqueOrThrow({ where: { id: payRes.body.paymentId } }))
+        .paymentAccountId,
+    ).toBe(account.id);
 
     const orderId = payRes.body.orderId as string;
     const transactionId = `pay_regular_${Date.now()}`;

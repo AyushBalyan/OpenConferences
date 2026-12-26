@@ -14,6 +14,8 @@ import type {
   PaymentProvider,
   RefundInput,
   RefundResult,
+  ProviderPaymentRecord,
+  ProviderRefundRecord,
 } from './payment-provider.interface';
 
 type RazorpayOrderResponse = {
@@ -108,7 +110,7 @@ export class RazorpayProvider implements PaymentProvider {
     return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
   }
 
-  async fetchPayment(paymentId: string) {
+  async fetchPayment(paymentId: string): Promise<ProviderPaymentRecord> {
     if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) throw new BadRequestException('Invalid payment ID');
     const { keyId, keySecret } = this.credentials;
     const response = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
@@ -121,15 +123,7 @@ export class RazorpayProvider implements PaymentProvider {
       throw new BadGatewayException(
         'Unable to confirm payment yet. Please refresh registration shortly.',
       );
-    return (await response.json()) as {
-      id: string;
-      order_id: string;
-      amount: number;
-      currency: string;
-      status: string;
-      captured: boolean;
-      created_at: number;
-    };
+    return (await response.json()) as ProviderPaymentRecord;
   }
 
   verifyWebhookSignature(rawBody: Buffer, signature: string, timestamp?: string): boolean {
@@ -180,7 +174,7 @@ export class RazorpayProvider implements PaymentProvider {
     };
   }
 
-  async fetchOrderPayments(orderId: string) {
+  async fetchOrderPayments(orderId: string): Promise<ProviderPaymentRecord[]> {
     if (!/^order_[A-Za-z0-9]+$/.test(orderId)) throw new BadRequestException('Invalid order ID');
     const { keyId, keySecret } = this.credentials;
     const response = await fetch(`https://api.razorpay.com/v1/orders/${orderId}/payments`, {
@@ -190,14 +184,12 @@ export class RazorpayProvider implements PaymentProvider {
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new BadGatewayException('Unable to reconcile payment');
-    const data = (await response.json()) as {
-      items: Array<Awaited<ReturnType<RazorpayProvider['fetchPayment']>>>;
-    };
+    const data = (await response.json()) as { items: ProviderPaymentRecord[] };
     if (!Array.isArray(data.items)) throw new BadGatewayException('Invalid payment collection');
     return data.items;
   }
 
-  async fetchRefund(paymentId: string, refundId: string) {
+  async fetchRefund(paymentId: string, refundId: string): Promise<ProviderRefundRecord> {
     if (!/^pay_[A-Za-z0-9]+$/.test(paymentId) || !/^rfnd_[A-Za-z0-9]+$/.test(refundId))
       throw new BadRequestException('Invalid refund ID');
     const { keyId, keySecret } = this.credentials;
@@ -211,13 +203,7 @@ export class RazorpayProvider implements PaymentProvider {
       },
     );
     if (!response.ok) throw new BadGatewayException('Unable to reconcile refund');
-    return (await response.json()) as {
-      id: string;
-      payment_id: string;
-      amount: number;
-      currency: string;
-      status: string;
-    };
+    return (await response.json()) as ProviderRefundRecord;
   }
 
   async refund(input: RefundInput): Promise<RefundResult> {

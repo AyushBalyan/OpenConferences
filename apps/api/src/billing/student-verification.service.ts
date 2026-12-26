@@ -1,3 +1,4 @@
+import { formatMoney } from '@openconferences/schemas';
 import {
   BadRequestException,
   ConflictException,
@@ -26,10 +27,12 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { requireModule } from '../tenancy/conference-modules';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration, mapStudentVerification } from './billing.mapper';
 import { parseFeeSchedule, resolveMatrixAmount } from './fee-resolver';
+import { registrationGraceDays } from '../tenancy/conference-settings';
 import { computePaidState, lockRegistrationForUpdate } from './paid-state';
 import { RegistrationsService } from './registrations.service';
 
@@ -52,6 +55,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const registration = await this.registrations.loadRegistrationForPayment(
       userId,
       conferenceId,
@@ -94,6 +98,7 @@ export class StudentVerificationService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const registration = await this.registrations.loadRegistrationForPayment(
       userId,
       conferenceId,
@@ -175,11 +180,12 @@ export class StudentVerificationService {
     roles: RoleKind[],
     options: CursorPaginationOptions = {},
   ): Promise<StudentVerificationListDto> {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to view verifications');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const limit = resolveLimit(options.limit);
 
     const rows = await withTenantContext(
@@ -230,9 +236,10 @@ export class StudentVerificationService {
     roles: RoleKind[],
     disposition: 'attachment' | 'inline' = 'attachment',
   ) {
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Only organizers and chairs can download student documents');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const verification = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
       (tx) =>
@@ -267,11 +274,12 @@ export class StudentVerificationService {
     input: ReviewVerificationInput,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to review verifications');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'studentRate');
     const config = getConfig();
     // What a rejection leaves the author owing, for the email sent afterwards.
     let balance: { dueMinor: number; payBy: Date } | null = null;
@@ -402,7 +410,11 @@ export class StudentVerificationService {
 
         const graceUntil = new Date(
           registration.deadlineAt.getTime() +
-            config.billing.additionalGraceDays * 24 * 60 * 60 * 1000,
+            registrationGraceDays(conference, config.billing.additionalGraceDays) *
+              24 *
+              60 *
+              60 *
+              1000,
         );
 
         const updated = await tx.registration.update({
@@ -488,7 +500,7 @@ export class StudentVerificationService {
           await this.notifications.publishAdditionalPaymentRequired({
             ...base,
             reason: input.note ?? '',
-            amountFormatted: `${(owed.dueMinor / 100).toFixed(2)} ${reg.currency}`,
+            amountFormatted: formatMoney(owed.dueMinor, reg.currency),
             deadlineAt: owed.payBy.toISOString(),
             registrationId: reg.id,
             idempotencyKey: `verification-reject-${verificationId}`,

@@ -8,7 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import type { RoleKind } from '@openconferences/db';
-import { prisma, withTenantContext } from '@openconferences/db';
+import { conferencePhasesSelect, prisma, withTenantContext } from '@openconferences/db';
 import type { AuthenticatedRequest } from './auth.guard';
 import { MFA_REQUIRED_KEY, REQUIRED_ROLES_KEY, REQUIRE_MEMBERSHIP_KEY } from './guard.constants';
 import { MFA_REQUIRED_ROLES } from '../../tenancy/role-hierarchy';
@@ -80,7 +80,11 @@ export class MembershipGuard implements CanActivate {
       async (tx) => {
         const found =
           conferenceId && !organizationId
-            ? await tx.conference.findFirst({ where: { id: conferenceId, deletedAt: null } })
+            ? await tx.conference.findFirst({
+                where: { id: conferenceId, deletedAt: null },
+                // With its phases, which is how services ask for it.
+                include: { phases: conferencePhasesSelect },
+              })
             : null;
         const resolvedOrganizationId = organizationId ?? found?.organizationId;
         const scoped = await tx.membership.findMany({
@@ -158,8 +162,19 @@ export class MembershipGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    // Someone who is a chair, an organiser or an organisation admin here acts
+    // with those powers on every route in this scope, including the ones that
+    // only ask for membership (reading all reviews, revenue, another person's
+    // paper). So the second sign-in step is required of them everywhere, not
+    // only on routes that name their role (decision D22).
+    const actsWithPrivilege =
+      Boolean(conferenceId || organizationId) &&
+      roleGrants.some((role) => MFA_REQUIRED_ROLES.includes(role));
+
     const privilegedAction =
-      mfaRequired || (requiredRoles?.some((role) => MFA_REQUIRED_ROLES.includes(role)) ?? false);
+      mfaRequired ||
+      actsWithPrivilege ||
+      (requiredRoles?.some((role) => MFA_REQUIRED_ROLES.includes(role)) ?? false);
 
     if (privilegedAction) {
       // Read from the database, not the session: a session can lag behind a change to this.

@@ -37,7 +37,7 @@ export class RoleGrantService {
     userId: string,
     conferenceId: string,
     userRoles: RoleKind[],
-    options: CursorPaginationOptions & { role?: RoleKind } = {},
+    options: CursorPaginationOptions & { role?: RoleKind; q?: string } = {},
   ): Promise<{ data: MemberDto[]; nextCursor: string | null }> {
     const conference = await this.conferenceService.loadConference(userId, conferenceId, userRoles);
     const limit = resolveLimit(options.limit);
@@ -56,6 +56,16 @@ export class RoleGrantService {
               { organizationId: conference.organizationId, scope: 'ORGANIZATION' },
             ],
             ...(options.role ? { roles: { some: { role: options.role } } } : {}),
+            ...(options.q
+              ? {
+                  user: {
+                    OR: [
+                      { name: { contains: options.q, mode: 'insensitive' as const } },
+                      { email: { contains: options.q, mode: 'insensitive' as const } },
+                    ],
+                  },
+                }
+              : {}),
           },
           include: {
             roles: true,

@@ -42,6 +42,7 @@ AND n."templateKey" IN ('reviewer.invitation','assignment.notified','review.remi
           )
         : undefined,
       replyTo: payload.replyTo,
+      fromName: payload.fromName,
       tags: payload.tags,
     });
 

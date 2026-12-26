@@ -27,6 +27,7 @@ const service = () =>
     {
       loadConference: async () => ({
         organizationId: 'org',
+        modules: ['registration', 'studentRate'],
         feeSchedule: {
           currency: 'USD',
           matrix: { REGULAR: { EARLY: 100, REGULAR: 200 }, STUDENT: { EARLY: 50, REGULAR: 100 } },

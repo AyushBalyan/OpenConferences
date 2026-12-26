@@ -1,0 +1,225 @@
+.page > div[role='group'],
+.page > div > div[role='group'] {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+.page > div > div[role='group'] button {
+  white-space: nowrap;
+  flex: none;
+}
+.page > p,
+.page > div:has(> button:only-child) {
+  margin-block: 14px;
+}
+.page .tools {
+  justify-content: space-between;
+}
+.page .tools > label {
+  max-width: none;
+}
+.page .tools > button:last-child {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+.page .tools > button:last-child:hover {
+  filter: brightness(0.93);
+}
+.page h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin: 0;
+}
+.page textarea,
+.page input:not([type='checkbox'], [type='radio']),
+.page select {
+  font-size: 14px;
+}
+.compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.compose > section:first-child {
+  border-radius: 20px;
+  min-width: 0;
+}
+.compose fieldset {
+  min-width: 0;
+}
+.compose fieldset > label:has(input[type='search']) {
+  max-width: none;
+  flex: none;
+}
+.compose textarea {
+  min-height: 155px;
+  line-height: 1.65;
+}
+.preview {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summary,
+.letter {
+  padding: 21px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.summary {
+  background: var(--mint);
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+.summary strong {
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+.summary > span,
+.letter small,
+.pager {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 450;
+}
+.faces,
+.address,
+.pager,
+.pager button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.faces {
+  gap: 0;
+}
+.faces > span {
+  border: 2px solid var(--surface);
+  margin-left: -7px;
+}
+.faces > span:nth-child(2n) {
+  background: var(--peach);
+}
+.faces > span:nth-child(3) {
+  background: var(--sand);
+}
+.letter {
+  line-height: 1.6;
+}
+.letter h3 {
+  font-size: 19px;
+  line-height: 1.3;
+  margin-bottom: 0;
+}
+.letter p {
+  margin: 13px 0;
+  white-space: pre-wrap;
+}
+.letter .body {
+  max-height: 290px;
+  overflow-y: auto;
+}
+.address {
+  margin-top: 15px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.address small {
+  display: block;
+}
+.pager button {
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+.pager button:enabled:hover {
+  color: var(--action-text);
+  border-color: var(--action);
+}
+.pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.list.list td:nth-child(3) > span:before {
+  display: none;
+}
+.list.list td:nth-child(2) > span > span {
+  white-space: normal;
+}
+.list.list td:first-child span:has(> span + span) {
+  min-width: 0;
+}
+.list.list td:first-child button > span {
+  gap: 10px;
+}
+.list.list td:first-child button > span > span:only-child {
+  gap: 3px;
+}
+.list.list td:nth-child(2) > span:not(:has(span)) {
+  white-space: normal;
+}
+.list:not(.campaigns) td:nth-child(2) > span:not(:has(span)):before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+@media (max-width: 1040px) {
+  .compose {
+    grid-template-columns: 1fr;
+  }
+  .preview {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .page > div > div[role='group'] button {
+    font-size: 13px;
+  }
+  .list.list table td:nth-child(2):nth-last-child(2) {
+    grid-column: 1/-1;
+  }
+  .list.list table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .summary,
+  .letter {
+    padding: 16px;
+  }
+  .page .tools > button:last-child {
+    flex-grow: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compose > section:first-child,
+  .letter,
+  .summary,
+  .list {
+    animation: enter 0.32s var(--ease) backwards;
+  }
+  .summary {
+    animation-delay: 45ms;
+  }
+  .letter {
+    animation-delay: 95ms;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+}

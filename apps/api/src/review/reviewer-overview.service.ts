@@ -23,8 +23,11 @@ import {
   withMailDisclaimer,
   type Prisma,
   type RoleKind,
+  phaseClosesAt,
+  conferencePhasesSelect,
 } from '@openconferences/db';
-import { validateDigestTargets } from '@openconferences/db';
+import { resolveNotificationTemplate, validateDigestTargets } from '@openconferences/db';
+import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { QueueService } from '../queue/queue.service';
@@ -42,10 +45,17 @@ export class ReviewerOverviewService {
     private readonly queue: QueueService,
   ) {}
 
-  private async context(userId: string, conferenceId: string, roles: RoleKind[]) {
+  private async context(
+    userId: string,
+    conferenceId: string,
+    roles: RoleKind[],
+    options: { digests?: boolean } = {},
+  ) {
     if (!canCoordinateReview(roles))
       throw new ForbiddenException('Review coordination permission required');
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    // The overview itself is always there; only the combined reminder is a module.
+    if (options.digests) requireModule(conference, 'reminderDigests');
     return { userId, conferenceId, organizationId: conference.organizationId };
   }
 
@@ -62,11 +72,14 @@ export class ReviewerOverviewService {
         const now = new Date();
         const conference = await tx.conference.findUniqueOrThrow({
           where: { id: conferenceId },
-          select: { name: true, reviewDueAt: true },
+          select: { name: true, phases: conferencePhasesSelect },
         });
         const members = await tx.membership.findMany({
           where: { conferenceId, scope: 'CONFERENCE', roles: { some: { role: 'REVIEWER' } } },
-          select: { userId: true, user: { select: { name: true, email: true } } },
+          select: {
+            userId: true,
+            user: { select: { name: true, email: true, researchFields: true } },
+          },
         });
         const papers = await tx.paper.findMany({
           where: { conferenceId, status: { not: 'DRAFT' } },
@@ -119,7 +132,11 @@ export class ReviewerOverviewService {
               !cycle.reviewsReleasedAt &&
               !cycle.decisions.length;
             for (const a of cycle.assignments) {
-              const dueAt = effectiveReviewDeadline(a, cycle.reviewDueAt, conference.reviewDueAt);
+              const dueAt = effectiveReviewDeadline(
+                a,
+                cycle.reviewDueAt,
+                phaseClosesAt(conference, 'REVIEW'),
+              );
               const reviewProgress = a.review?.submittedAt
                 ? 'SUBMITTED'
                 : a.review
@@ -169,9 +186,17 @@ export class ReviewerOverviewService {
               });
             }
           }
-        const roster = members.map((m) => ({ userId: m.userId, ...m.user }));
+        const roster = members.map((m) => ({
+          userId: m.userId,
+          name: m.user.name,
+          email: m.user.email,
+        }));
+        const fields = new Map(members.map((m) => [m.userId, m.user.researchFields]));
         // Keep replacement choices complete; paper search narrows visible reviewers.
-        const allData = aggregateReviewerWorkload(roster, assignments);
+        const allData = aggregateReviewerWorkload(roster, assignments).map((reviewer) => ({
+          ...reviewer,
+          researchFields: fields.get(reviewer.userId) ?? [],
+        }));
         const data = scope.paperSearch?.trim()
           ? allData.filter((r) => r.assignments.length > 0)
           : allData;
@@ -252,21 +277,23 @@ export class ReviewerOverviewService {
     } catch (e) {
       throw new ConflictException(e instanceof Error ? e.message : 'Assignments changed');
     }
-    const template =
-      (await tx.notificationTemplate.findFirst({
-        where: { organizationId, key: 'reviewer.reminder_digest', isActive: true },
-        orderBy: { version: 'desc' },
-      })) ??
-      (await tx.notificationTemplate.findFirst({
-        where: { organizationId: null, key: 'reviewer.reminder_digest', isActive: true },
-        orderBy: { version: 'desc' },
-      }));
-    if (!template) throw new NotFoundException('Reviewer reminder template is not configured');
+    const resolved = await resolveNotificationTemplate(tx, {
+      key: 'reviewer.reminder_digest',
+      organizationId,
+      conferenceId,
+    });
+    if (resolved.status === 'switched_off') {
+      throw new ConflictException('Reviewer reminder emails are switched off for this conference');
+    }
+    if (resolved.status === 'missing') {
+      throw new NotFoundException('Reviewer reminder template is not configured');
+    }
+    const template = resolved.template;
     const data = {
       recipient: validated.member.email.trim().toLowerCase(),
       reviewerName: validated.member.name,
       conferenceName: validated.conferenceName,
-      reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/reviews/my-assignments`,
+      reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/my-reviews`,
       items: validated.items,
     };
     const rendered = renderReviewerDigest(template, data, {
@@ -290,7 +317,7 @@ export class ReviewerOverviewService {
     roles: RoleKind[],
     targets: Array<{ id: string; version: number }>,
   ) {
-    const ctx = await this.context(userId, conferenceId, roles);
+    const ctx = await this.context(userId, conferenceId, roles, { digests: true });
     return withTenantContext(ctx, async (tx) => {
       const snapshot = await this.prepare(
         tx,
@@ -321,7 +348,7 @@ export class ReviewerOverviewService {
     roles: RoleKind[],
     input: ReviewerDigestInput,
   ) {
-    const ctx = await this.context(userId, conferenceId, roles);
+    const ctx = await this.context(userId, conferenceId, roles, { digests: true });
     return withTenantContext(
       ctx,
       async (tx) => {

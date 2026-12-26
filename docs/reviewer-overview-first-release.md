@@ -180,7 +180,7 @@ The preview is a snapshot. Persist an immutable validated digest snapshot before
 - `apps/api/src/review/`: shared read model/aggregation, reviewer overview service, digest preparation/validation and controller/module registration; preserve existing intervention endpoints.
 - `apps/api/src/messaging/` and queue integration: digest publisher/renderer, durable enqueue result handling and delivery-log references.
 - `packages/db/prisma/`: additive digest/outbox persistence, daily uniqueness, required indexes and tenant/RLS policies. No migration of existing review assignments or counts.
-- `packages/db/src/email-drafts/` and canonical templates: the new digest definition plus an idempotent platform-template migration and seed support. Do not overwrite organization templates.
+- Canonical templates (`packages/db/src/notification-templates.ts`): the new digest definition plus an idempotent platform-template migration and seed support. Do not overwrite organization templates.
 - `apps/worker/src/`: recoverable digest relay/dispatch through existing notification jobs; bounded processing and observable failures.
 - `apps/web/src/app/dashboard/conferences/[id]/reviews/reviewers/page.tsx`: new route.
 - `apps/web/src/components/dashboard/reviews/`: reviewer overview, expandable details, shared coordination view switch/action forms as appropriate.

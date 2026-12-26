@@ -13,6 +13,7 @@ import { ensureNotificationTemplates } from '../helpers/notifications.ts';
 import { AppModule } from '../../src/app.module.ts';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from '../../src/common/filters/problem-exception.filter.ts';
+import { createUserWithSession, setModules } from '../kit/index.ts';
 
 const config = getConfig();
 
@@ -47,52 +48,6 @@ function buildMagicLinkVerifyPath(joinUrl: string): string {
   verifyUrl.searchParams.set('errorCallbackURL', errorCallbackURL.toString());
 
   return verifyUrl.pathname + verifyUrl.search;
-}
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password });
-
-  if (signIn.status !== 200) {
-    throw new Error(`Sign-in failed for ${email}: ${signIn.status}`);
-  }
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((c) => c?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
 }
 
 describe('Reviewer management & assignment integration', () => {
@@ -561,7 +516,8 @@ describe('Reviewer management & assignment integration', () => {
           .get(`/api/v1/conferences/${confSingleId}/reviewer-invitations/${created.body.id}/link`)
           .set('Cookie', chairCookie)
       ).status,
-    ).toBe(403);
+      // A chair may manage invitations (decision D22), but this one belongs to another conference.
+    ).toBe(404);
 
     // Even an organizer of both conferences cannot use the wrong conference URL.
     const otherMembership = await prisma.membership.findFirstOrThrow({
@@ -870,13 +826,16 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('allows chair to view paper pool in oversight mode', async () => {
+    // Oversight exists only while the conference uses reviewer bidding.
+    await setModules(confId, { reviewerBidding: true });
     const res = await request(app.getHttpServer())
       .get(`/api/v1/conferences/${confId}/review/paper-pool`)
       .set('Cookie', chairCookie);
+    await setModules(confId, { reviewerBidding: false });
 
     expect(res.status).toBe(200);
     expect(res.body.mode).toBe('oversight');
@@ -891,7 +850,7 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('rejects reviewer bids while bidding is disabled', async () => {
@@ -901,7 +860,7 @@ describe('Reviewer management & assignment integration', () => {
       .send({ value: 'YES' });
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/bidding is disabled/i);
+    expect(res.body.detail).toMatch(/bidding is switched off/i);
   });
 
   it('rejects reviewer COI declaration targets while COI is disabled', async () => {
@@ -910,7 +869,7 @@ describe('Reviewer management & assignment integration', () => {
       .set('Cookie', reviewerCookie);
 
     expect(res.status).toBe(403);
-    expect(res.body.detail).toMatch(/conflict declaration is disabled/i);
+    expect(res.body.detail).toMatch(/conflict declaration is switched off/i);
   });
 
   it('blocks assignment when reviewer is paper author (COI authorship)', async () => {
@@ -924,6 +883,8 @@ describe('Reviewer management & assignment integration', () => {
   });
 
   it('blocks assignment when declared COI exists', async () => {
+    // Declared conflicts count from here on: the conference uses conflict declaration.
+    await setModules(confId, { conflictDeclaration: true });
     const declare = await request(app.getHttpServer())
       .post(`/api/v1/conferences/${confId}/conflicts-of-interest`)
       .set('Cookie', chairCookie)

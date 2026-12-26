@@ -206,7 +206,8 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       ],
     });
     for (const [user, role] of [
-      [chair, 'CHAIR'],
+      // Integrations belong to the people who run the conference (decision D22).
+      [chair, 'ORGANIZER'],
       [organizer, 'ORGANIZER'],
       [reviewer, 'REVIEWER'],
       [emptyReviewer, 'REVIEWER'],
@@ -374,7 +375,10 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           useValue: {
             loadConference: async (userId: string, conferenceId: string) =>
               withTenantContext({ userId, conferenceId }, (tx) =>
-                tx.conference.findFirstOrThrow({ where: { id: conferenceId } }),
+                tx.conference.findFirstOrThrow({
+                  where: { id: conferenceId },
+                  include: { phases: true },
+                }),
               ),
           },
         },
@@ -666,9 +670,15 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       data: { role: 'AUTHOR' },
     });
     expect((await api(bot + '/papers')).status).toBe(401);
+    // A chair runs reviews, not integrations: their key stops working too.
     await owner.roleGrant.update({
       where: { id: membership.roles[0].id },
       data: { role: 'CHAIR' },
+    });
+    expect((await api(bot + '/papers')).status).toBe(401);
+    await owner.roleGrant.update({
+      where: { id: membership.roles[0].id },
+      data: { role: 'ORGANIZER' },
     });
   });
   it('does not redisplay issued secrets and enforces the two-active-key limit', async () => {
@@ -1147,7 +1157,12 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           isCorresponding: true,
         },
       });
-    if (kind === 'declared')
+    if (kind === 'declared') {
+      // A declared conflict only counts while the conference uses conflict declaration.
+      await owner.conference.update({
+        where: { id: conf },
+        data: { modules: { push: 'conflictDeclaration' } },
+      });
       await owner.conflictOfInterest.create({
         data: {
           id: id(),
@@ -1159,6 +1174,7 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
           source: 'SELF',
         },
       });
+    }
     if (kind === 'bid')
       await owner.bid.create({
         data: {
@@ -1383,6 +1399,26 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
     expect(await owner.reviewerInvitation.count({ where: { conferenceId: conf } })).toBe(count);
     expect(sendInvitationMail).not.toHaveBeenCalled();
   });
+  it('gives a generated invitation the lifetime the conference has chosen', async () => {
+    const before = await owner.conference.findUniqueOrThrow({ where: { id: conf } });
+    await owner.conference.update({ where: { id: conf }, data: { invitationLifetimeDays: 14 } });
+    try {
+      const r = await invite({ requestId: id(), emails: [`lifetime-${id()}@example.com`] });
+      expect(r.status).toBe(201);
+      const saved = await owner.reviewerInvitation.findUniqueOrThrow({
+        where: { id: r.body.data[0].id },
+      });
+      const days = (saved.expiresAt.getTime() - saved.createdAt.getTime()) / 86400000;
+      expect(days).toBeGreaterThan(13.99);
+      expect(days).toBeLessThan(14.01);
+    } finally {
+      await owner.conference.update({
+        where: { id: conf },
+        data: { invitationLifetimeDays: before.invitationLifetimeDays },
+      });
+    }
+  });
+
   it('supports the maximum batch and overlapping concurrent integrations without duplicate pending invitations', async () => {
     const g = await store.create(inviteContext, {
       name: 'Second invitation bot',
@@ -1561,27 +1597,9 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
     ).toBe(0);
   });
   it('restricts invitation grants, keys and reauthorization to organizers and org admins', async () => {
-    await expect(
-      store.create(context, { name: 'Chair blocked', scopes: [...invitationScopes] }),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      store.issue(context, inviteGrant.id, {
-        label: 'Chair blocked',
-        scopes: [...invitationScopes],
-        expiresInDays: 1,
-        requestId: id(),
-      }),
-    ).rejects.toMatchObject({ status: 403 });
-    const g = await store.detail(inviteContext, inviteGrant.id);
-    await expect(
-      store.change(context, g.id, { version: g.version }, 'reauthorized'),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      store.change(inviteContext, grant.id, {
-        version: (await store.detail(context, grant.id)).version,
-        scopes: [...INTEGRATION_SCOPES],
-      }),
-    ).rejects.toMatchObject({ status: 403 });
+    // A chair cannot reach integrations at all since decision D22, so there is no
+    // longer a holder of ordinary scopes who lacks the invitation ones. The chair is
+    // covered by 'denies keys when the authorizer loses MFA or eligible membership'.
     const upgraded = await store.create(inviteContext, {
       name: 'Explicit upgrade',
       scopes: ['reviewers:read', 'reviewers:identity:read', 'reviewers:contacts:read'],
@@ -1613,8 +1631,9 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
       data: { role: 'CHAIR' },
     });
     try {
+      // A chair runs reviews, not integrations (decision D22): the key is no longer theirs to use.
       await expect(service.generate(p, body, id(), performance.now())).rejects.toMatchObject({
-        status: 403,
+        status: 401,
       });
     } finally {
       await owner.roleGrant.update({

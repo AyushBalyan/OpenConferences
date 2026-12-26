@@ -1,0 +1,170 @@
+/*
+ * Base styles. Every colour, size and corner comes from the design tokens in
+ * src/design/themes.ts, which the root layout writes out as custom properties.
+ * Components arrive with the next Phase 3 card.
+ */
+/* A width includes its padding and border, so a full-width field fits its card. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: var(--font-body);
+  font-size: 100%;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+a {
+  color: var(--action-text);
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-strong);
+}
+
+/* The health page is the only plain page; every other screen lays itself out. */
+main.plain {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+main.plain h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin: 0 0 0.25rem;
+}
+
+main.plain h2 {
+  font-size: 1.125rem;
+  margin: 2rem 0 0.5rem;
+}
+
+main.plain p {
+  margin: 0 0 0.75rem;
+}
+
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.checks li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.checks .detail {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* Keep keyboard targets clear of the sticky workspace header. */
+html:has([data-workspace]:not(#top)) {
+  scroll-padding-top: 88px;
+}
+@media (max-width: 800px) {
+  html:has([data-workspace]:not(#top)) {
+    scroll-padding-top: 124px;
+  }
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--action-text);
+  outline-offset: 3px;
+}
+:where(button, a, input, select, textarea) {
+  accent-color: var(--action);
+}
+:where(a, button, label, h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+:where(button, select):enabled {
+  cursor: pointer;
+}
+:where(button):disabled {
+  cursor: not-allowed;
+}
+:where(button, a) {
+  touch-action: manipulation;
+}
+:where(input, textarea, select) {
+  max-width: 100%;
+}
+[data-workspace] {
+  font-variant-numeric: tabular-nums;
+}
+[data-workspace] ::selection {
+  background: var(--action-tint);
+  color: var(--action-text);
+}
+@media (pointer: coarse) {
+  [data-workspace] :is(input, select, textarea):focus {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid Highlight !important;
+  }
+  :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* Keep focus visible on tinted controls, including at high magnification. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  scroll-margin-block: 12px;
+}
+:where(input, textarea)::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  :is(button, select, input, textarea, [role='dialog']) {
+    border: 1px solid ButtonText;
+  }
+  [aria-invalid='true'] {
+    border: 2px dashed CanvasText;
+  }
+}

@@ -8,6 +8,13 @@ import {
   updateNotificationTemplateSchema,
   notificationTemplateListQuerySchema,
   resendNotificationResponseSchema,
+  emailPreviewSchema,
+  emailWordingInputSchema,
+  emailWordingSchema,
+  messageRecipientsQuerySchema,
+  messageRecipientsSchema,
+  sendMessageSchema,
+  sendMessageResponseSchema,
   problemEnvelopeSchema,
   inboxKindSchema,
   inboxFiltersSchema,
@@ -24,6 +31,12 @@ const conferenceIdParams = z.object({
 const templateParams = z.object({
   id: z.string().uuid(),
   templateId: z.string().uuid(),
+});
+
+const wordingParams = z.object({
+  id: z.string().uuid(),
+  /** The email's key, such as review.thank_you. */
+  key: z.string().min(1).max(128),
 });
 
 const logParams = z.object({
@@ -118,6 +131,73 @@ export const messagingContract = c.router({
       409: problemEnvelopeSchema,
     },
     summary: 'Resend a notification from the delivery log',
+  },
+  getEmailWording: {
+    method: 'GET',
+    path: '/conferences/:id/email-wording/:key',
+    pathParams: wordingParams,
+    responses: {
+      200: emailWordingSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'One email as the plain-text parts an organisation may reword',
+  },
+  previewEmailWording: {
+    method: 'POST',
+    path: '/conferences/:id/email-wording/:key/preview',
+    pathParams: wordingParams,
+    body: emailWordingInputSchema,
+    responses: {
+      200: emailPreviewSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'The email as it would read with this wording, with sample values',
+  },
+  saveEmailWording: {
+    method: 'PUT',
+    path: '/conferences/:id/email-wording/:key',
+    pathParams: wordingParams,
+    body: emailWordingInputSchema,
+    responses: {
+      200: notificationTemplateSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: "Save an organisation's own wording of an email, typed without HTML",
+  },
+  listMessageRecipients: {
+    method: 'GET',
+    path: '/conferences/:id/messages/recipients',
+    pathParams: conferenceIdParams,
+    query: messageRecipientsQuerySchema,
+    responses: {
+      200: messageRecipientsSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'List who a message to authors or to reviewers would reach',
+  },
+  sendMessage: {
+    method: 'POST',
+    path: '/conferences/:id/messages',
+    pathParams: conferenceIdParams,
+    body: sendMessageSchema,
+    responses: {
+      200: sendMessageResponseSchema,
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+    },
+    summary: 'Send a message to authors or reviewers of a conference',
   },
   listNotificationTemplates: {
     method: 'GET',

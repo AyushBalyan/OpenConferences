@@ -1,3 +1,4 @@
+import { formatMoney } from '@openconferences/schemas';
 import {
   BadRequestException,
   ConflictException,
@@ -15,7 +16,8 @@ import { getConfig } from '@openconferences/config/env';
 import { AuditService } from '../audit/audit.service';
 import { QueueService } from '../queue/queue.service';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { requireModule } from '../tenancy/conference-modules';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { mapRegistration } from './billing.mapper';
 import {
   computePaidState,
@@ -27,7 +29,6 @@ import { PaymentProviderRegistry } from './payment-provider.registry';
 import { RegistrationsService } from './registrations.service';
 import { InvoicesService } from './invoices.service';
 import { earlyRateHasEnded, parseFeeSchedule } from './fee-resolver';
-import { RazorpayProvider } from './razorpay.provider';
 import type { ParsedWebhookEvent } from './payment-provider.interface';
 
 @Injectable()
@@ -42,7 +43,6 @@ export class PaymentsService {
     private readonly notifications: NotificationPublisher,
     private readonly queue: QueueService,
     private readonly invoices: InvoicesService,
-    private readonly razorpay: RazorpayProvider,
   ) {}
 
   async initiatePayment(
@@ -53,6 +53,7 @@ export class PaymentsService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const feeSchedule = parseFeeSchedule(conference.feeSchedule);
     // An early rate fixed by an earlier, unfinished checkout ends with the
     // early-bird date: after it, this payment is priced afresh at the regular rate.
@@ -181,6 +182,8 @@ export class PaymentsService {
             organizationId: conference.organizationId,
             registrationId: current.id,
             provider: provider.name,
+            // Fixed now, so a later refund or check goes back to the same account.
+            paymentAccountId: conference.paymentAccountId,
             status: 'CREATED',
             amountMinor,
             currency,
@@ -258,7 +261,6 @@ export class PaymentsService {
       tx.payment.findFirst({
         where: {
           registrationId: registration.id,
-          provider: 'razorpay',
           providerOrderId: input.razorpay_order_id,
         },
       }),
@@ -266,15 +268,19 @@ export class PaymentsService {
     if (!payment?.providerOrderId) throw new NotFoundException('Payment order not found');
     // Use the order ID saved by the server, never an untrusted client ID in isolation.
     if (
-      !this.razorpay.verifyCheckoutSignature(
-        payment.providerOrderId,
-        input.razorpay_payment_id,
-        input.razorpay_signature,
-      )
+      !this.providerRegistry
+        .byName(payment.provider)
+        .verifyCheckoutSignature(
+          payment.providerOrderId,
+          input.razorpay_payment_id,
+          input.razorpay_signature,
+        )
     ) {
       throw new BadRequestException('Invalid payment signature');
     }
-    const entity = await this.razorpay.fetchPayment(input.razorpay_payment_id);
+    const entity = await this.providerRegistry
+      .byName(payment.provider)
+      .fetchPayment(input.razorpay_payment_id);
     if (
       entity.id !== input.razorpay_payment_id ||
       entity.order_id !== payment.providerOrderId ||
@@ -285,7 +291,7 @@ export class PaymentsService {
     }
     const captured = entity.status === 'captured' && entity.captured === true;
     if (captured) {
-      await this.processCapture('razorpay', {
+      await this.processCapture(payment.provider, {
         eventType: 'payment.captured',
         orderId: entity.order_id,
         paymentId: entity.id,
@@ -421,7 +427,7 @@ export class PaymentsService {
           locked.audience,
           locked.lockedTiming,
           event.capturedAt,
-          conference.registrationDueAt,
+          null,
           locked.earlyBirdExtendedUntil,
         );
         lockedTiming = resolved.lockedTiming;
@@ -626,7 +632,7 @@ export class PaymentsService {
     input: RefundInput,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to refund');
     }
 
@@ -697,6 +703,7 @@ export class PaymentsService {
                 organizationId: conference.organizationId,
                 registrationId,
                 provider: capture.provider,
+                paymentAccountId: capture.paymentAccountId,
                 status: 'CREATED',
                 kind: 'REFUND',
                 amountMinor: amount,
@@ -755,7 +762,9 @@ export class PaymentsService {
       status: string;
     };
     if (intent.providerPaymentId && intent.provider === 'razorpay') {
-      entity = await this.razorpay.fetchRefund(capture.providerPaymentId, intent.providerPaymentId);
+      entity = await this.providerRegistry
+        .byName(intent.provider)
+        .fetchRefund(capture.providerPaymentId, intent.providerPaymentId);
     } else {
       const result = await provider.refund({
         paymentId: capture.providerPaymentId,
@@ -861,6 +870,7 @@ export class PaymentsService {
             organizationId: capture.organizationId,
             registrationId: reg.id,
             provider,
+            paymentAccountId: capture.paymentAccountId,
             providerPaymentId: entity.id,
             status,
             amountMinor: entity.amount,
@@ -902,7 +912,8 @@ export class PaymentsService {
       try {
         if (payment.kind === 'REFUND') await this.executeRefundIntent(payment);
         else if (payment.provider === 'razorpay' && payment.providerOrderId) {
-          for (const entity of await this.razorpay.fetchOrderPayments(payment.providerOrderId)) {
+          const provider = this.providerRegistry.byName(payment.provider);
+          for (const entity of await provider.fetchOrderPayments(payment.providerOrderId)) {
             if (
               entity.order_id !== payment.providerOrderId ||
               entity.amount !== payment.amountMinor ||
@@ -980,6 +991,7 @@ export class PaymentsService {
     return {
       paymentId: payment.id,
       provider: providerName,
+      paymentAccountId: payment.paymentAccountId,
       orderId: payment.providerOrderId!,
       amountMinor: payment.amountMinor,
       currency: payment.currency,
@@ -1007,7 +1019,7 @@ export class PaymentsService {
       return;
     }
 
-    const amountFormatted = `${(payment.amountMinor / 100).toFixed(2)} ${payment.currency}`;
+    const amountFormatted = formatMoney(payment.amountMinor, payment.currency);
 
     await this.notifications.publishPaymentCaptured({
       to,
@@ -1016,7 +1028,7 @@ export class PaymentsService {
       paperTitle: payment.registration.paper.title,
       amountFormatted,
       transactionId: payment.providerPaymentId ?? payment.id,
-      registrationUrl: `${config.webUrl.replace(/\/$/, '')}/dashboard/conferences/${payment.registration.conferenceId}/submissions/${payment.registration.paperId}?section=registration`,
+      registrationUrl: `${config.webUrl.replace(/\/$/, '')}/c/${payment.registration.conferenceId}/papers/${payment.registration.paperId}?section=registration`,
       paymentId: payment.id,
       idempotencyKey: `payment-captured-${payment.id}`,
     });

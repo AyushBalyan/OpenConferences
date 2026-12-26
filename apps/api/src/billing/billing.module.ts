@@ -11,7 +11,6 @@ import { RegistrationsService } from './registrations.service';
 import { PaymentsService } from './payments.service';
 import { StudentVerificationService } from './student-verification.service';
 import { InvoicesService } from './invoices.service';
-import { DiscardSweepService } from './discard-sweep.service';
 import { RazorpayProvider } from './razorpay.provider';
 import { MockPaymentProvider } from './mock-payment.provider';
 import { PaymentProviderRegistry } from './payment-provider.registry';
@@ -24,11 +23,10 @@ import { PaymentProviderRegistry } from './payment-provider.registry';
     PaymentsService,
     StudentVerificationService,
     InvoicesService,
-    DiscardSweepService,
     RazorpayProvider,
     MockPaymentProvider,
     PaymentProviderRegistry,
   ],
-  exports: [RegistrationsService, PaymentsService, DiscardSweepService, InvoicesService],
+  exports: [RegistrationsService, PaymentsService, InvoicesService],
 })
 export class BillingModule {}

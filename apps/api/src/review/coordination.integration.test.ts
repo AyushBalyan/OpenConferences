@@ -61,7 +61,8 @@ describe.skipIf(!url)('review coordination transactions in PostgreSQL with appli
   const assignmentId = randomUUID(),
     reviewId = randomUUID();
   const conferenceService = {
-    loadConference: async () => db.conference.findUniqueOrThrow({ where: { id: conferenceId } }),
+    loadConference: async () =>
+      db.conference.findUniqueOrThrow({ where: { id: conferenceId }, include: { phases: true } }),
   };
   const roundService = {
     loadRound: async () => db.reviewRound.findUniqueOrThrow({ where: { id: roundId } }),

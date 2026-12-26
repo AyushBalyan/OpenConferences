@@ -5,9 +5,15 @@ import {
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
+  Logger,
 } from '@nestjs/common';
-import type { Prisma, Registration, RoleKind } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import type { ConferenceRecord, Prisma, Registration, RoleKind } from '@openconferences/db';
+import {
+  generateId,
+  withTenantContext,
+  conferencePhasesSelect,
+  phaseClosesAt,
+} from '@openconferences/db';
 import type {
   CreateRegistrationInput,
   BillingFeeSchedule,
@@ -21,17 +27,18 @@ import {
   resolveLimit,
   type CursorPaginationOptions,
 } from '../common/pagination/cursor';
+import { isModuleOn, registrationSetupProblems } from '@openconferences/schemas';
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { requireModule } from '../tenancy/conference-modules';
+import { canRunConference } from '../tenancy/role-hierarchy';
 import { PapersService } from '../submission/papers.service';
 import { mapRegistration } from './billing.mapper';
 import {
   earlyRateHasEnded,
   effectiveEarlyBirdEndsAt,
   getEarlyBirdEndsAt,
-  getRegistrationDeadline,
   parseFeeSchedule,
   resolveMatrixAmount,
   quoteRegistration,
@@ -59,6 +66,8 @@ const AT_RISK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class RegistrationsService {
+  private readonly logger = new Logger(RegistrationsService.name);
+
   async resolveBillingAffiliation(
     userId: string,
     registration: Registration,
@@ -90,6 +99,40 @@ export class RegistrationsService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * Opens a registration for each accepted paper, if this conference takes
+   * registrations. Decisions call this and nothing else: with the module off
+   * it does nothing, and a conference that is not set up yet is skipped with a
+   * warning, so recording a decision never fails because of fees.
+   */
+  async openAfterAcceptance(
+    conference: Pick<
+      ConferenceRecord,
+      'id' | 'organizationId' | 'modules' | 'feeSchedule' | 'phases'
+    >,
+    paperIds: string[],
+    actorUserId?: string,
+  ): Promise<{ opened: number; skipped: string[] }> {
+    if (paperIds.length === 0 || !isModuleOn(conference.modules, 'registration')) {
+      return { opened: 0, skipped: [] };
+    }
+    const problems = registrationSetupProblems({
+      feeSchedule: conference.feeSchedule,
+      deadline: phaseClosesAt(conference, 'REGISTRATION'),
+    });
+    if (problems.length > 0) {
+      this.logger.warn(
+        `Registration not opened for ${paperIds.length} accepted paper(s) in conference ` +
+          `${conference.id}: ${problems.join('; ')}`,
+      );
+      return { opened: 0, skipped: problems };
+    }
+    for (const paperId of paperIds) {
+      await this.openRegistration(conference.organizationId, conference.id, paperId, actorUserId);
+    }
+    return { opened: paperIds.length, skipped: [] };
+  }
+
   async openRegistration(
     organizationId: string,
     conferenceId: string,
@@ -98,7 +141,10 @@ export class RegistrationsService {
   ): Promise<Registration> {
     const context = { userId: actorUserId, organizationId, conferenceId };
     const conference = await withTenantContext(context, async (tx) =>
-      tx.conference.findFirst({ where: { id: conferenceId } }),
+      tx.conference.findFirst({
+        where: { id: conferenceId },
+        select: { feeSchedule: true, phases: conferencePhasesSelect },
+      }),
     );
 
     if (!conference) {
@@ -106,7 +152,8 @@ export class RegistrationsService {
     }
 
     const feeSchedule = parseFeeSchedule(conference.feeSchedule);
-    const deadlineAt = getRegistrationDeadline(feeSchedule, conference.registrationDueAt);
+    const deadlineAt = phaseClosesAt(conference, 'REGISTRATION');
+    if (!deadlineAt) throw new Error('Registration deadline is not configured');
 
     const existing = await withTenantContext(context, async (tx) =>
       tx.registration.findUnique({
@@ -183,6 +230,7 @@ export class RegistrationsService {
     roles: RoleKind[],
   ): Promise<RegistrationDetailDto> {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
     const feeSchedule = parseFeeSchedule(conference.feeSchedule);
@@ -272,7 +320,7 @@ export class RegistrationsService {
       feeSchedule,
       earlyBirdEndsAt:
         effectiveEarlyBirdEndsAt(
-          getEarlyBirdEndsAt(feeSchedule, conference.registrationDueAt),
+          getEarlyBirdEndsAt(feeSchedule, null),
           registration.earlyBirdExtendedUntil,
         )?.toISOString() ?? null,
     };
@@ -286,6 +334,8 @@ export class RegistrationsService {
     roles: RoleKind[],
   ) {
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
+    if (input.audience === 'STUDENT') requireModule(conference, 'studentRate');
     const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
 
     await this.assertPaperAccepted(paper.id, conferenceId, userId);
@@ -392,11 +442,12 @@ export class RegistrationsService {
     /** A reader that may not change anything, such as an integration key, sets this. */
     readOnly = false,
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to list registrations');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const limit = resolveLimit(options.limit);
     const now = new Date();
 
@@ -666,11 +717,12 @@ export class RegistrationsService {
     version: number,
     roles: RoleKind[],
   ) {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to extend deadline');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
 
     const updated = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
@@ -756,7 +808,7 @@ export class RegistrationsService {
     input: ExtendEarlyBirdInput,
     roles: RoleKind[],
   ): Promise<ExtendEarlyBirdResponse> {
-    if (!canCoordinateReview(roles)) {
+    if (!canRunConference(roles)) {
       throw new ForbiddenException('Insufficient permissions to extend the early-bird rate');
     }
     const until = input.earlyBirdEndsAt ? new Date(input.earlyBirdEndsAt) : null;
@@ -764,6 +816,7 @@ export class RegistrationsService {
       throw new BadRequestException('Choose an early-bird date in the future');
     }
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'registration');
     const registrationIds = [...new Set(input.registrationIds)];
 
     const result = await withTenantContext(

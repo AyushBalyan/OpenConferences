@@ -66,11 +66,17 @@ const paper = {
 };
 const service = () =>
   new DecisionsService(
-    { loadConference: async () => ({ organizationId: 'org', name: 'Test Conference' }) } as never,
+    {
+      loadConference: async () => ({
+        organizationId: 'org',
+        name: 'Test Conference',
+        modules: ['revisions'],
+      }),
+    } as never,
     { loadRound: async () => ({ id: 'round' }) } as never,
     { log: vi.fn() } as never,
     { publishDecisionNotified: mocks.notify } as never,
-    { openRegistration: mocks.openRegistration } as never,
+    { openAfterAcceptance: mocks.openRegistration } as never,
   );
 
 beforeEach(() => {
@@ -103,16 +109,18 @@ describe('author decision release', () => {
       where: { id: { in: ['decision'] }, conferenceId: 'conf' },
       data: { notifiedAt: expect.any(Date) },
     });
-    expect(mocks.openRegistration).toHaveBeenCalledWith('org', 'conf', 'paper', 'chair');
+    expect(mocks.openRegistration).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org' }),
+      ['paper'],
+      'chair',
+    );
     expect(mocks.notify).toHaveBeenCalledWith(
       expect.objectContaining({
         conferenceName: 'Test Conference',
         outcomeLabel: 'Accept',
         authorName: 'Mira Sharma',
         submissionNumber: 'TEST-A1',
-        registrationUrl: expect.stringContaining(
-          '/dashboard/conferences/conf/submissions/paper?section=registration',
-        ),
+        registrationUrl: expect.stringContaining('/c/conf/papers/paper?section=registration'),
         to: 'author@example.test',
       }),
       expect.anything(),

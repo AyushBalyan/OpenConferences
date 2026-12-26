@@ -11,12 +11,15 @@ import { TemplateService } from './template.service';
 import { MessagingWebhookService } from './messaging-webhook.service';
 import { InboxService } from './inbox.service';
 
+import { MessagesService } from './messages.service';
+
 @Global()
 @Module({
   imports: [AuthModule, TenancyModule, QueueModule],
   controllers: [MessagingController, MessagingWebhookController],
   providers: [
     InboxService,
+    MessagesService,
     NotificationService,
     NotificationPublisher,
     NotificationSubscriber,

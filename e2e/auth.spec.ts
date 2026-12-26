@@ -18,6 +18,7 @@ test.describe('Auth walking skeleton', () => {
   test('signup -> verify message -> sign-in navigation', async ({ page }) => {
     await page.goto('/sign-up');
     await page.getByLabel('Full name').fill(testName);
+    await page.getByLabel('Affiliation / Institution').fill('Example University');
     await page.getByLabel('Email').fill(testEmail);
     await page.getByLabel('Password', { exact: true }).fill(testPassword);
     await page.getByRole('button', { name: 'Sign up' }).click();

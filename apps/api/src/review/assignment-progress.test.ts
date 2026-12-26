@@ -3,6 +3,10 @@ import { AssignmentsService } from './assignments.service';
 
 const { assignments } = vi.hoisted(() => ({ assignments: vi.fn() }));
 vi.mock('@openconferences/db', () => ({
+  phaseClosesAt: (
+    conference: { phases: { kind: string; closesAt: Date | null }[] },
+    kind: string,
+  ) => conference.phases.find((phase) => phase.kind === kind)?.closesAt ?? null,
   withTenantContext: (_: unknown, callback: (tx: unknown) => unknown) =>
     callback({
       reviewerAssignment: { findMany: assignments },
@@ -54,7 +58,10 @@ describe('chair assignment progress', () => {
     );
     const service = new AssignmentsService(
       {
-        loadConference: async () => ({ organizationId: 'org', reviewDueAt: conferenceDue }),
+        loadConference: async () => ({
+          organizationId: 'org',
+          phases: [{ kind: 'REVIEW', opensAt: null, closesAt: conferenceDue }],
+        }),
       } as never,
       { loadRound: async () => ({ reviewDueAt: new Date('2026-10-01T12:00:00Z') }) } as never,
       {} as never,

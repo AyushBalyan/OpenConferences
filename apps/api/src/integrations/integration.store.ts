@@ -9,7 +9,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { withTenantContext, type Prisma, type RoleKind } from '@openconferences/db';
+import {
+  withTenantContext,
+  type Prisma,
+  type RoleKind,
+  type ConferenceRecord,
+  conferencePhasesSelect,
+  phaseClosesAt,
+} from '@openconferences/db';
 import {
   integrationScopesSchema,
   integrationSchema,
@@ -23,8 +30,9 @@ import {
   authenticationErrorCodes,
   type IntegrationPrincipal,
 } from './integration.security';
+import { requireModule } from '../tenancy/conference-modules';
 import { ConferenceService } from '../tenancy/conference.service';
-import { canCoordinateReview } from '../tenancy/role-hierarchy';
+import { canRunConference } from '../tenancy/role-hierarchy';
 type Tx = Prisma.TransactionClient;
 export type IntegrationAudit = (tx: Tx) => Promise<void>;
 export const keySelect = {
@@ -105,11 +113,7 @@ export class IntegrationStore {
     p: IntegrationPrincipal,
     scopes: readonly IntegrationScope[],
     lock = true,
-  ): Promise<{
-    name: string;
-    reviewDueAt: Date | null;
-    rebuttalDueAt: Date | null;
-  }> {
+  ): Promise<Pick<ConferenceRecord, 'name' | 'phases'>> {
     if (lock) {
       await tx.$queryRaw`SELECT id FROM api_integrations WHERE id=${p.integrationId}::uuid AND "conferenceId"=${p.conferenceId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM api_integration_keys WHERE id=${p.keyId}::uuid AND "integrationId"=${p.integrationId}::uuid FOR UPDATE`;
@@ -124,7 +128,10 @@ export class IntegrationStore {
       },
       include: {
         integration: {
-          include: { authorizer: true, conference: { include: { organization: true } } },
+          include: {
+            authorizer: true,
+            conference: { include: { organization: true, phases: conferencePhasesSelect } },
+          },
         },
       },
     });
@@ -152,7 +159,7 @@ export class IntegrationStore {
           { scope: 'CONFERENCE', conferenceId: p.conferenceId },
           { scope: 'ORGANIZATION', organizationId: p.organizationId },
         ],
-        roles: { some: { role: { in: ['CHAIR', 'ORGANIZER', 'ORG_ADMIN'] } } },
+        roles: { some: { role: { in: ['ORGANIZER', 'ORG_ADMIN'] } } },
       },
       select: { id: true },
     });
@@ -162,9 +169,10 @@ export class IntegrationStore {
   }
   async context(userId: string, conferenceId: string, roles: RoleKind[]) {
     botConfig();
-    if (!canCoordinateReview(roles))
+    if (!canRunConference(roles))
       throw new ForbiddenException('Review coordination permission required');
     const c = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(c, 'integrations');
     return { userId, conferenceId, organizationId: c.organizationId };
   }
   async audit(
@@ -484,7 +492,7 @@ export class IntegrationStore {
             deletedAt: null,
             organization: { deletedAt: null },
           },
-          select: { name: true, reviewDueAt: true },
+          select: { name: true, modules: true, phases: conferencePhasesSelect },
         });
         const user = await tx.user.findFirst({
           where: { id: ctx.userId, deletedAt: null, twoFactorEnabled: true },
@@ -502,15 +510,14 @@ export class IntegrationStore {
         });
         return conference &&
           user &&
-          memberships.some((m) =>
-            m.roles.some((r) => ['CHAIR', 'ORGANIZER', 'ORG_ADMIN'].includes(r.role)),
-          )
+          memberships.some((m) => m.roles.some((r) => ['ORGANIZER', 'ORG_ADMIN'].includes(r.role)))
           ? conference
           : null;
       },
       { readOnly: true, timeout: 5000 },
     ).catch((error: unknown) => this.authenticationFailure('authorizer_check', error));
     if (!valid) throw new UnauthorizedException('Invalid API credential');
+    requireModule(valid, 'integrations');
     const scopes = integrationScopesSchema.safeParse(
       key.scopes.filter((s) => g.scopes.includes(s)),
     );
@@ -522,7 +529,7 @@ export class IntegrationStore {
       scopes: scopes.data,
       expiresAt: key.expiresAt,
       conferenceName: valid.name,
-      conferenceReviewDueAt: valid.reviewDueAt,
+      conferenceReviewDueAt: phaseClosesAt(valid, 'REVIEW'),
     };
   }
   async record(

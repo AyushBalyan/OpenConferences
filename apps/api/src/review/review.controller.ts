@@ -8,17 +8,16 @@ import { AuthGuard } from '../common/guards/auth.guard';
 import { MembershipGuard } from '../common/guards/membership.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RoleGrants } from '../common/decorators/role-grants.decorator';
-import {
-  RequireReviewCoordination,
-  RequireConferenceOrganizer,
-} from '../common/decorators/require-review-coordination.decorator';
+import { RequireReviewCoordination } from '../common/decorators/require-review-coordination.decorator';
 import { RequireRole } from '../common/decorators/require-role.decorator';
+import { RequireMfa } from '../common/decorators/require-mfa.decorator';
 import { RequireMembership } from '../common/decorators/require-membership.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { AssignmentsService } from './assignments.service';
 import { BidsService, CoiService } from './bids.service';
 import { InvitationsService } from './invitations.service';
 import { RebuttalsService } from './rebuttals.service';
+import { ReviewFormService } from './review-form.service';
 import { DecisionsService } from './decisions.service';
 import { ReviewsService } from './reviews.service';
 import { RoundsService } from './rounds.service';
@@ -36,6 +35,7 @@ export class ReviewController {
     private readonly assignments: AssignmentsService,
     private readonly reviews: ReviewsService,
     private readonly rebuttals: RebuttalsService,
+    private readonly reviewForms: ReviewFormService,
     private readonly decisions: DecisionsService,
   ) {}
 
@@ -85,9 +85,29 @@ export class ReviewController {
   @RequireReviewCoordination()
   @RequireMembership()
   getCoordination(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
-    return tsRestHandler(reviewContract.getCoordination, async ({ params }) => ({
+    return tsRestHandler(reviewContract.getCoordination, async ({ params, query }) => ({
       status: 200 as const,
-      body: await this.coordination.snapshot(user.id, params.conferenceId, roles),
+      body: await this.coordination.snapshot(user.id, params.conferenceId, roles, query),
+    }));
+  }
+
+  @TsRestHandler(reviewContract.exportAssignments)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  exportAssignments(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.exportAssignments, async ({ params }) => ({
+      status: 200 as const,
+      body: await this.coordination.exportCsv(user.id, params.conferenceId, roles),
+    }));
+  }
+
+  @TsRestHandler(reviewContract.listAssignmentHistory)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  listAssignmentHistory(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.listAssignmentHistory, async ({ params }) => ({
+      status: 200 as const,
+      body: await this.coordination.history(user.id, params.conferenceId, params.paperId, roles),
     }));
   }
 
@@ -153,7 +173,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.listInvitations)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   listInvitations(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.listInvitations, async ({ params, query }) => {
@@ -164,7 +184,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.issueInvitation)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   issueInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.issueInvitation, async ({ params, body }) => {
@@ -174,7 +194,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.resendInvitation)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   resendInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.resendInvitation, async ({ params }) => {
@@ -190,7 +210,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.invitationOperation)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   invitationOperation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.invitationOperation, async ({ params, body }) => ({
@@ -207,7 +227,7 @@ export class ReviewController {
 
   @TsRestHandler(reviewContract.invitationLink)
   @Header('Cache-Control', 'no-store')
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   invitationLink(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.invitationLink, async ({ params }) => {
@@ -222,7 +242,7 @@ export class ReviewController {
   }
 
   @TsRestHandler(reviewContract.revokeInvitation)
-  @RequireConferenceOrganizer()
+  @RequireReviewCoordination()
   @RequireMembership()
   revokeInvitation(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
     return tsRestHandler(reviewContract.revokeInvitation, async ({ params }) => {
@@ -387,6 +407,47 @@ export class ReviewController {
     });
   }
 
+  @TsRestHandler(reviewContract.assignMany)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  assignMany(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.assignMany, async ({ params, body }) => {
+      const result = await this.assignments.assignMany(user.id, params.conferenceId, body, roles);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.listReviewerCandidates)
+  @RequireReviewCoordination()
+  @RequireMembership()
+  listReviewerCandidates(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.listReviewerCandidates, async ({ params }) => {
+      const result = await this.assignments.candidates(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        roles,
+      );
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.declineAssignment)
+  @RequireRole('REVIEWER')
+  @RequireMembership()
+  declineAssignment(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.declineAssignment, async ({ params, body }) => {
+      const result = await this.reviews.declineAssignment(
+        user.id,
+        params.conferenceId,
+        params.assignmentId,
+        body.reason,
+        roles,
+      );
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(reviewContract.saveAssignmentReview)
   @RequireRole('REVIEWER')
   @RequireMembership()
@@ -448,6 +509,25 @@ export class ReviewController {
         roles,
       );
       return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.getReviewForm)
+  @RequireMembership()
+  getReviewForm(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.getReviewForm, async ({ params }) => {
+      const form = await this.reviewForms.getCurrent(user.id, params.conferenceId, roles);
+      return { status: 200 as const, body: form };
+    });
+  }
+
+  @TsRestHandler(reviewContract.updateReviewForm)
+  @RequireRole('ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  @RequireMfa()
+  updateReviewForm(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(reviewContract.updateReviewForm, async ({ params, body }) => {
+      const form = await this.reviewForms.update(user.id, params.conferenceId, body, roles);
+      return { status: 200 as const, body: form };
     });
   }
 
@@ -607,6 +687,38 @@ export class ReviewInvitationController {
   acceptPendingInvitations(@CurrentUser() user: AuthUser) {
     return tsRestHandler(reviewContract.acceptPendingInvitations, async () => {
       const result = await this.invitations.acceptPendingForUser(user.id);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.acceptInvitationFromLink)
+  acceptInvitationFromLink(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.acceptInvitationFromLink, async ({ body }) => {
+      const result = await this.invitations.acceptFromLink(user.id, body.token);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.listMyPendingInvitations)
+  listMyPendingInvitations(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.listMyPendingInvitations, async () => {
+      const result = await this.invitations.listPendingForUser(user.id);
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.acceptMyInvitation)
+  acceptMyInvitation(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.acceptMyInvitation, async ({ params }) => {
+      const result = await this.invitations.answerOwn(user.id, params.invitationId, 'accept');
+      return { status: 200 as const, body: result };
+    });
+  }
+
+  @TsRestHandler(reviewContract.declineMyInvitation)
+  declineMyInvitation(@CurrentUser() user: AuthUser) {
+    return tsRestHandler(reviewContract.declineMyInvitation, async ({ params }) => {
+      const result = await this.invitations.answerOwn(user.id, params.invitationId, 'decline');
       return { status: 200 as const, body: result };
     });
   }

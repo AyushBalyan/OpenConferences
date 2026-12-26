@@ -81,10 +81,9 @@ Package-level DB helpers (from `packages/db`, or via `pnpm --filter @openconfere
 
 #### Worker / mail
 
-| Command             | Description                           |
-| ------------------- | ------------------------------------- |
-| `pnpm mail:test`    | Send a test email via the worker      |
-| `pnpm easydmrctest` | Run the EasyDMARC-related worker test |
+| Command          | Description                      |
+| ---------------- | -------------------------------- |
+| `pnpm mail:test` | Send a test email via the worker |
 
 ### Local integration-test isolation
 

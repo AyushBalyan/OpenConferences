@@ -8,54 +8,9 @@ import { prisma, generateId, withTenantContext } from '@openconferences/db';
 import { AppModule } from '../../src/app.module.ts';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from '../../src/common/filters/problem-exception.filter.ts';
+import { createUserWithSession } from '../kit/index.ts';
 
 const config = getConfig();
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password });
-
-  if (signIn.status !== 200) {
-    throw new Error(`Sign-in failed for ${email}: ${signIn.status}`);
-  }
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((c) => c?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
-}
 
 describe('Dashboard, pagination & analytics integration', () => {
   let app: INestApplication;
@@ -85,7 +40,10 @@ describe('Dashboard, pagination & analytics integration', () => {
     app.setGlobalPrefix(config.api.basePath.replace(/^\//, ''));
     await app.init();
 
-    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer');
+    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer', {
+      // An organiser must use sign-in codes on every route in their conference.
+      twoFactorEnabled: true,
+    });
     const author = await createUserWithSession(app, authorEmail, 'Author');
     const outsider = await createUserWithSession(app, outsiderEmail, 'Outsider');
 
@@ -342,6 +300,22 @@ describe('Dashboard, pagination & analytics integration', () => {
     expect(res.body.authoredPapers.length).toBeGreaterThan(0);
     expect(res.body.authoredPapers[0].conferenceName).toBe('Dashboard Conf A');
     expect(res.body.canCreateConference).toBe(false);
+  });
+
+  it('lists a conference for the people who run it, and not for its authors', async () => {
+    const runs = await request(app.getHttpServer())
+      .get('/api/v1/me/dashboard')
+      .set('Cookie', organizerCookie);
+    expect(runs.status).toBe(200);
+    expect(runs.body.organizerConferences.map((item: { id: string }) => item.id)).toContain(
+      confAId,
+    );
+
+    const writes = await request(app.getHttpServer())
+      .get('/api/v1/me/dashboard')
+      .set('Cookie', authorCookie);
+    expect(writes.body.organizerConferences).toEqual([]);
+    expect(writes.body.authorConferences.map((item: { id: string }) => item.id)).toContain(confAId);
   });
 
   it('exposes canCreateConference for org admins without relying on conference list', async () => {

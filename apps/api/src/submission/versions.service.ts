@@ -6,11 +6,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { RoleKind, TenantContext, VersionKind } from '@openconferences/db';
-import { withTenantContext } from '@openconferences/db';
+import { withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { CompleteVersionInput, InitiateVersionInput } from '@openconferences/schemas';
 import { FilesService, manuscriptDownloadFilename } from '../files/files.service';
 import { assertCfpOpen } from '../tenancy/cfp-window';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { PapersService } from './papers.service';
 import { isPrivilegedReader, mapPaperVersion } from './submission.mapper';
 
@@ -64,6 +65,44 @@ export class VersionsService {
       objectKey: presigned.objectKey,
       expiresInSeconds: 900,
     };
+  }
+
+  /**
+   * The note about a revision that is not uploaded yet. Only the people who
+   * may upload the revision may read or write it, and only while they may.
+   */
+  async revisionNoteDraft(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    roles: RoleKind[],
+  ) {
+    const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
+    this.assertAuthorOnly(userId, paper, 'Only paper authors can read the revision note');
+    const row = await withTenantContext(
+      { userId, conferenceId, organizationId: paper.organizationId },
+      (tx) => tx.paper.findUnique({ where: { id: paperId }, select: { revisionNoteDraft: true } }),
+    );
+    return { note: row?.revisionNoteDraft ?? '' };
+  }
+
+  async saveRevisionNoteDraft(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    note: string,
+    roles: RoleKind[],
+  ) {
+    const paper = await this.papers.loadPaper(userId, conferenceId, paperId, roles);
+    await this.assertCanUploadVersion(userId, conferenceId, paper, 'REVISION', roles);
+    await withTenantContext({ userId, conferenceId, organizationId: paper.organizationId }, (tx) =>
+      tx.paper.update({
+        where: { id: paperId },
+        // Saving a note is not a change to the paper itself, so its version stays.
+        data: { revisionNoteDraft: note.trim().length > 0 ? note : null },
+      }),
+    );
+    return { note: note.trim().length > 0 ? note : '' };
   }
 
   async complete(
@@ -197,6 +236,10 @@ export class VersionsService {
     roles: RoleKind[],
   ): Promise<void> {
     if (kind === 'CAMERA_READY') {
+      requireModule(
+        await this.conferences.loadConference(userId, conferenceId, roles),
+        'finalVersions',
+      );
       this.assertAuthorOnly(userId, paper);
       await this.assertCameraReadyEligible(userId, conferenceId, paper, roles);
       return;
@@ -212,6 +255,10 @@ export class VersionsService {
     }
 
     if (kind === 'REVISION') {
+      requireModule(
+        await this.conferences.loadConference(userId, conferenceId, roles),
+        'revisions',
+      );
       this.assertAuthorOnly(userId, paper, 'Only paper authors can upload a revised manuscript');
       await this.assertRevisionEligible(userId, conferenceId, paper);
       return;
@@ -258,13 +305,14 @@ export class VersionsService {
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
 
-    if (!conference.cameraReadyDueAt) {
+    const finalVersionsDue = phaseClosesAt(conference, 'FINAL_VERSION');
+    if (!finalVersionsDue) {
       throw new UnprocessableEntityException(
         'Camera-ready deadline is not configured for this conference',
       );
     }
 
-    if (new Date() > conference.cameraReadyDueAt) {
+    if (new Date() > finalVersionsDue) {
       throw new UnprocessableEntityException('Camera-ready deadline has passed');
     }
   }

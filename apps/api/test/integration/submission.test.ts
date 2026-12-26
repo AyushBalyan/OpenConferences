@@ -14,54 +14,9 @@ import { ensureNotificationTemplates } from '../helpers/notifications.ts';
 import { AppModule } from '../../src/app.module.ts';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from '../../src/common/filters/problem-exception.filter.ts';
+import { createUserWithSession } from '../kit/index.ts';
 
 const config = getConfig();
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password });
-
-  if (signIn.status !== 200) {
-    throw new Error(`Sign-in failed for ${email}: ${signIn.status}`);
-  }
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((c) => c?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
-}
 
 // Serialized via vitest singleFork to avoid pg-boss deadlocks across suites.
 describe('Paper submission integration', () => {
@@ -96,9 +51,16 @@ describe('Paper submission integration', () => {
 
     const author = await createUserWithSession(app, authorEmail, 'Author');
     const outsider = await createUserWithSession(app, outsiderEmail, 'Outsider');
-    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer');
+    const organizer = await createUserWithSession(app, organizerEmail, 'Organizer', {
+      // An organiser must use sign-in codes on every route in their conference.
+      twoFactorEnabled: true,
+    });
 
     authorUserId = author.userId;
+    await prisma.user.update({
+      where: { id: authorUserId },
+      data: { affiliation: 'Delta University' },
+    });
     authorCookie = author.cookie;
     outsiderCookie = outsider.cookie;
     organizerCookie = organizer.cookie;
@@ -210,6 +172,7 @@ describe('Paper submission integration', () => {
     expect(res.status).toBe(201);
     expect(res.body.status).toBe('DRAFT');
     expect(res.body.authorships?.length).toBeGreaterThan(0);
+    expect(res.body.authorships[0].affiliation).toBe('Delta University');
   });
 
   it('creates a draft paper without trackId by using the conference default track', async () => {
@@ -1329,6 +1292,19 @@ describe('Paper submission integration', () => {
 
       const paper = await prisma.paper.findUnique({ where: { id: paperId } });
       expect(paper?.currentVersionId).toBeTruthy();
+    });
+
+    it('clears the saved draft of the note when the revision is uploaded', async () => {
+      const { paperId } = await seedRevisionPaper({});
+      const saved = await request(app.getHttpServer())
+        .put(`/api/v1/conferences/${confId}/papers/${paperId}/revision-note`)
+        .set('Cookie', authorCookie)
+        .send({ note: 'What we changed.' });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      expect((await uploadRevision(paperId, authorCookie)).status).toBe(201);
+      expect(
+        (await prisma.paper.findUniqueOrThrow({ where: { id: paperId } })).revisionNoteDraft,
+      ).toBeNull();
     });
 
     it('rejects another revision once the next cycle is open', async () => {

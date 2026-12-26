@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CONFERENCE_2026_FEES } from '@openconferences/schemas';
 import { earlyRateHasEnded, quoteRegistration } from './fee-resolver';
+
+// A fee table shaped like a live conference's, in minor units.
+const CONFERENCE_2026_FEES = {
+  currency: 'USD',
+  earlyBirdEndsAt: '2026-11-19T18:30:00.000Z',
+  additionalPaperMinor: 5000,
+  matrix: {
+    REGULAR: { EARLY: 12500, REGULAR: 15000 },
+    STUDENT: { EARLY: 7500, REGULAR: 10000 },
+  },
+} as const;
 
 const early = new Date('2026-11-19T18:29:59.999Z');
 const regular = new Date('2026-11-19T18:30:00.000Z');
@@ -62,6 +72,43 @@ describe('Conference registration pricing', () => {
     expect(() => quoteRegistration(CONFERENCE_2026_FEES, 'REGULAR', 'IN', false, early)).toThrow(
       'not configured',
     );
+  });
+
+  it('charges payers in the local-price country in its currency, and everyone else in the base one', () => {
+    const schedule = {
+      currency: 'EUR',
+      localPrice: { country: 'PL', currency: 'PLN', rate: 4.3 },
+      matrix: {
+        REGULAR: { EARLY: 10000, REGULAR: 12000 },
+        STUDENT: { EARLY: 5000, REGULAR: 6000 },
+      },
+    };
+
+    expect(quoteRegistration(schedule, 'REGULAR', 'PL', false, early)).toMatchObject({
+      // The regular price, because this schedule has no early price.
+      amountMinor: 51600,
+      currency: 'PLN',
+    });
+    expect(quoteRegistration(schedule, 'REGULAR', 'DE', false, early)).toMatchObject({
+      amountMinor: 12000,
+      currency: 'EUR',
+    });
+    expect(() => quoteRegistration(schedule, 'REGULAR', null, false, early)).toThrow('country');
+  });
+
+  it('asks for no country when there is no local price', () => {
+    const schedule = {
+      currency: 'EUR',
+      matrix: {
+        REGULAR: { EARLY: 10000, REGULAR: 12000 },
+        STUDENT: { EARLY: 5000, REGULAR: 6000 },
+      },
+    };
+
+    expect(quoteRegistration(schedule, 'REGULAR', null, false, early)).toMatchObject({
+      amountMinor: 12000,
+      currency: 'EUR',
+    });
   });
 
   it('converts Indian fees to paise and preserves the regular equivalent for student rejection', () => {

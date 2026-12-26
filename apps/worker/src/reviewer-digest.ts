@@ -7,7 +7,11 @@ import {
   withTenantContext,
   type Prisma,
 } from '@openconferences/db';
-import { NOTIFICATION_SEND_JOB_NAME, reviewerDigestSnapshotSchema } from '@openconferences/schemas';
+import {
+  NOTIFICATION_SEND_JOB_NAME,
+  isModuleOn,
+  reviewerDigestSnapshotSchema,
+} from '@openconferences/schemas';
 
 /** Durable relay: revalidate under the review-cycle locks and atomically create the log + email job. */
 export async function processReviewerDigestJob(
@@ -44,13 +48,15 @@ export async function processReviewerDigestJob(
           },
         });
       };
-      if (
-        !(await tx.conference.findFirst({
-          where: { ...operational, id: digest.conferenceId },
-          select: { id: true },
-        }))
-      )
-        return cancel('CANCELLED', 'Conference closed');
+      const conference = await tx.conference.findFirst({
+        where: { ...operational, id: digest.conferenceId },
+        select: { modules: true },
+      });
+      if (!conference) return cancel('CANCELLED', 'Conference closed');
+      if (!isModuleOn(conference.modules, 'reminderDigests')) {
+        await cancel('CANCELLED', 'Reminder digests are switched off for this conference');
+        return;
+      }
       let current;
       try {
         current = await validateDigestTargets(

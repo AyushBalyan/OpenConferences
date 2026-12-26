@@ -6,7 +6,7 @@ describe('invoice PDF output', () => {
   for (const long of [false, true]) {
     it(`keeps ${long ? 'long' : 'ordinary'} author and paper details on one A4 page without clipping`, async () => {
       const details: RegistrationInvoiceDetails = {
-        number: 'ICAMCDS-202611040001',
+        number: 'EXCONF-202611040001',
         issuedAt: new Date('2026-11-02'),
         conferenceName: 'Conference on Computing 2026',
         authorName: long ? 'Registered Author '.repeat(10) : 'Registered Author',

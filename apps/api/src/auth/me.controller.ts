@@ -23,22 +23,49 @@ export class MeController {
         throw new UnauthorizedException('Authentication required');
       }
 
-      const accountProfile = await this.authService.getAccountProfile(user);
+      return { status: 200 as const, body: await this.profileOf(user) };
+    });
+  }
 
-      return {
-        status: 200 as const,
-        body: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          emailVerified: user.emailVerified,
-          image: user.image ?? null,
-          twoFactorEnabled: user.twoFactorEnabled ?? null,
-          createdAt: user.createdAt.toISOString(),
-          hasPassword: accountProfile.hasPassword,
-          needsProfileSetup: accountProfile.needsProfileSetup,
-        },
-      };
+  private async profileOf(user: AuthUser) {
+    const account = await this.authService.getAccountProfile(user);
+    return {
+      id: user.id,
+      email: user.email,
+      name: account.name,
+      emailVerified: user.emailVerified,
+      image: user.image ?? null,
+      twoFactorEnabled: user.twoFactorEnabled ?? null,
+      createdAt: user.createdAt.toISOString(),
+      hasPassword: account.hasPassword,
+      needsProfileSetup: account.needsProfileSetup,
+      affiliation: account.affiliation,
+      researchFields: account.researchFields,
+      signInCodesRequired: account.signInCodesRequired,
+    };
+  }
+
+  @TsRestHandler(authContract.updateMe)
+  @UseGuards(AuthGuard)
+  updateMe(@Req() req: Request, @CurrentUser() user: AuthUser | undefined) {
+    return tsRestHandler(authContract.updateMe, async ({ body }) => {
+      if (!user) {
+        throw new UnauthorizedException('Authentication required');
+      }
+      await this.authService.updateProfile(req.headers, user.id, body);
+      return { status: 200 as const, body: await this.profileOf(user) };
+    });
+  }
+
+  @TsRestHandler(authContract.setFirstPassword)
+  @UseGuards(AuthGuard)
+  setFirstPassword(@Req() req: Request, @CurrentUser() user: AuthUser | undefined) {
+    return tsRestHandler(authContract.setFirstPassword, async ({ body }) => {
+      if (!user) {
+        throw new UnauthorizedException('Authentication required');
+      }
+      await this.authService.setFirstPassword(req.headers, user.id, body.password);
+      return { status: 200 as const, body: { message: 'Password set' } };
     });
   }
 

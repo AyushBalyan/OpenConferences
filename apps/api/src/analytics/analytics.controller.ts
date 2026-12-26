@@ -23,4 +23,13 @@ export class AnalyticsController {
       return { status: 200 as const, body: overview };
     });
   }
+
+  @TsRestHandler(analyticsContract.getReviewFigures)
+  @RequireMembership()
+  getReviewFigures(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(analyticsContract.getReviewFigures, async ({ params }) => {
+      const figures = await this.analytics.getReviewFigures(user.id, params.conferenceId, roles);
+      return { status: 200 as const, body: figures };
+    });
+  }
 }

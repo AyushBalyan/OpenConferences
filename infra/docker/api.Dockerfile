@@ -97,7 +97,7 @@ RUN apk add --no-cache openssl curl \
 
 WORKDIR /app
 
-ENV NODE_ENV=production \
+ENV OC_RELEASE_PROCESS=server SKIP_ENV_FILE=true NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3001
 

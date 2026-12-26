@@ -12,7 +12,12 @@ import {
   type ReviewerInvitationMagicLinkMetadata,
 } from './auth.config';
 import type { AuthSession, AuthUser } from './auth.types';
-import { needsProfileSetup, userHasCredentialPassword } from './account-profile.util';
+import { withTenantContext } from '@openconferences/db';
+import {
+  needsProfileSetup,
+  userHasCredentialPassword,
+  userMustUseSignInCodes,
+} from './account-profile.util';
 
 export type SignInMagicLinkInput = {
   email: string;
@@ -58,6 +63,15 @@ export class AuthService {
 
   async getAccountProfile(user: AuthUser) {
     const hasPassword = await userHasCredentialPassword(user.id);
+    const [record, signInCodesRequired] = await Promise.all([
+      withTenantContext({ userId: user.id }, (tx) =>
+        tx.user.findUnique({
+          where: { id: user.id },
+          select: { name: true, affiliation: true, researchFields: true },
+        }),
+      ),
+      userMustUseSignInCodes(user.id),
+    ]);
 
     return {
       hasPassword,
@@ -66,7 +80,51 @@ export class AuthService {
         email: user.email,
         hasPassword,
       }),
+      // Read from the database, so a change made a moment ago is already there.
+      name: record?.name ?? user.name,
+      affiliation: record?.affiliation ?? null,
+      researchFields: record?.researchFields ?? [],
+      signInCodesRequired,
     };
+  }
+
+  /** Changes what a person may change about themselves. Fields left out stay as they are. */
+  async updateProfile(
+    headers: IncomingHttpHeaders,
+    userId: string,
+    input: { name?: string; affiliation?: string | null; researchFields?: string[] },
+  ): Promise<void> {
+    if (input.name !== undefined) {
+      // Through the sign-in service, so the name in the session changes too.
+      await this.auth.api.updateUser({
+        body: { name: input.name },
+        headers: this.sessionHeaders(headers),
+      });
+    }
+    if (input.affiliation !== undefined || input.researchFields !== undefined) {
+      await withTenantContext({ userId }, (tx) =>
+        tx.user.update({
+          where: { id: userId },
+          data: {
+            ...(input.affiliation !== undefined
+              ? { affiliation: input.affiliation?.trim() ? input.affiliation.trim() : null }
+              : {}),
+            ...(input.researchFields !== undefined ? { researchFields: input.researchFields } : {}),
+          },
+        }),
+      );
+    }
+  }
+
+  /** Gives a first password to an account that has none, such as one made from an invitation. */
+  async setFirstPassword(headers: IncomingHttpHeaders, userId: string, password: string) {
+    if (await userHasCredentialPassword(userId)) {
+      throw new ConflictException('This account already has a password');
+    }
+    await this.auth.api.setPassword({
+      body: { newPassword: password },
+      headers: this.sessionHeaders(headers),
+    });
   }
 
   async setupAccount(

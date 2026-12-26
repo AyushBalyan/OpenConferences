@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { expireCookie } from 'better-auth/cookies';
 import { magicLink, twoFactor, emailOTP } from 'better-auth/plugins';
 import type Redis from 'ioredis';
@@ -9,7 +9,7 @@ import { prisma, generateId } from '@openconferences/db';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { formatEmailDate } from '../messaging/format-email-date';
-import { REVIEWER_INVITATION_TTL_DAYS } from '../review/invitation-links';
+import { INVITATION_LIFETIME_MAX_DAYS } from '../review/invitation-links';
 import type {
   AuthEmailVerifyPayload,
   AuthMfaOtpPayload,
@@ -29,6 +29,10 @@ export type ReviewerInvitationMagicLinkMetadata = {
   organizationId: string;
   conferenceName: string;
   expiresAt: string;
+  /** The invited person's name, when they already have an account with a real one. */
+  reviewerName?: string;
+  /** Set when the invitation gives more than the reviewer role, such as "a chair". */
+  roleWords?: string;
 };
 
 export type AuthDependencies = {
@@ -116,6 +120,9 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
     database: prismaAdapter(prisma, {
       provider: 'postgresql',
     }),
+    user: {
+      additionalFields: { affiliation: { type: 'string', required: false } },
+    },
     secondaryStorage: {
       get: async (key) => readSecondaryStorageValue(key, await deps.redis.get(key)),
       getAndDelete: async (key) => readSecondaryStorageValue(key, await deps.redis.getdel(key)),
@@ -141,7 +148,7 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
       },
     },
     rateLimit: {
-      enabled: !config.isTest,
+      enabled: !config.isTest && !config.auth.relaxRateLimits,
       storage: 'secondary-storage',
       customRules: {
         '/sign-in/email': {
@@ -248,7 +255,8 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
         },
       }),
       magicLink({
-        expiresIn: REVIEWER_INVITATION_TTL_DAYS * 24 * 60 * 60,
+        // The auth controller refuses the link once its own invitation has expired.
+        expiresIn: INVITATION_LIFETIME_MAX_DAYS * 24 * 60 * 60,
         storeToken: 'hashed',
         sendMagicLink: async ({ email, token, metadata }) => {
           if (!isReviewerInvitationMetadata(metadata)) {
@@ -264,6 +272,8 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
             conferenceId: metadata.conferenceId,
             organizationId: metadata.organizationId,
             conferenceName: metadata.conferenceName,
+            reviewerName: metadata.reviewerName,
+            roleWords: metadata.roleWords,
             signupUrl,
             declineUrl: metadata.declineUrl,
             expiresAt: formatEmailDate(new Date(metadata.expiresAt)),
@@ -298,6 +308,15 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
       }),
     ],
     hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-up/email') return;
+        const affiliation = ctx.body?.affiliation;
+        if (typeof affiliation !== 'string' || !affiliation.trim() || affiliation.length > 500)
+          throw new APIError('BAD_REQUEST', {
+            message: 'Enter your affiliation (up to 500 characters).',
+          });
+        ctx.body.affiliation = affiliation.trim();
+      }),
       after: createAuthMiddleware(async (ctx) => {
         const rememberMe =
           ctx.body && typeof ctx.body === 'object' && 'rememberMe' in ctx.body

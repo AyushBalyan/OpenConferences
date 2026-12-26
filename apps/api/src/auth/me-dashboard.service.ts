@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
-import { withTenantContext } from '@openconferences/db';
+import {
+  withTenantContext,
+  phaseClosesAt,
+  conferencePhasesSelect,
+  submissionWindowOf,
+} from '@openconferences/db';
 import type { MeDashboard } from '@openconferences/schemas';
 import { effectiveReviewDeadline, effectiveConferenceStatus } from '@openconferences/schemas';
 import { effectiveRolesForConference, mergeRolesByConference } from '../tenancy/membership-roles';
-import { maxRoleRank } from '../tenancy/role-hierarchy';
 
 const ORGANIZER_SURFACE_ROLES: RoleKind[] = ['ORGANIZER', 'ORG_ADMIN', 'CHAIR', 'PLATFORM_ADMIN'];
 const CREATE_CONFERENCE_ROLES: RoleKind[] = ['ORG_ADMIN', 'PLATFORM_ADMIN'];
@@ -33,7 +37,9 @@ export class MeDashboardService {
           include: {
             paper: { select: { title: true, submittedAt: true } },
             round: { select: { roundNumber: true, reviewDueAt: true } },
-            conference: { select: { id: true, name: true, slug: true, reviewDueAt: true } },
+            conference: {
+              select: { id: true, name: true, slug: true, phases: conferencePhasesSelect },
+            },
           },
           orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }],
           take: 50,
@@ -49,8 +55,7 @@ export class MeDashboardService {
                 slug: true,
                 status: true,
                 organizationId: true,
-                cfpOpensAt: true,
-                cfpClosesAt: true,
+                phases: conferencePhasesSelect,
               },
             },
           },
@@ -93,13 +98,15 @@ export class MeDashboardService {
           id: conference.id,
           name: conference.name,
           slug: conference.slug,
-          status: effectiveConferenceStatus(conference),
+          status: effectiveConferenceStatus(submissionWindowOf(conference)),
           myRoles,
         };
       });
 
-    const organizerConferences = conferenceSummaries.filter(
-      (conference) => maxRoleRank(conference.myRoles) >= maxRoleRank(ORGANIZER_SURFACE_ROLES),
+    // Any of these roles is enough. Comparing against the highest of them
+    // listed a conference only for a platform admin.
+    const organizerConferences = conferenceSummaries.filter((conference) =>
+      conference.myRoles.some((role) => ORGANIZER_SURFACE_ROLES.includes(role)),
     );
 
     const authorConferences = conferenceSummaries.filter((conference) =>
@@ -138,7 +145,7 @@ export class MeDashboardService {
         dueAt: effectiveReviewDeadline(
           assignment,
           assignment.round.reviewDueAt,
-          assignment.conference.reviewDueAt,
+          phaseClosesAt(assignment.conference, 'REVIEW'),
         ).toISOString(),
         roundNumber: assignment.round.roundNumber,
       })),

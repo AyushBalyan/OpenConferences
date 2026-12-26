@@ -70,6 +70,7 @@ describe('Auth integration', () => {
       .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
       .send({
         email: testEmail,
+        affiliation: 'Delta University',
         password: testPassword,
         name: testName,
       })
@@ -196,6 +197,7 @@ describe('Auth integration', () => {
       .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
       .send({
         email: resetEmail,
+        affiliation: 'Delta University',
         password: testPassword,
         name: 'Reset Expired User',
       })
@@ -236,6 +238,7 @@ describe('Auth integration', () => {
       .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
       .send({
         email: lockoutEmail,
+        affiliation: 'Delta University',
         password: testPassword,
         name: 'Lockout User',
       })
@@ -269,6 +272,7 @@ describe('Auth integration', () => {
       .set('Origin', 'https://evil.example.com')
       .send({
         email: `csrf-${Date.now()}@example.com`,
+        affiliation: 'Delta University',
         password: testPassword,
         name: 'CSRF Test',
       })

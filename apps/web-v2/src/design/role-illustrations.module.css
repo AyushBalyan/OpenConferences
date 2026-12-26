@@ -1,0 +1,66 @@
+.scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-entered] .mark {
+    stroke-dasharray: 1;
+    animation: draw 0.82s var(--ease) 0.1s both;
+  }
+  .scene[data-entered] .birds {
+    animation: drift 1.85s var(--ease) both;
+  }
+  .scene[data-entered] .plane {
+    animation: glide 1.6s ease-in-out both;
+  }
+  .scene[data-entered] .pencil {
+    animation: write 1.1s ease-in-out both;
+  }
+  .scene[data-entered] .lens {
+    animation: scan 1.6s var(--ease) both;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes drift {
+  from {
+    translate: -14px 4px;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes glide {
+  48% {
+    translate: 12px -6px;
+  }
+}
+@keyframes write {
+  28% {
+    translate: -5px -3px;
+  }
+  49% {
+    translate: -2px 1px;
+  }
+  68% {
+    translate: 3px -2px;
+  }
+}
+@keyframes scan {
+  38% {
+    translate: -14px -5px;
+  }
+  68% {
+    translate: -9px 6px;
+  }
+}

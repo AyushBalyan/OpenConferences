@@ -1,5 +1,6 @@
 import type { DecisionOutcome } from '@openconferences/db';
 import type { ReviewStage } from '@openconferences/schemas';
+import { conferenceSettingsOf } from '../tenancy/conference-settings';
 
 const REVISION_OUTCOMES = new Set<DecisionOutcome>(['MINOR_REVISION', 'MAJOR_REVISION']);
 
@@ -17,12 +18,12 @@ export function deriveReviewStage(input: {
   return 'IN_REVIEW';
 }
 
-export function minimumReviewsFromConfig(reviewConfig: unknown): number {
-  if (reviewConfig && typeof reviewConfig === 'object' && 'minimumReviews' in reviewConfig) {
-    const value = (reviewConfig as { minimumReviews?: unknown }).minimumReviews;
-    if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value;
-  }
-  return 1;
+/** Reviews a paper needs before a decision, from the conference's settings. */
+export function minimumReviewsFor(conference: {
+  settings: unknown;
+  reviewConfig?: unknown;
+}): number {
+  return conferenceSettingsOf(conference)['review.minimumReviews'];
 }
 
 export function reviewCountWarning(submitted: number, minimum: number): string | null {

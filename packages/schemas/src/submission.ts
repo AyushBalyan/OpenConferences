@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorPaginationQuerySchema, queryBooleanSchema } from './pagination.js';
+import { MANUSCRIPT_MEGABYTES_LIMIT } from './settings/registry.js';
 
 export const paperStatusSchema = z.enum([
   'DRAFT',
@@ -71,6 +72,17 @@ export const authorshipSchema = z.object({
 
 export type AuthorshipDto = z.infer<typeof authorshipSchema>;
 
+/** The note about a revision that has not been uploaded yet. Empty clears it. */
+export const revisionNoteDraftSchema = z.object({
+  note: z.string().max(10000),
+});
+
+export type RevisionNoteDraftInput = z.infer<typeof revisionNoteDraftSchema>;
+
+export const revisionNoteDraftResponseSchema = z.object({
+  note: z.string(),
+});
+
 export const reorderAuthorshipsSchema = z.object({
   authorshipIds: z.array(z.string().uuid()).min(1),
 });
@@ -121,6 +133,9 @@ export const paperSchema = z.object({
   submittedAt: z.string().datetime().nullable().optional(),
   version: z.number().int(),
   authorships: z.array(authorshipSchema).optional(),
+  versionHistory: z
+    .array(paperVersionSchema.pick({ id: true, kind: true, versionNumber: true, createdAt: true }))
+    .optional(),
   currentVersion: paperVersionSchema.nullable().optional(),
   latestVersion: paperVersionSchema.nullable().optional(),
   cameraReadyVersion: paperVersionSchema.nullable().optional(),
@@ -173,7 +188,11 @@ export const initiateVersionSchema = z.object({
   kind: versionKindSchema.default('SUBMISSION'),
   originalFilename: z.string().min(1).max(255),
   contentType: z.literal('application/pdf'),
-  sizeBytes: z.number().int().positive().max(52_428_800),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(MANUSCRIPT_MEGABYTES_LIMIT * 1_048_576),
 });
 
 export type InitiateVersionInput = z.infer<typeof initiateVersionSchema>;

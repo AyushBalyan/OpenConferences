@@ -11,11 +11,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { BotGenerateInvitations, IntegrationScope } from '@openconferences/schemas';
 import { botInvitationLinkSchema } from '@openconferences/schemas';
-import {
-  lockInvitationEmails,
-  invitationLinks,
-  REVIEWER_INVITATION_TTL_DAYS,
-} from '../review/invitation-links';
+import { lockInvitationEmails, invitationLinks } from '../review/invitation-links';
 import { IntegrationStore } from './integration.store';
 import type { IntegrationPrincipal } from './integration.security';
 
@@ -139,6 +135,11 @@ export class BotInvitationsService {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`invitation-changes:${p.conferenceId}`},0))::text`;
           await lockInvitationEmails(tx, p.conferenceId, emails);
           const now = new Date();
+          // Bot invitations last as long as the conference's own, like every other invitation.
+          const { invitationLifetimeDays: lifetimeDays } = await tx.conference.findUniqueOrThrow({
+            where: { id: p.conferenceId },
+            select: { invitationLifetimeDays: true },
+          });
           const pending = await tx.reviewerInvitation.findMany({
             where: {
               conferenceId: p.conferenceId,
@@ -188,7 +189,7 @@ export class BotInvitationsService {
                 sentAt: now,
                 conferenceName: p.conferenceName,
                 status: 'PENDING',
-                expiresAt: new Date(now.getTime() + REVIEWER_INVITATION_TTL_DAYS * 86400000),
+                expiresAt: new Date(now.getTime() + lifetimeDays * 86400000),
               },
             });
             await recordInvitationChange(tx, invitation, 'SENT_LINK_GENERATED', p.userId);

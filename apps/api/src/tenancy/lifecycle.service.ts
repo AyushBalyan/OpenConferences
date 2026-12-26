@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Conference, ConferenceStatus, RoleKind } from '@openconferences/db';
 import { withTenantContext } from '@openconferences/db';
+import { effectiveConferenceStatus } from '@openconferences/schemas';
 import { AuditService } from '../audit/audit.service';
 import { VALID_STATUS_TRANSITIONS, deriveStatusFromWindows } from './tenancy.mapper';
 import { maxRoleRank } from './role-hierarchy';
@@ -34,7 +35,17 @@ export class LifecycleService {
         SELECT * FROM conferences WHERE id = ${conferenceId}::uuid AND "deletedAt" IS NULL FOR UPDATE
       `;
       if (!conference) throw new NotFoundException('Conference not found');
-      const effectiveStatus = deriveStatusFromWindows(conference);
+      // The row is locked above, and phase rows only change with it.
+      const submission = await tx.conferencePhase.findUnique({
+        where: { conferenceId_kind: { conferenceId, kind: 'SUBMISSION' } },
+      });
+      const opensAt = submission?.opensAt ?? null;
+      const closesAt = submission?.closesAt ?? null;
+      const effectiveStatus = effectiveConferenceStatus({
+        status: conference.status,
+        cfpOpensAt: opensAt,
+        cfpClosesAt: closesAt,
+      });
       const allowed = new Set([
         ...VALID_STATUS_TRANSITIONS[conference.status],
         ...VALID_STATUS_TRANSITIONS[effectiveStatus],
@@ -44,15 +55,11 @@ export class LifecycleService {
       if (expectedVersion !== undefined && conference.version !== expectedVersion - 1)
         throw new ConflictException('Conference version mismatch');
       if (targetStatus === 'CFP_OPEN') {
-        if (
-          !conference.cfpOpensAt ||
-          !conference.cfpClosesAt ||
-          conference.cfpOpensAt >= conference.cfpClosesAt
-        )
+        if (!opensAt || !closesAt || opensAt >= closesAt)
           throw new ConflictException(
             'Configure a valid CFP opening and closing time before publishing',
           );
-        if (new Date() >= conference.cfpClosesAt)
+        if (new Date() >= closesAt)
           throw new ConflictException(
             'Extend the CFP closing date in Settings before reopening submissions',
           );

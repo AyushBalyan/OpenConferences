@@ -1,4 +1,9 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { assertLocalDatabaseUrlIfSet, isReleaseRuntime } from '@openconferences/config/local-only';
+
+// Redesign guard: nothing that loads the database client (API, worker, seed,
+// one-off scripts) may be pointed at a non-local database.
+if (!isReleaseRuntime(process.env)) assertLocalDatabaseUrlIfSet(process.env.DATABASE_URL);
 import { currentRequestMetrics } from './request-metrics.js';
 
 const globalForPrisma = globalThis as unknown as {
@@ -119,10 +124,35 @@ export { PrismaClient, Prisma };
 export { currentRequestMetrics, runWithRequestMetrics } from './request-metrics.js';
 export type { RequestMetrics } from './request-metrics.js';
 export { generateId } from './id.js';
+export {
+  conferenceRuntimeFrom,
+  conferenceRuntimeSelect,
+  conferencePhasesSelect,
+  phaseClosesAt,
+  phaseOf,
+  phaseOpensAt,
+  submissionWindowOf,
+  loadConferenceRuntime,
+} from './conference-runtime.js';
+export type {
+  ConferencePhaseDates,
+  ConferenceRecord,
+  ConferenceRuntime,
+  LegacyConferenceDateColumn,
+} from './conference-runtime.js';
 export { conferenceCodePrefix, generateSubmissionNumber } from './submission-number.js';
 export { rollupOutreachCampaignCounts } from './outreach-rollup.js';
 export { syncPlatformNotificationTemplates } from './sync-notification-templates.js';
-export { PLATFORM_NOTIFICATION_TEMPLATES } from './notification-templates.js';
+export { resolveNotificationTemplate } from './notification-template-lookup.js';
+export { loadEmailProfile } from './email-profile.js';
+export type { EmailProfile } from './email-profile.js';
+export type { ResolvedTemplate, TemplateLookup } from './notification-template-lookup.js';
+export {
+  PLATFORM_NOTIFICATION_TEMPLATES,
+  buildEmailFromParts,
+  platformEmailWording,
+} from './notification-templates.js';
+export type { EmailWordingParts, PlatformEmailWording } from './notification-templates.js';
 export {
   emailValue,
   escapeEmailHtml,
@@ -130,6 +160,7 @@ export {
   nameWithoutTitle,
   renderEmailTemplate,
 } from './email-render.js';
+export type { EmailPlace } from './email-render.js';
 export type { EmailRenderMode } from './email-render.js';
 export type { PlatformNotificationTemplate } from './notification-templates.js';
 export { syncPlatformOutreachTemplates } from './sync-outreach-templates.js';

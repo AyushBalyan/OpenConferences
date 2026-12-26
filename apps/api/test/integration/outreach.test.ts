@@ -9,54 +9,9 @@ import { AppModule } from '../../src/app.module.ts';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemExceptionFilter } from '../../src/common/filters/problem-exception.filter.ts';
 import { ensureOutreachTemplates } from '../helpers/outreach.ts';
+import { createUserWithSession } from '../kit/index.ts';
 
 const config = getConfig();
-
-async function createUserWithSession(
-  app: INestApplication,
-  email: string,
-  name: string,
-): Promise<{ userId: string; cookie: string }> {
-  const password = 'TestPassword123!';
-  const { hashPassword } = await import('better-auth/crypto');
-  const userId = generateId();
-  const passwordHash = await hashPassword(password);
-
-  await prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: generateId(),
-          accountId: userId,
-          providerId: 'credential',
-          password: passwordHash,
-        },
-      },
-    },
-  });
-
-  const signIn = await request(app.getHttpServer())
-    .post('/api/v1/auth/sign-in/email')
-    .set('Origin', config.api.corsOrigins[0] ?? 'http://localhost:3000')
-    .send({ email, password });
-
-  if (signIn.status !== 200) {
-    throw new Error(`Sign-in failed for ${email}: ${signIn.status}`);
-  }
-
-  const setCookie = signIn.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const cookie = cookies
-    .map((item) => item?.split(';')[0])
-    .filter(Boolean)
-    .join('; ');
-
-  return { userId, cookie };
-}
 
 describe('Academic outreach', () => {
   let app: INestApplication;
@@ -235,7 +190,9 @@ describe('Academic outreach', () => {
       .get(`/api/v1/conferences/${confId}/outreach/campaigns/${campaignId}/preview`)
       .set('Cookie', organizerCookie);
     expect(preview.status).toBe(200);
-    expect(preview.body.subject).toContain('Technical Program Committee');
+    // The neutral default names the conference the campaign belongs to.
+    expect(preview.body.subject).toContain('programme committee');
+    expect(preview.body.subject).not.toContain('{{conferenceName}}');
     expect(preview.body.bodyHtml).toContain('Dr. John Smith');
     expect(preview.body.bodyHtml).toContain('Artificial Intelligence');
     expect(preview.body.fromEmail).toBeTruthy();

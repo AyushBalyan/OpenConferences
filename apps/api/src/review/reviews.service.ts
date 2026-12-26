@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { generateId, Prisma, withTenantContext } from '@openconferences/db';
+import { generateId, Prisma, withTenantContext, phaseClosesAt } from '@openconferences/db';
 import type { Review, RoleKind } from '@openconferences/db';
 import type {
   MyAssignmentItemDto,
@@ -15,7 +15,7 @@ import type {
   SaveReviewInput,
   SubmitReviewInput,
 } from '@openconferences/schemas';
-import { effectiveReviewDeadline } from '@openconferences/schemas';
+import { effectiveReviewDeadline, reviewFormProblems } from '@openconferences/schemas';
 import {
   paginateItems,
   prismaCursorArgs,
@@ -26,6 +26,8 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
+import { currentReviewForm, reviewFormAtVersion } from './review-form.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { CoiCheckService } from './coi-check.service';
 import { RoundsService, lockReviewRound } from './rounds.service';
@@ -37,11 +39,6 @@ import {
   mapReviewRound,
   mapReviewerAssignment,
 } from './review.mapper';
-
-type ReviewConfig = {
-  scoreDimensions?: Array<{ key: string; label?: string; min?: number; max?: number }>;
-  requireConfidence?: boolean;
-};
 
 type PendingEdit = {
   scores: Prisma.InputJsonValue;
@@ -118,6 +115,8 @@ export class ReviewsService {
             paper: {
               select: {
                 title: true,
+                abstract: true,
+                keywords: true,
                 status: true,
                 submissionNumber: true,
                 currentVersionId: true,
@@ -147,9 +146,11 @@ export class ReviewsService {
         dueAt: effectiveReviewDeadline(
           a,
           a.round.reviewDueAt,
-          conference.reviewDueAt,
+          phaseClosesAt(conference, 'REVIEW'),
         ).toISOString(),
         paperTitle: a.paper.title,
+        paperAbstract: a.paper.abstract,
+        paperKeywords: a.paper.keywords,
         paperSubmittedAt: a.paper.submittedAt?.toISOString() ?? null,
         submissionNumber: a.paper.submissionNumber,
         currentVersionId: a.paper.currentVersionId,
@@ -185,6 +186,11 @@ export class ReviewsService {
 
     const paperMeta = {
       paperTitle: paper.title,
+      // The assigned reviewer reads what the paper is about; a chair looking at
+      // the review already has the paper page.
+      ...(assignment.reviewerUserId === userId
+        ? { paperAbstract: paper.abstract, paperKeywords: paper.keywords }
+        : {}),
       submissionNumber: paper.submissionNumber,
       currentVersionId: paper.currentVersionId,
     };
@@ -253,6 +259,11 @@ export class ReviewsService {
     }
     await this.rounds.loadRound(userId, conferenceId, assignment.roundId, roles);
 
+    // Read before the save, so the save itself stays the same short transaction.
+    const form = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      (tx) => currentReviewForm(tx, conferenceId),
+    );
     const saved = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
       async (tx) => {
@@ -292,6 +303,8 @@ export class ReviewsService {
                   version: { increment: 1 },
                 }
               : {
+                  // A draft always follows the form as it is now.
+                  formVersion: form.version,
                   scores: input.scores as Prisma.InputJsonValue,
                   recommendation: input.recommendation ?? null,
                   confidence: input.confidence ?? null,
@@ -319,6 +332,7 @@ export class ReviewsService {
           skipDuplicates: true,
           data: {
             id: generateId(),
+            formVersion: form.version,
             organizationId: conference.organizationId,
             conferenceId,
             assignmentId: assignment.id,
@@ -387,10 +401,12 @@ export class ReviewsService {
       });
     }
 
-    this.validateReviewForSubmit(
-      reviewVisibleToOwner(review),
-      conference.reviewConfig as ReviewConfig,
+    const form = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      (tx) => reviewFormAtVersion(tx, conferenceId, review.formVersion),
     );
+    const [problem] = reviewFormProblems(form.definition, reviewVisibleToOwner(review));
+    if (problem) throw new BadRequestException(problem);
 
     const submitted = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
@@ -507,7 +523,8 @@ export class ReviewsService {
     // A committee role must not expose private reviews of the reader's own paper.
     const privileged = canCoordinateReview(roles) && !isAuthor;
     const canSeeReviewerIdentity =
-      privileged && roles.some((role) => ['CHAIR', 'ORGANIZER', 'PLATFORM_ADMIN'].includes(role));
+      privileged &&
+      roles.some((role) => ['CHAIR', 'ORGANIZER', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(role));
 
     if (!privileged && !isAuthor) {
       throw new ForbiddenException('Insufficient permissions to view reviews');
@@ -631,13 +648,13 @@ export class ReviewsService {
           throw new BadRequestException('No submitted reviews to release');
         }
 
+        if (input.rebuttalDueAt !== undefined) requireModule(conference, 'authorResponse');
+        const responseDue = phaseClosesAt(conference, 'AUTHOR_RESPONSE');
         const rebuttalDueAt =
           input.rebuttalDueAt !== undefined
             ? new Date(input.rebuttalDueAt)
             : (round.rebuttalDueAt ??
-              (conference.rebuttalDueAt && conference.rebuttalDueAt > new Date()
-                ? conference.rebuttalDueAt
-                : null));
+              (responseDue && responseDue > new Date() ? responseDue : null));
 
         const transition = await tx.reviewRound.updateMany({
           where: { id: cycleId, conferenceId, paperId, version: input.version },
@@ -711,6 +728,82 @@ export class ReviewsService {
     };
   }
 
+  /**
+   * The reviewer says they cannot review the paper (decision D21). The
+   * assignment stops counting, so the paper needs a reviewer again; the
+   * people who run reviews see the reason.
+   */
+  async declineAssignment(
+    userId: string,
+    conferenceId: string,
+    assignmentId: string,
+    reason: string,
+    roles: RoleKind[],
+  ) {
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    const { assignment, paper } = await this.loadAssignmentForReviewer(
+      userId,
+      conferenceId,
+      assignmentId,
+      roles,
+    );
+    if (assignment.reviewerUserId !== userId) {
+      throw new ForbiddenException('Only the assigned reviewer may decline this paper');
+    }
+    if (paper.status === 'WITHDRAWN' || paper.status === 'WITHDRAWN_NONPAYMENT') {
+      throw new ConflictException('This paper has been withdrawn');
+    }
+
+    const declined = await withTenantContext(
+      { userId, conferenceId, organizationId: conference.organizationId },
+      async (tx) => {
+        await lockReviewRound(tx, conferenceId, assignment.roundId);
+        const current = await tx.reviewerAssignment.findFirst({
+          where: { id: assignmentId, conferenceId },
+          include: { review: { select: { submittedAt: true } } },
+        });
+        if (!current) throw new NotFoundException('Assignment not found');
+        if (current.status === 'COMPLETED' || current.review?.submittedAt) {
+          throw new ConflictException({
+            code: 'REVIEW_ALREADY_SUBMITTED',
+            message: 'You have already submitted this review, so the paper cannot be declined',
+          });
+        }
+        if (current.status === 'DECLINED' || current.status === 'REPLACED') {
+          throw new ConflictException({
+            code: 'ASSIGNMENT_NOT_ACTIVE',
+            message: 'This paper is no longer assigned to you',
+          });
+        }
+        await this.assertCycleOpen(tx, conferenceId, assignment.roundId);
+        return tx.reviewerAssignment.update({
+          where: { id: assignmentId },
+          data: {
+            status: 'DECLINED',
+            declinedAt: new Date(),
+            declineReason: reason,
+            version: { increment: 1 },
+          },
+        });
+      },
+    );
+
+    await this.audit.log({
+      actorUserId: userId,
+      organizationId: conference.organizationId,
+      conferenceId,
+      action: 'assignment.declined',
+      entity: 'ReviewerAssignment',
+      entityId: assignmentId,
+      diff: { paperId: assignment.paperId, reason },
+    });
+
+    return {
+      assignment: mapReviewerAssignment(declined),
+      message: 'You declined this paper. The people running reviews have been told why.',
+    };
+  }
+
   private async revisionResponseForPaper(
     userId: string,
     conferenceId: string,
@@ -754,6 +847,8 @@ export class ReviewsService {
           paper: {
             select: {
               title: true,
+              abstract: true,
+              keywords: true,
               status: true,
               submissionNumber: true,
               currentVersionId: true,
@@ -835,38 +930,6 @@ export class ReviewsService {
         code: 'REVIEW_PHASE_LOCKED',
         message: 'Reviews cannot be edited after this cycle has a decision',
       });
-    }
-  }
-
-  private validateReviewForSubmit(review: Review, reviewConfig: ReviewConfig): void {
-    if (!review.recommendation) {
-      throw new BadRequestException('Recommendation is required');
-    }
-
-    if (!review.commentsToAuthors?.trim()) {
-      throw new BadRequestException('Comments to authors are required');
-    }
-
-    if (reviewConfig.requireConfidence && review.confidence == null) {
-      throw new BadRequestException('Confidence score is required');
-    }
-
-    const dimensions = reviewConfig.scoreDimensions ?? [];
-    const scores = (review.scores ?? {}) as Record<string, number>;
-
-    for (const dimension of dimensions) {
-      const value = scores[dimension.key];
-      if (value == null) {
-        throw new BadRequestException(`Score for ${dimension.label ?? dimension.key} is required`);
-      }
-
-      const min = dimension.min ?? 1;
-      const max = dimension.max ?? 5;
-      if (value < min || value > max) {
-        throw new BadRequestException(
-          `Score for ${dimension.label ?? dimension.key} must be between ${min} and ${max}`,
-        );
-      }
     }
   }
 }

@@ -73,6 +73,7 @@ function SignUpContent() {
           email: values.email,
           password: values.password,
           name: values.name,
+          affiliation: affiliation.trim(),
         },
         turnstileToken,
       ),
@@ -141,22 +142,23 @@ function SignUpContent() {
           <Input id="email" type="email" autoComplete="email" {...register('email')} />
           {errors.email ? <p className="text-sm text-destructive">{errors.email.message}</p> : null}
         </div>
-        {authorJoin ? (
-          <div className="space-y-2">
-            <Label htmlFor="affiliation">Affiliation / Institution</Label>
-            <Input
-              id="affiliation"
-              value={affiliation}
-              onChange={(e) => setAffiliation(e.target.value)}
-              placeholder="University or institution"
-              autoComplete="organization"
-              maxLength={500}
-            />
-            <p className="text-xs text-muted-foreground">
-              Optional. Used as your corresponding-author affiliation on submissions.
-            </p>
-          </div>
-        ) : null}
+
+        <div className="space-y-2">
+          <Label htmlFor="affiliation">Affiliation / Institution</Label>
+          <Input
+            id="affiliation"
+            required
+            value={affiliation}
+            onChange={(e) => setAffiliation(e.target.value)}
+            placeholder="University or institution"
+            autoComplete="organization"
+            maxLength={500}
+          />
+          <p className="text-xs text-muted-foreground">
+            Used as your corresponding-author affiliation on submissions.
+          </p>
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="password">Password</Label>
           <PasswordInput id="password" autoComplete="new-password" {...register('password')} />

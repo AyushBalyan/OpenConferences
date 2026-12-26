@@ -13,8 +13,11 @@ export async function lockOpenCfp(
   conferenceId: string,
 ): Promise<CfpWindow> {
   const [conference] = await tx.$queryRaw<CfpWindow[]>`
-    SELECT status, "cfpOpensAt", "cfpClosesAt" FROM conferences
-    WHERE id = ${conferenceId}::uuid AND "deletedAt" IS NULL FOR SHARE
+    SELECT c.status, p."opensAt" AS "cfpOpensAt", p."closesAt" AS "cfpClosesAt"
+    FROM conferences c
+    LEFT JOIN conference_phases p ON p."conferenceId" = c.id AND p.kind = 'SUBMISSION'
+    WHERE c.id = ${conferenceId}::uuid AND c."deletedAt" IS NULL
+    FOR SHARE OF c
   `;
   if (!conference) throw new NotFoundException('Conference not found');
   assertCfpOpen(conference);

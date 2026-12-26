@@ -113,6 +113,8 @@ export const reviewerInvitationSchema = z.object({
   name: z.string().nullable().optional(),
   affiliation: z.string().nullable().optional(),
   researchFields: z.array(z.string()).optional(),
+  /** The roles accepting gives: REVIEWER for a reviewer invitation. */
+  roles: z.array(z.string()).optional(),
   expiresAt: z.string().datetime(),
   roleNote: z.string().nullable(),
   createdAt: z.string().datetime(),
@@ -136,6 +138,10 @@ export const issueReviewerInvitationSchema = z.object({
   roleNote: z.string().max(500).optional(),
   delivery: z.enum(['EMAIL', 'LINK_ONLY']).optional(),
   lifetimeDays: z.number().int().min(1).max(30).optional(),
+  /** What the inviter knows about the person. Shown in the lists, and used to greet them. */
+  name: z.string().trim().min(1).max(200).optional(),
+  affiliation: z.string().trim().max(300).optional(),
+  researchFields: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
 });
 
 export type IssueReviewerInvitationInput = z.infer<typeof issueReviewerInvitationSchema>;
@@ -162,6 +168,57 @@ export const invitationActionResponseSchema = z.object({
   invitation: reviewerInvitationSchema,
   message: z.string(),
 });
+
+/**
+ * Why an invitation cannot be used, as a code the screen turns into words.
+ * Sent as `code` in the problem response.
+ */
+export const INVITATION_PROBLEM_CODES = [
+  'INVITATION_EXPIRED',
+  'INVITATION_REVOKED',
+  'INVITATION_DECLINED',
+  'INVITATION_OTHER_ADDRESS',
+  'INVITATION_USED',
+  'INVITATION_NOT_FOUND',
+] as const;
+
+export type InvitationProblemCode = (typeof INVITATION_PROBLEM_CODES)[number];
+
+/** Accepting from an invitation link also accepts the same organisation's other pending invitations (D20). */
+export const acceptInvitationFromLinkResponseSchema = z.object({
+  invitation: reviewerInvitationSchema,
+  conferenceName: z.string(),
+  organizationName: z.string(),
+  /** Other invitations from the same organisation that were accepted with it. */
+  alsoAccepted: z.array(
+    z.object({
+      id: z.string().uuid(),
+      conferenceId: z.string().uuid(),
+      conferenceName: z.string(),
+    }),
+  ),
+});
+
+export type AcceptInvitationFromLinkResponse = z.infer<
+  typeof acceptInvitationFromLinkResponseSchema
+>;
+
+/** An invitation waiting for the signed-in person's answer, for Home. */
+export const myPendingInvitationSchema = z.object({
+  id: z.string().uuid(),
+  conferenceId: z.string().uuid(),
+  conferenceName: z.string(),
+  organizationName: z.string(),
+  expiresAt: z.string().datetime(),
+  /** The roles accepting gives: REVIEWER for a reviewer invitation. */
+  roles: z.array(z.string()).optional(),
+});
+
+export const myPendingInvitationListSchema = z.object({
+  data: z.array(myPendingInvitationSchema),
+});
+
+export type MyPendingInvitation = z.infer<typeof myPendingInvitationSchema>;
 
 export const acceptPendingInvitationsResponseSchema = z.object({
   data: z.array(reviewerInvitationSchema),
@@ -309,6 +366,9 @@ export const reviewerAssignmentSchema = z.object({
   reviewerUserId: z.string().uuid(),
   status: assignmentStatusSchema,
   releasedAt: z.string().datetime().nullable().optional(),
+  /** When the reviewer said they cannot review the paper, and why. */
+  declinedAt: z.string().datetime().nullable().optional(),
+  declineReason: z.string().nullable().optional(),
   dueAt: z.string().datetime().nullable(),
   version: z.number().int(),
   createdAt: z.string().datetime(),
@@ -324,6 +384,84 @@ export const createAssignmentSchema = z.object({
 });
 
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
+
+/** The most assignments one request may create. */
+export const BULK_ASSIGN_MAX = 200;
+
+/** Many assignments at once, as the assignment workspace confirms its draft (decision D21). */
+export const bulkAssignSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        paperId: z.string().uuid(),
+        reviewerUserId: z.string().uuid(),
+        dueAt: z.string().datetime().optional(),
+      }),
+    )
+    .min(1)
+    .max(BULK_ASSIGN_MAX),
+});
+
+export type BulkAssignInput = z.infer<typeof bulkAssignSchema>;
+
+/**
+ * What happened to one row. ALREADY_ASSIGNED makes a retry safe: sending the
+ * same request again assigns nothing twice and emails nobody twice.
+ */
+export const bulkAssignOutcomeSchema = z.enum(['ASSIGNED', 'ALREADY_ASSIGNED', 'REFUSED']);
+
+export const bulkAssignResultSchema = z.object({
+  data: z.array(
+    z.object({
+      paperId: z.string().uuid(),
+      reviewerUserId: z.string().uuid(),
+      outcome: bulkAssignOutcomeSchema,
+      assignmentId: z.string().uuid().optional(),
+      /** Why a row was refused, or a plain confirmation. */
+      message: z.string(),
+    }),
+  ),
+  assigned: z.number().int().nonnegative(),
+  /** Reviewers who were emailed: one email each, listing their new papers. */
+  reviewersEmailed: z.number().int().nonnegative(),
+});
+
+export type BulkAssignResult = z.infer<typeof bulkAssignResultSchema>;
+
+/** Why someone cannot be given a paper. */
+export const candidateBlockSchema = z.object({
+  code: z.enum(['AUTHOR', 'CONFLICT', 'ON_PAPER', 'DECLINED']),
+  message: z.string(),
+});
+
+/** One person who could review a paper, with what an organiser needs to choose. */
+export const reviewerCandidateSchema = z.object({
+  userId: z.string().uuid(),
+  name: z.string(),
+  email: z.string().email(),
+  researchFields: z.array(z.string()),
+  /** The research fields that match the paper's keywords. */
+  matchedFields: z.array(z.string()),
+  /** Papers they hold in open review cycles, and how many of those are not in yet or late. */
+  assigned: z.number().int().nonnegative(),
+  outstanding: z.number().int().nonnegative(),
+  overdue: z.number().int().nonnegative(),
+  /** True when they were on this paper before and were taken off; they can be put back. */
+  wasReleased: z.boolean(),
+  blocked: candidateBlockSchema.nullable(),
+});
+
+export type ReviewerCandidate = z.infer<typeof reviewerCandidateSchema>;
+
+export const reviewerCandidatesSchema = z.object({
+  paperId: z.string().uuid(),
+  keywords: z.array(z.string()),
+  minimumReviews: z.number().int().positive(),
+  /** Unblocked people first, best field match first, then the lightest load. */
+  data: z.array(reviewerCandidateSchema),
+});
+
+export type ReviewerCandidates = z.infer<typeof reviewerCandidatesSchema>;
 
 export const assignmentListSchema = z.object({
   data: z.array(
@@ -389,16 +527,20 @@ export const recommendationSchema = z.enum([
 
 export type Recommendation = z.infer<typeof recommendationSchema>;
 
-/** A reviewer must finish within 7 days of assignment, and not after the conference review deadline. */
-export const REVIEW_ASSIGNMENT_WINDOW_DAYS = 7;
+/**
+ * How long a reviewer had before each assignment stored its own deadline.
+ * It is only the fallback for those older assignments now; a new assignment
+ * takes its window from the conference setting `review.assignmentWindowDays`.
+ */
+export const LEGACY_REVIEW_WINDOW_DAYS = 7;
 
+/** The deadline for a new assignment: the window, or the review deadline if that comes first. */
 export function reviewerAssignmentDueAt(
   assignedAt: Date,
   finalReviewDueAt: Date | null | undefined,
+  windowDays: number = LEGACY_REVIEW_WINDOW_DAYS,
 ): Date {
-  const windowEnd = new Date(
-    assignedAt.getTime() + REVIEW_ASSIGNMENT_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-  );
+  const windowEnd = new Date(assignedAt.getTime() + windowDays * 24 * 60 * 60 * 1000);
   if (finalReviewDueAt && finalReviewDueAt.getTime() < windowEnd.getTime()) {
     return finalReviewDueAt;
   }
@@ -423,6 +565,9 @@ export const reviewSchema = z.object({
   reviewerEmail: z.string().email().optional(),
   /** Present on assignment review payloads so reviewers can download the assigned PDF. */
   paperTitle: z.string().optional(),
+  /** What the paper is about, for its reviewer. Authors are never included. */
+  paperAbstract: z.string().optional(),
+  paperKeywords: z.array(z.string()).optional(),
   paperSubmittedAt: z.string().datetime().nullable().optional(),
   submissionNumber: z.string().nullable().optional(),
   currentVersionId: z.string().uuid().nullable().optional(),
@@ -433,6 +578,8 @@ export const reviewSchema = z.object({
   confidence: z.number().int().min(1).max(5).nullable(),
   commentsToAuthors: z.string().nullable(),
   commentsToChairs: z.string().nullable().optional(),
+  /** The version of the review form this review was written against. */
+  formVersion: z.number().int().positive().optional(),
   visibility: reviewVisibilitySchema,
   submittedAt: z.string().datetime().nullable(),
   hasPendingEdit: z.boolean().optional(),
@@ -479,8 +626,23 @@ export const reviewListQuerySchema = cursorPaginationQuerySchema.extend({
 
 export type ReviewListDto = z.infer<typeof reviewListSchema>;
 
+/** A reviewer saying they cannot review an assigned paper. */
+export const declineAssignmentSchema = z.object({
+  reason: z.string().trim().min(1, 'Say why you cannot review this paper').max(1000),
+});
+
+export type DeclineAssignmentInput = z.infer<typeof declineAssignmentSchema>;
+
+export const declineAssignmentResponseSchema = z.object({
+  assignment: reviewerAssignmentSchema,
+  message: z.string(),
+});
+
 export const myAssignmentItemSchema = reviewerAssignmentSchema.extend({
   paperTitle: z.string(),
+  /** What the paper is about. Authors are never part of an assignment. */
+  paperAbstract: z.string().optional(),
+  paperKeywords: z.array(z.string()).optional(),
   paperSubmittedAt: z.string().datetime().nullable().optional(),
   submissionNumber: z.string().nullable().optional(),
   currentVersionId: z.string().uuid().nullable().optional(),
@@ -682,7 +844,40 @@ export const reviewLedgerPaperSchema = paperReviewProgressSchema.extend({
   readyForDecision: z.boolean(),
   canIntervene: z.boolean(),
   canReleaseReviews: z.boolean(),
+  /** What the paper is about, for matching reviewers. */
+  paperKeywords: z.array(z.string()).optional(),
+  /** Reviewers who said they cannot review it in this cycle. */
+  declinedCount: z.number().int().nonnegative().optional(),
 });
+
+/** The queues of the reviewer assignment workspace, by paper. */
+export const coordinationQueueSchema = z.enum([
+  'ALL',
+  'NEEDS_REVIEWERS',
+  'OVERDUE',
+  'DECLINED',
+  'READY_TO_DECIDE',
+]);
+
+/**
+ * Narrows the list. With no query the whole conference comes back, as before.
+ * The summary always counts the whole conference, whatever the filter.
+ */
+export const coordinationQuerySchema = z.object({
+  queue: coordinationQueueSchema.optional(),
+  /** Part of a title or a paper number. */
+  q: z.string().trim().max(200).optional(),
+  trackId: z.string().uuid().optional(),
+  /** Only this paper's rows, for the paper page. */
+  paperId: z.string().uuid().optional(),
+  /** Leave earlier review cycles out. */
+  currentOnly: z.enum(['true', 'false']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+
+export type CoordinationQuery = z.infer<typeof coordinationQuerySchema>;
+
 export const reviewCoordinationSchema = z.object({
   observedAt: z.string().datetime(),
   minimumReviews: z.number().int().positive(),
@@ -693,7 +888,12 @@ export const reviewCoordinationSchema = z.object({
     overduePapers: z.number().int().nonnegative(),
     readyForDecision: z.number().int().nonnegative(),
     pendingInvitations: z.number().int().nonnegative().nullable(),
+    /** Papers with a reviewer who declined in the current cycle. */
+    declinedPapers: z.number().int().nonnegative().optional(),
   }),
+  /** How many rows match the filter, and where the next page starts. Sent when a page was asked for. */
+  total: z.number().int().nonnegative().optional(),
+  nextOffset: z.number().int().nonnegative().nullable().optional(),
   deadlines: z.object({
     reviewDueAt: z.string().datetime().nullable(),
     rebuttalDueAt: z.string().datetime().nullable(),
@@ -710,6 +910,44 @@ export const reviewCoordinationSummarySchema = reviewCoordinationSchema.pick({
   deadlines: true,
 });
 export type ReviewCoordinationSummaryDto = z.infer<typeof reviewCoordinationSummarySchema>;
+
+/**
+ * The one meaning of "overdue" for a review: past its date, not sent, and its
+ * cycle still open (paper in review, reviews not shared, no decision). It is
+ * counted in reviews; the number of papers is shown beside it.
+ */
+export function isReviewOverdue(
+  review: { active: boolean; submitted: boolean; cycleOpen: boolean; dueAt: Date },
+  now: Date,
+): boolean {
+  return review.active && !review.submitted && review.cycleOpen && review.dueAt < now;
+}
+
+/** One thing that happened to a paper's reviewers, for the paper's history. */
+export const assignmentHistoryItemSchema = z.object({
+  id: z.string().uuid(),
+  at: z.string().datetime(),
+  /** Who did it; null when the person no longer exists. */
+  actorName: z.string().nullable(),
+  action: z.enum([
+    'ASSIGNED',
+    'PUT_BACK',
+    'RELEASED',
+    'REPLACED',
+    'EXTENDED',
+    'REMINDED',
+    'DECLINED',
+  ]),
+  reviewerName: z.string().nullable(),
+  /** The reason given, or the new date. */
+  detail: z.string().nullable(),
+});
+
+export const assignmentHistorySchema = z.object({
+  data: z.array(assignmentHistoryItemSchema),
+});
+
+export type AssignmentHistoryItem = z.infer<typeof assignmentHistoryItemSchema>;
 export type ReviewLedgerPaperDto = z.infer<typeof reviewLedgerPaperSchema>;
 export type CoordinationAssignmentDto = z.infer<typeof coordinationAssignmentSchema>;
 

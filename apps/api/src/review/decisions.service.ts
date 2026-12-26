@@ -33,9 +33,10 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapDecision } from './review.mapper';
-import { minimumReviewsFromConfig, reviewCountWarning } from './review-stage';
+import { minimumReviewsFor, reviewCountWarning } from './review-stage';
 import { RoundsService } from './rounds.service';
 import { RegistrationsService } from '../billing/registrations.service';
 
@@ -167,6 +168,7 @@ export class DecisionsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    if (REVISION_OUTCOMES.includes(input.outcome)) requireModule(conference, 'revisions');
     const round = input.roundId
       ? await this.rounds.loadRound(userId, conferenceId, input.roundId, roles)
       : undefined;
@@ -197,12 +199,7 @@ export class DecisionsService {
     });
 
     if (input.outcome === 'ACCEPT') {
-      await this.registrations.openRegistration(
-        conference.organizationId,
-        conferenceId,
-        paperId,
-        userId,
-      );
+      await this.registrations.openAfterAcceptance(conference, [paperId], userId);
     }
     if (input.notify !== false) {
       await this.notifyDecisionAuthors(userId, conference.name, [result.paper], [result.decision]);
@@ -285,6 +282,9 @@ export class DecisionsService {
 
     void roundId;
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    if (input.items.some((item) => REVISION_OUTCOMES.includes(item.outcome))) {
+      requireModule(conference, 'revisions');
+    }
 
     const paperIds = input.items.map((item) => item.paperId);
     if (new Set(paperIds).size !== paperIds.length) {
@@ -333,16 +333,11 @@ export class DecisionsService {
       });
     }
 
-    for (const { decision, paper } of successes) {
-      if (decision.outcome === 'ACCEPT') {
-        await this.registrations.openRegistration(
-          conference.organizationId,
-          conferenceId,
-          paper.id,
-          userId,
-        );
-      }
-    }
+    await this.registrations.openAfterAcceptance(
+      conference,
+      successes.filter((row) => row.decision.outcome === 'ACCEPT').map((row) => row.paper.id),
+      userId,
+    );
 
     if (input.notify !== false && successes.length) {
       await this.notifyDecisionAuthors(
@@ -400,16 +395,11 @@ export class DecisionsService {
       throw new NotFoundException('No decisions found to notify');
     }
 
-    for (const decision of decisions) {
-      if (decision.outcome === 'ACCEPT') {
-        await this.registrations.openRegistration(
-          conference.organizationId,
-          conferenceId,
-          decision.paperId,
-          userId,
-        );
-      }
-    }
+    await this.registrations.openAfterAcceptance(
+      conference,
+      decisions.filter((d) => d.outcome === 'ACCEPT').map((d) => d.paperId),
+      userId,
+    );
 
     await this.notifyDecisionAuthors(
       userId,
@@ -538,12 +528,9 @@ export class DecisionsService {
     });
     const conference = await tx.conference.findUniqueOrThrow({
       where: { id: conferenceId },
-      select: { reviewConfig: true },
+      select: { reviewConfig: true, settings: true },
     });
-    const warning = reviewCountWarning(
-      submittedReviewCount,
-      minimumReviewsFromConfig(conference.reviewConfig),
-    );
+    const warning = reviewCountWarning(submittedReviewCount, minimumReviewsFor(conference));
 
     const nextPaperStatus: PaperStatus = REVISION_OUTCOMES.includes(outcome)
       ? 'UNDER_REVIEW'
@@ -652,8 +639,8 @@ export class DecisionsService {
               conferenceName,
               authorName: corresponding.fullName,
               submissionNumber: paper.submissionNumber || paper.id,
-              registrationUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}?section=registration`,
-              paperUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+              registrationUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${paper.conferenceId}/papers/${paper.id}?section=registration`,
+              paperUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${paper.conferenceId}/papers/${paper.id}`,
               outcomeLabel,
               rationaleBlock: decision.rationale?.trim()
                 ? `Committee note: ${decision.rationale.trim()}`

@@ -1,0 +1,100 @@
+.panel,
+.panel form,
+.actions,
+.others {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.panel :is(h1, p) {
+  margin: 0;
+}
+.panel h1 {
+  font-size: clamp(32px, 3.1vw, 45px);
+  line-height: 1.09;
+  letter-spacing: -0.04em;
+}
+.label,
+.identity,
+.others a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.label {
+  align-self: flex-start;
+  padding: 7px 13px;
+  border-radius: 24px;
+  color: var(--action-text);
+  background: var(--action-tint);
+  font-size: 14px;
+  font-weight: 670;
+}
+.label[data-tone='accepted'] {
+  background: var(--mint);
+}
+.label[data-tone='attention'] {
+  color: var(--ink);
+  background: var(--sand);
+}
+.identity,
+.others {
+  background: var(--action-tint);
+  color: var(--landing-body);
+  border-radius: 17px;
+  padding: 15px 17px;
+  font-size: 15px;
+  gap: 13px;
+  margin-bottom: 20px;
+}
+.panel .identity,
+.others {
+  margin: 0;
+}
+.identity strong {
+  color: var(--landing-ink);
+  font-weight: 680;
+}
+.identity svg,
+.others svg {
+  flex: none;
+  color: var(--action-text);
+}
+.others {
+  gap: 5px;
+}
+.others a {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.actions {
+  gap: 9px;
+}
+.panel :is(button, a):not(.others a) {
+  min-height: 46px;
+  border-radius: 14px;
+}
+.panel .actions > a:first-child,
+.panel .actions > button:first-child {
+  min-height: 52px;
+  font-size: 16px;
+}
+.panel textarea {
+  border-radius: 14px;
+  font-size: 16px;
+  min-height: 116px;
+  padding: 14px;
+  background: var(--on-action);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    animation: arrive 320ms var(--ease);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

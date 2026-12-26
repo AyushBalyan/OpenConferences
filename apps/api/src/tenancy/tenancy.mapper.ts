@@ -1,9 +1,17 @@
-import { effectiveConferenceStatus } from '@openconferences/schemas';
-import type { Conference, ConferenceStatus, Track } from '@openconferences/db';
+import {
+  NO_CURRENCY,
+  effectiveConferenceStatus,
+  moduleStates,
+  appearanceOf,
+  resolveConferenceSettings,
+} from '@openconferences/schemas';
+import type { Conference, ConferenceStatus, Organization, Track } from '@openconferences/db';
 import type {
   BlindingMode as SchemaBlindingMode,
+  ConferenceConfigurationDto,
   ConferenceDto,
   ConferenceStatus as SchemaConferenceStatus,
+  OrganizationDto,
   RoleKind as SchemaRoleKind,
   BillingFeeSchedule,
 } from '@openconferences/schemas';
@@ -38,7 +46,7 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
   const obj = (value ?? {}) as JsonValue;
   const matrix = (obj.matrix ?? {}) as JsonValue;
   return {
-    currency: typeof obj.currency === 'string' ? obj.currency : 'INR',
+    currency: typeof obj.currency === 'string' ? obj.currency : NO_CURRENCY,
     ...(typeof obj.additionalPaperMinor === 'number'
       ? { additionalPaperMinor: obj.additionalPaperMinor }
       : {}),
@@ -61,10 +69,41 @@ function parseFeeSchedule(value: unknown): BillingFeeSchedule {
   };
 }
 
+/** Every setting of a conference with defaults filled in, and its version. */
+export function mapConferenceConfiguration(
+  conference: Pick<Conference, 'settings' | 'version' | 'modules'>,
+): ConferenceConfigurationDto {
+  const resolved = resolveConferenceSettings(conference.settings);
+  return {
+    version: conference.version,
+    settings: resolved.settings,
+    overridden: resolved.overridden,
+    modules: moduleStates(conference.modules),
+  };
+}
+
+export function mapOrganization(organization: Organization): OrganizationDto {
+  return {
+    id: organization.id,
+    slug: organization.slug,
+    name: organization.name,
+    legalName: organization.legalName,
+    address: organization.address,
+    taxNumber: organization.taxNumber,
+    timeZone: organization.timeZone,
+    locale: organization.locale,
+    contactEmail: organization.contactEmail,
+    senderName: organization.senderName,
+    createdAt: organization.createdAt.toISOString(),
+    updatedAt: organization.updatedAt.toISOString(),
+  };
+}
+
 export function mapConference(
   conference: Conference,
   myRoles: SchemaRoleKind[] = [],
 ): ConferenceDto {
+  const { settings } = resolveConferenceSettings(conference.settings);
   return {
     id: conference.id,
     organizationId: conference.organizationId,
@@ -84,6 +123,13 @@ export function mapConference(
     registrationDueAt: toIso(conference.registrationDueAt),
     reviewConfig: parseReviewConfig(conference.reviewConfig),
     feeSchedule: parseFeeSchedule(conference.feeSchedule),
+    contactEmail: conference.contactEmail,
+    websiteUrl: conference.websiteUrl,
+    timeZone: conference.timeZone,
+    locale: conference.locale,
+    invoicePrefix: conference.invoicePrefix,
+    modules: moduleStates(conference.modules),
+    appearance: appearanceOf(settings['appearance.theme'], settings['appearance.brandColour']),
     version: conference.version,
     myRoles,
     createdAt: conference.createdAt.toISOString(),

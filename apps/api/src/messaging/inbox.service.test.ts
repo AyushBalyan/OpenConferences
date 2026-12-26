@@ -111,6 +111,6 @@ describe('participant inbox', () => {
         where: expect.objectContaining({ OR: [{ paperId: 'paper', roundId: 'round' }] }),
       }),
     );
-    expect(result.data[0]?.href).toContain('/assignments/assignment?section=response');
+    expect(result.data[0]?.href).toBe('/c/conference/my-reviews/assignment?section=response');
   });
 });

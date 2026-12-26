@@ -1,4 +1,5 @@
 import { Prisma, type FileScanStatus } from '@prisma/client';
+import { conferencePhasesSelect, phaseClosesAt } from './conference-runtime.js';
 import { generateId, withTenantContext } from './index.js';
 
 export type ApplyScanResultInput = {
@@ -96,7 +97,7 @@ async function openRevisionCycle(tx: Prisma.TransactionClient, paperId: string):
 
   const conference = await tx.conference.findUniqueOrThrow({
     where: { id: latest.conferenceId },
-    select: { reviewDueAt: true, rebuttalDueAt: true },
+    select: { phases: conferencePhasesSelect },
   });
 
   try {
@@ -107,8 +108,8 @@ async function openRevisionCycle(tx: Prisma.TransactionClient, paperId: string):
         conferenceId: latest.conferenceId,
         paperId,
         roundNumber: latest.roundNumber + 1,
-        reviewDueAt: conference.reviewDueAt,
-        rebuttalDueAt: conference.rebuttalDueAt,
+        reviewDueAt: phaseClosesAt(conference, 'REVIEW'),
+        rebuttalDueAt: phaseClosesAt(conference, 'AUTHOR_RESPONSE'),
         revisionDueAt: latest.revisionDueAt,
       },
     });

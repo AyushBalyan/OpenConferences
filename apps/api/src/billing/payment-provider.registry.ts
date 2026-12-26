@@ -13,7 +13,7 @@ export class PaymentProviderRegistry {
 
   resolve(_organizationId?: string, _currency?: string): PaymentProvider {
     const config = getConfig();
-    if (config.isTest) {
+    if (config.isTest || config.billing.testCheckout) {
       return this.mock;
     }
     if (!config.razorpay.keyId || !config.razorpay.keySecret) {
@@ -24,9 +24,16 @@ export class PaymentProviderRegistry {
     return this.razorpay;
   }
 
+  /** The provider a stored payment was taken with. */
+  byName(name: string): PaymentProvider {
+    if (name === this.razorpay.name) return this.razorpay;
+    if (name === this.mock.name) return this.mock;
+    throw new ServiceUnavailableException(`Payment provider ${name} is not available`);
+  }
+
   getKeyId(): string {
     const config = getConfig();
-    if (config.isTest || !config.razorpay.keyId) {
+    if (config.isTest || config.billing.testCheckout || !config.razorpay.keyId) {
       return 'mock_key_id';
     }
     return this.razorpay.getKeyId();

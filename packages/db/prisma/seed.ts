@@ -69,7 +69,7 @@ async function main(): Promise<void> {
           recommendationRequired: true,
         },
         feeSchedule: {
-          currency: 'INR',
+          currency: 'EUR',
           matrix: {
             REGULAR: { EARLY: 500000, REGULAR: 750000 },
             STUDENT: { EARLY: 250000, REGULAR: 400000 },
@@ -97,7 +97,6 @@ async function main(): Promise<void> {
         email: SEED_ADMIN_EMAIL,
         name: SEED_ADMIN_NAME,
         emailVerified: true,
-        organizationId: orgId,
         accounts: {
           create: {
             id: generateId(),
@@ -148,7 +147,6 @@ async function main(): Promise<void> {
         email: SEED_AUTHOR_EMAIL,
         name: SEED_AUTHOR_NAME,
         emailVerified: true,
-        organizationId: orgId,
         accounts: {
           create: {
             id: generateId(),
@@ -206,7 +204,6 @@ async function main(): Promise<void> {
         email: SEED_REVIEWER_EMAIL,
         name: SEED_REVIEWER_NAME,
         emailVerified: true,
-        organizationId: orgId,
         accounts: {
           create: {
             id: generateId(),

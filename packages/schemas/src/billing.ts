@@ -34,6 +34,26 @@ export const billingFeeScheduleSchema = feeScheduleSchema.extend({
   registrationDeadlineAt: z.string().datetime().nullable().optional(),
 });
 
+/**
+ * What is still missing before a conference can take registrations, in words
+ * an organiser can act on. Empty when it is ready.
+ *
+ * Checked when the registration module is switched on, and again before a
+ * registration is opened for an accepted paper, so that accepting a paper can
+ * never fail because fees were not set up.
+ */
+export function registrationSetupProblems(conference: {
+  feeSchedule: unknown;
+  deadline: Date | string | null;
+}): string[] {
+  const problems: string[] = [];
+  if (!billingFeeScheduleSchema.safeParse(conference.feeSchedule).success) {
+    problems.push('Set the currency and the fees');
+  }
+  if (!conference.deadline) problems.push('Set the registration deadline');
+  return problems;
+}
+
 export const BILLING_COUNTRIES =
   'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(
     ' ',
@@ -166,17 +186,33 @@ export const paymentSchema = z.object({
 
 export const initiatePaymentSchema = z.object({});
 
-export const verifyPaymentSchema = z.object({
-  razorpay_payment_id: z
-    .string()
-    .regex(/^pay_[A-Za-z0-9]+$/)
-    .max(100),
-  razorpay_order_id: z
-    .string()
-    .regex(/^order_[A-Za-z0-9]+$/)
-    .max(100),
-  razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
-});
+/**
+ * What the browser reports after a checkout. New clients send the three
+ * provider-neutral names; the older names, which carry one provider's name,
+ * are still accepted and mean the same.
+ */
+export const verifyPaymentSchema = z.preprocess(
+  (value) => {
+    if (!value || typeof value !== 'object') return value;
+    const input = value as Record<string, unknown>;
+    return {
+      razorpay_payment_id: input.razorpay_payment_id ?? input.providerPaymentId,
+      razorpay_order_id: input.razorpay_order_id ?? input.providerOrderId,
+      razorpay_signature: input.razorpay_signature ?? input.signature,
+    };
+  },
+  z.object({
+    razorpay_payment_id: z
+      .string()
+      .regex(/^pay_[A-Za-z0-9]+$/)
+      .max(100),
+    razorpay_order_id: z
+      .string()
+      .regex(/^order_[A-Za-z0-9]+$/)
+      .max(100),
+    razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+);
 export const verifyPaymentResponseSchema = z.object({
   verified: z.literal(true),
   captured: z.boolean(),
@@ -186,6 +222,8 @@ export const verifyPaymentResponseSchema = z.object({
 export const initiatePaymentResponseSchema = z.object({
   paymentId: z.string().uuid(),
   provider: z.string(),
+  /** The organisation's account the order was created with, when it has one. */
+  paymentAccountId: z.string().uuid().nullable().optional(),
   orderId: z.string(),
   amountMinor: z.number().int().nonnegative(),
   currency: z.string().length(3),

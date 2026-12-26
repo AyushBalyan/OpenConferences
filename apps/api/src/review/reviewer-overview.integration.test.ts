@@ -90,7 +90,8 @@ describe.skipIf(!url)(
         }),
     };
     const conferences = {
-      loadConference: () => db.conference.findUniqueOrThrow({ where: { id: conf } }),
+      loadConference: () =>
+        db.conference.findUniqueOrThrow({ where: { id: conf }, include: { phases: true } }),
     };
     const service = new ReviewerOverviewService(conferences as never, queue as never);
     const preview = () => service.preview(chair, conf, reviewer, ['CHAIR'], targets);

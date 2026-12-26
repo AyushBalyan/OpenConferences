@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   loadConference: vi.fn(),
 }));
 vi.mock('@openconferences/db', () => ({
+  phaseClosesAt: (
+    conference: { phases: { kind: string; closesAt: Date | null }[] },
+    kind: string,
+  ) => conference.phases.find((phase) => phase.kind === kind)?.closesAt ?? null,
   generateId: () => 'new-assignment',
   withTenantContext: (_ctx: unknown, callback: (tx: unknown) => unknown) =>
     callback({
@@ -88,7 +92,7 @@ beforeEach(() => {
     organizationId: 'org',
     name: 'Conference',
     reviewConfig: { minimumReviews: 2 },
-    reviewDueAt: new Date('2026-10-07T10:00:00Z'),
+    phases: [{ kind: 'REVIEW', opensAt: null, closesAt: new Date('2026-10-07T10:00:00Z') }],
   });
   mocks.lock.mockResolvedValue([{ id: 'round', paperId: 'paper' }]);
   mocks.assignment.mockImplementation(async (args) => {
@@ -413,7 +417,9 @@ describe('conference coordination snapshot', () => {
       overdueReviews: 1,
       overduePapers: 1,
       readyForDecision: 0,
-      pendingInvitations: null,
+      // A chair may invite reviewers, so sees how many invitations are waiting (decision D22).
+      pendingInvitations: 3,
+      declinedPapers: 0,
     });
     expect(result.data[0]).toMatchObject({
       assignmentCount: 1,
@@ -426,7 +432,7 @@ describe('conference coordination snapshot', () => {
       canIntervene: false,
       reviewStage: 'REVISION_REQUESTED',
     });
-    expect(mocks.invitationCount).not.toHaveBeenCalled();
+    expect(mocks.invitationCount).toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('commentsToAuthors');
   });
   it('uses only current submitted reviews for decision readiness and excludes decided cycles', async () => {

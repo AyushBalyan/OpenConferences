@@ -62,7 +62,7 @@ describe.skipIf(!url)('selective review release in real PostgreSQL', () => {
     {
       loadConference: async () => ({
         organizationId: orgId,
-        rebuttalDueAt: null,
+        phases: [],
         reviewConfig: {},
       }),
     } as never,

@@ -192,4 +192,28 @@ describe.skipIf(!url)('conference registration deadline changes reach open regis
     expect(result.additional).toBe(earlier.toISOString());
     expect(result.extendedPastNew).toBe(new Date(+newDue + 5 * DAY).toISOString());
   });
+
+  it('syncs the redesigned registration phase without changing settled rows or later extensions', async () => {
+    const { version } = await db.conference.findUniqueOrThrow({ where: { id: conferenceId } });
+    await conferences.setPhases(
+      organizerId,
+      conferenceId,
+      { version, phases: [{ kind: 'REGISTRATION', closesAt: newDue.toISOString() }] },
+      ['ORGANIZER'],
+    );
+    const rows = await deadlines();
+    expect(rows.onDefault).toBe(newDue.toISOString());
+    expect(rows.additional).toBe(newDue.toISOString());
+    expect(rows.paid).toBe(oldDue.toISOString());
+    expect(rows.extendedPastNew).toBe(new Date(+newDue + 5 * DAY).toISOString());
+  });
+
+  it('blocks paper changes after completion while keeping records accessible', async () => {
+    await db.conference.update({ where: { id: conferenceId }, data: { status: 'COMPLETED' } });
+    const where = { id: fixtures[0]!.paperId };
+    await expect(db.paper.update({ where, data: { title: 'Closed edit' } })).rejects.toThrow(
+      /Conference closed/,
+    );
+    expect((await db.paper.findUniqueOrThrow({ where })).title).not.toBe('Closed edit');
+  });
 });

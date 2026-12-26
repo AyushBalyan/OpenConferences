@@ -4,7 +4,12 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, withTenantContext } from '@openconferences/db';
+import {
+  Prisma,
+  withTenantContext,
+  conferencePhasesSelect,
+  phaseClosesAt,
+} from '@openconferences/db';
 import type {
   BotQuery,
   IntegrationScope,
@@ -16,7 +21,7 @@ import type {
 import type { RoleKind } from '@openconferences/db';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RegistrationsService } from '../billing/registrations.service';
-import { minimumReviewsFromConfig } from '../review/review-stage';
+import { minimumReviewsFor } from '../review/review-stage';
 import { IntegrationStore } from './integration.store';
 import { decodeCursor, encodeCursor, type IntegrationPrincipal } from './integration.security';
 type Tx = Prisma.TransactionClient;
@@ -40,7 +45,7 @@ const active = ['SUBMITTED', 'UNDER_REVIEW', 'DECISION_MADE', 'CAMERA_READY'] as
  * A key only authenticates while its authorizer still holds a coordinating role, so the
  * organizer services can be asked on that person's behalf with the lowest such role.
  */
-const AUTHORIZER_ROLES: RoleKind[] = ['CHAIR'];
+const AUTHORIZER_ROLES: RoleKind[] = ['ORGANIZER'];
 const zero = () => ({
   assigned: 0,
   submitted: 0,
@@ -73,10 +78,10 @@ export class BotReadService {
       async (tx) => {
         const conference = await tx.conference.findFirst({
           where: { id: p.conferenceId, deletedAt: null, organization: { deletedAt: null } },
-          select: { reviewDueAt: true },
+          select: { phases: conferencePhasesSelect },
         });
         if (!conference) throw new NotFoundException('Resource not found');
-        return fn(tx, { ...p, conferenceReviewDueAt: conference.reviewDueAt });
+        return fn(tx, { ...p, conferenceReviewDueAt: phaseClosesAt(conference, 'REVIEW') });
       },
       {
         readOnly: true,
@@ -543,9 +548,9 @@ export class BotReadService {
       const { reviewersWithActiveWork, ...reviews } = rows[0]!;
       const conference = await tx.conference.findFirstOrThrow({
         where: { id: p.conferenceId },
-        select: { reviewConfig: true },
+        select: { reviewConfig: true, settings: true },
       });
-      const minimum = minimumReviewsFromConfig(conference.reviewConfig);
+      const minimum = minimumReviewsFor(conference);
       const under = await tx.$queryRaw<Array<{ count: number }>>(
         Prisma.sql`${this.scopeSql(snapshot, q, now)} SELECT COUNT(*)::int AS count FROM papers p WHERE p."conferenceId"=${p.conferenceId}::uuid AND p.status IN ('SUBMITTED','UNDER_REVIEW') ${q.trackId ? Prisma.sql`AND p."trackId"=${q.trackId}::uuid` : Prisma.empty} AND (SELECT COUNT(*) FROM work w WHERE w."paperId"=p.id AND w.progress<>'RETIRED')<${minimum}`,
       );

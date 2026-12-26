@@ -2,6 +2,19 @@ import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { assertLocalDatabaseUrl, isReleaseRuntime } from './local-only.js';
+
+export {
+  assertLocalDatabaseUrl,
+  assertLocalDatabaseUrlIfSet,
+  NonLocalDatabaseError,
+} from './local-only.js';
+
+/**
+ * The redesign has its own environment file. The root `.env` points at
+ * production and is never read on this branch (docs/redesign/GROUND_RULES.md, 1.4).
+ */
+const ENV_FILE = '.env.redesign';
 
 let envLoaded = false;
 
@@ -11,9 +24,9 @@ function ensureEnvLoaded(): void {
   }
 
   const candidates = [
-    resolve(process.cwd(), '.env'),
-    resolve(process.cwd(), '../../.env'),
-    resolve(process.cwd(), '../../../.env'),
+    resolve(process.cwd(), ENV_FILE),
+    resolve(process.cwd(), '../..', ENV_FILE),
+    resolve(process.cwd(), '../../..', ENV_FILE),
   ];
 
   for (const path of candidates) {
@@ -61,6 +74,12 @@ const baseEnvSchema = z.object({
   BETTER_AUTH_URL: z.string().url().default('http://localhost:3001'),
   AUTH_LOCKOUT_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   AUTH_LOCKOUT_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
+  // Browser tests sign in many times a minute from one address. This lifts the
+  // per-minute limits on sign-in requests for them; it is ignored in production.
+  AUTH_RELAX_RATE_LIMITS: z.enum(['true', 'false']).default('false'),
+  // Local development and the browser tests have no payment provider. This
+  // gives them a test checkout that moves no money; it is ignored in production.
+  PAYMENTS_TEST_CHECKOUT: z.enum(['true', 'false']).default('false'),
   MAIL_FROM: z
     .string()
     .refine(
@@ -84,7 +103,9 @@ const baseEnvSchema = z.object({
   /** Address shown in every email footer for questions, and used as the acceptance reply-to. */
   MAIL_CONTACT_EMAIL: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z.string().email().default('icamcds2026@fresi.org'),
+    // No default: a deployment names its own address, and each organisation
+    // and conference can name theirs in its profile.
+    z.union([z.string().email(), z.literal('')]).default(''),
   ),
   TURNSTILE_SECRET_KEY: z.string().optional(),
   CLAMAV_ENABLED: z
@@ -144,6 +165,8 @@ export type AppConfig = {
     basePath: string;
     lockoutMaxAttempts: number;
     lockoutWindowSeconds: number;
+    /** True only in browser tests: the per-minute limits on sign-in requests are off. */
+    relaxRateLimits: boolean;
   };
   mail: {
     from: string;
@@ -169,6 +192,8 @@ export type AppConfig = {
   billing: {
     additionalGraceDays: number;
     webhookReplayWindowSeconds: number;
+    /** True only in local development and browser tests: a checkout that moves no money. */
+    testCheckout: boolean;
   };
   outreach: {
     provider: 'log' | 'ses' | 'resend';
@@ -273,6 +298,8 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
   }
 
   const data = result.data;
+  // Redesign guard: stop before anything can connect to a non-local database.
+  if (!isReleaseRuntime(env)) assertLocalDatabaseUrl(data.DATABASE_URL);
   const databaseUrl = withConnectTimeout(data.DATABASE_URL);
   // Prisma and other libs read process.env.DATABASE_URL directly.
   process.env.DATABASE_URL = databaseUrl;
@@ -298,6 +325,7 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
       basePath: `${data.API_BASE_PATH.replace(/\/$/, '')}/auth`,
       lockoutMaxAttempts: data.AUTH_LOCKOUT_MAX_ATTEMPTS,
       lockoutWindowSeconds: data.AUTH_LOCKOUT_WINDOW_SECONDS,
+      relaxRateLimits: data.AUTH_RELAX_RATE_LIMITS === 'true' && data.NODE_ENV !== 'production',
     },
     mail: {
       from: data.MAIL_FROM,
@@ -323,6 +351,7 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
     billing: {
       additionalGraceDays: data.REGISTRATION_ADDITIONAL_GRACE_DAYS,
       webhookReplayWindowSeconds: data.PAYMENT_WEBHOOK_REPLAY_WINDOW_SECONDS,
+      testCheckout: data.PAYMENTS_TEST_CHECKOUT === 'true' && data.NODE_ENV !== 'production',
     },
     outreach: buildOutreachConfig(data),
     isDev: data.NODE_ENV === 'development',

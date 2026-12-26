@@ -16,9 +16,10 @@ import {
 import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { ConferenceService } from '../tenancy/conference.service';
+import { requireModule } from '../tenancy/conference-modules';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
 import { mapReviewRound } from './review.mapper';
-import { deriveReviewStage, minimumReviewsFromConfig, reviewCountWarning } from './review-stage';
+import { deriveReviewStage, minimumReviewsFor, reviewCountWarning } from './review-stage';
 
 export type LockedReviewCycle = {
   id: string;
@@ -108,7 +109,7 @@ export class RoundsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
-    const minimumReviews = minimumReviewsFromConfig(conference.reviewConfig);
+    const minimumReviews = minimumReviewsFor(conference);
 
     const papers = await withTenantContext(
       { userId, conferenceId, organizationId: conference.organizationId },
@@ -202,6 +203,9 @@ export class RoundsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    // A deadline can be cleared with the module off, but not set.
+    if (input.rebuttalDueAt) requireModule(conference, 'authorResponse');
+    if (input.revisionDueAt) requireModule(conference, 'revisions');
     const round = await this.loadRound(userId, conferenceId, roundId, roles);
 
     if (input.version !== round.version) {

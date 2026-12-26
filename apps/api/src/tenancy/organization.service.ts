@@ -4,8 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { generateId, withTenantContext, type RoleKind } from '@openconferences/db';
-import type { CreateOrganizationInput } from '@openconferences/schemas';
+import {
+  generateId,
+  withTenantContext,
+  type Organization,
+  type RoleKind,
+} from '@openconferences/db';
+import type { CreateOrganizationInput, UpdateOrganizationInput } from '@openconferences/schemas';
+import { mapOrganization } from './tenancy.mapper';
 import { AuditService } from '../audit/audit.service';
 import { maxRoleRank } from './role-hierarchy';
 import {
@@ -49,18 +55,16 @@ export class OrganizationService {
 
     const page = paginateItems(orgs, limit, (org) => org.id);
     return {
-      data: page.data.map((org) => ({
-        id: org.id,
-        slug: org.slug,
-        name: org.name,
-        createdAt: org.createdAt.toISOString(),
-        updatedAt: org.updatedAt.toISOString(),
-      })),
+      data: page.data.map(mapOrganization),
       nextCursor: page.nextCursor,
     };
   }
 
-  async getById(userId: string, organizationId: string, _userRoles: RoleKind[]) {
+  async getById(
+    userId: string,
+    organizationId: string,
+    _userRoles: RoleKind[],
+  ): Promise<Organization> {
     const org = await withTenantContext({ userId, organizationId }, async (tx) =>
       tx.organization.findFirst({
         where: { id: organizationId, deletedAt: null },
@@ -74,7 +78,11 @@ export class OrganizationService {
     return org;
   }
 
-  async create(actorUserId: string, input: CreateOrganizationInput, userRoles: RoleKind[]) {
+  async create(
+    actorUserId: string,
+    input: CreateOrganizationInput,
+    userRoles: RoleKind[],
+  ): Promise<Organization> {
     if (!userRoles.includes('PLATFORM_ADMIN')) {
       throw new ForbiddenException('Only platform administrators can create organizations');
     }
@@ -111,9 +119,9 @@ export class OrganizationService {
   async update(
     actorUserId: string,
     organizationId: string,
-    name: string | undefined,
+    input: UpdateOrganizationInput,
     userRoles: RoleKind[],
-  ) {
+  ): Promise<Organization> {
     const grantorMax = maxRoleRank(userRoles);
     if (grantorMax < maxRoleRank(['ORG_ADMIN'])) {
       throw new ForbiddenException('Insufficient permissions');
@@ -124,7 +132,8 @@ export class OrganizationService {
     const org = await withTenantContext({ userId: actorUserId, organizationId }, async (tx) =>
       tx.organization.update({
         where: { id: organizationId },
-        data: { ...(name !== undefined ? { name } : {}) },
+        // The contract has already validated every field; undefined means "leave as it is".
+        data: definedOnly(input),
       }),
     );
 
@@ -134,9 +143,15 @@ export class OrganizationService {
       action: 'organization.updated',
       entity: 'organization',
       entityId: org.id,
-      diff: { name },
+      diff: definedOnly(input),
     });
 
     return org;
   }
+}
+
+function definedOnly<T extends Record<string, unknown>>(input: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 }

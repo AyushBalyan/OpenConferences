@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && HUSKY=0 pnpm install --frozen-lockfile --filter @openconferences/web-v2...",
+  "buildCommand": "cd ../.. && SKIP_ENV_FILE=true pnpm --filter @openconferences/web-v2... build",
+  "git": { "deploymentEnabled": false },
+  "regions": ["bom1"]
+}

@@ -18,6 +18,16 @@ vi.mock('@openconferences/db', async (importOriginal) => {
   return {
     renderEmailTemplate: actual.renderEmailTemplate,
     nameWithoutTitle: actual.nameWithoutTitle,
+    resolveNotificationTemplate: actual.resolveNotificationTemplate,
+    // No profile: the deployment's own contact address, UTC and US English, as before.
+    loadEmailProfile: async () => ({
+      contactEmail: null,
+      senderName: null,
+      timeZone: null,
+      locale: null,
+    }),
+    conferencePhasesSelect: actual.conferencePhasesSelect,
+    phaseClosesAt: actual.phaseClosesAt,
     generateId: () => 'log-id',
     withTenantContext: (_: unknown, callback: (tx: unknown) => unknown) =>
       callback({
@@ -26,11 +36,17 @@ vi.mock('@openconferences/db', async (importOriginal) => {
         emailSuppression: { findUnique: async () => null },
         notificationLog: { findUnique: async () => null, create: mocks.create },
         notificationTemplate: {
-          findFirst: async () => ({
-            subject: 'Early bird ending',
-            bodyHtml: '{{paperTitle}} until {{earlyBirdEndsAt}}',
-            version: 2,
-          }),
+          // A platform template: no organisation and no conference.
+          findMany: async () => [
+            {
+              organizationId: null,
+              conferenceId: null,
+              enabled: true,
+              subject: 'Early bird ending',
+              bodyHtml: '{{paperTitle}} until {{earlyBirdEndsAt}}',
+              version: 2,
+            },
+          ],
         },
       }),
   };
@@ -71,9 +87,34 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('early-bird reminders', () => {
+  it('looks as far ahead as the conference has set its reminder lead time', async () => {
+    mocks.conferences.mockResolvedValue([
+      {
+        id: 'conference',
+        settings: { 'reminders.leadDays': 10 },
+        phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(-6) }],
+      },
+    ]);
+    mocks.registrations.mockResolvedValue([registration('extended', inDays(8))]);
+
+    expect((await sweep()).enqueued).toBe(1);
+    expect(mocks.registrations.mock.calls[0]![0].where).toMatchObject({
+      earlyBirdExtendedUntil: { gte: now, lte: inDays(10) },
+    });
+  });
+
+  it('sends nothing eight days ahead when the lead time is the default three', async () => {
+    mocks.conferences.mockResolvedValue([
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(8) }] },
+    ]);
+    mocks.registrations.mockResolvedValue([registration('plain', null)]);
+
+    expect((await sweep()).enqueued).toBe(0);
+  });
+
   it('reminds a paper about its own extended cut-off after the conference one has passed', async () => {
     mocks.conferences.mockResolvedValue([
-      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(-6).toISOString() } },
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(-6) }] },
     ]);
     mocks.registrations.mockResolvedValue([registration('extended', inDays(2))]);
 
@@ -96,7 +137,7 @@ describe('early-bird reminders', () => {
 
   it('uses each paper’s later date while the conference cut-off is close', async () => {
     mocks.conferences.mockResolvedValue([
-      { id: 'conference', feeSchedule: { earlyBirdEndsAt: inDays(1).toISOString() } },
+      { id: 'conference', phases: [{ kind: 'EARLY_PRICE', opensAt: null, closesAt: inDays(1) }] },
     ]);
     mocks.registrations.mockResolvedValue([
       registration('plain', null),

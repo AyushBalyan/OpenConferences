@@ -112,3 +112,19 @@ export const conferenceAnalyticsOverviewSchema = z.object({
 });
 
 export type ConferenceAnalyticsOverview = z.infer<typeof conferenceAnalyticsOverviewSchema>;
+
+/**
+ * The figures about papers, reviews and decisions, without registrations or
+ * money. This is what a chair sees (decision D22).
+ */
+export const conferenceReviewFiguresSchema = conferenceAnalyticsOverviewSchema.pick({
+  conferenceId: true,
+  submissions: true,
+  reviews: true,
+  decisions: true,
+  authors: true,
+  institutions: true,
+  computedAt: true,
+});
+
+export type ConferenceReviewFigures = z.infer<typeof conferenceReviewFiguresSchema>;

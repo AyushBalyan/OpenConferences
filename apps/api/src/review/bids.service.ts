@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RoleKind } from '@openconferences/db';
-import { generateId, withTenantContext } from '@openconferences/db';
+import { generateId, withTenantContext, phaseOf, type ConferenceRecord } from '@openconferences/db';
 import type {
   DeclareCoiInput,
   UpsertBidInput,
@@ -28,7 +28,7 @@ import {
   mapBid,
   mapConflictOfInterest,
 } from './review.mapper';
-import { REVIEWER_BIDDING_ENABLED, REVIEWER_COI_ENABLED } from './reviewer-features';
+import { requireModule } from '../tenancy/conference-modules';
 
 @Injectable()
 export class BidsService {
@@ -48,6 +48,7 @@ export class BidsService {
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'reviewerBidding');
     const limit = options.limit ?? 50;
 
     const bids = await withTenantContext(
@@ -99,15 +100,12 @@ export class BidsService {
     const oversight = isPrivilegedReader(roles);
     const canBid = roles.includes('REVIEWER');
 
-    if (!oversight && !REVIEWER_BIDDING_ENABLED) {
-      throw new ForbiddenException('Reviewer bidding is disabled');
-    }
-
     if (!oversight && !canBid) {
       throw new ForbiddenException('Reviewer or coordinator role required');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'reviewerBidding');
     if (!oversight) {
       this.assertBiddingOpen(conference);
     }
@@ -187,15 +185,12 @@ export class BidsService {
     input: UpsertBidInput,
     roles: RoleKind[],
   ) {
-    if (!REVIEWER_BIDDING_ENABLED) {
-      throw new ForbiddenException('Reviewer bidding is disabled');
-    }
-
     if (!roles.includes('REVIEWER') && !isPrivilegedReader(roles)) {
       throw new ForbiddenException('Reviewer role required to bid');
     }
 
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'reviewerBidding');
     this.assertBiddingOpen(conference);
 
     const paper = await withTenantContext({ userId, conferenceId }, async (tx) =>
@@ -264,15 +259,13 @@ export class BidsService {
     return mapBid(bid);
   }
 
-  private assertBiddingOpen(conference: {
-    biddingOpensAt: Date | null;
-    biddingClosesAt: Date | null;
-  }) {
+  private assertBiddingOpen(conference: Pick<ConferenceRecord, 'phases'>) {
     const now = new Date();
-    if (conference.biddingOpensAt && now < conference.biddingOpensAt) {
+    const bidding = phaseOf(conference, 'BIDDING');
+    if (bidding?.opensAt && now < bidding.opensAt) {
       throw new ConflictException('Bidding has not opened yet');
     }
-    if (conference.biddingClosesAt && now > conference.biddingClosesAt) {
+    if (bidding?.closesAt && now > bidding.closesAt) {
       throw new ConflictException('Bidding window has closed');
     }
   }
@@ -292,11 +285,8 @@ export class CoiService {
     options: CursorPaginationOptions = {},
   ) {
     const privileged = isPrivilegedReader(roles);
-    if (!privileged && !REVIEWER_COI_ENABLED) {
-      throw new ForbiddenException('Reviewer conflict declaration is disabled');
-    }
-
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'conflictDeclaration');
     const limit = resolveLimit(options.limit);
 
     const rows = await withTenantContext(
@@ -332,11 +322,8 @@ export class CoiService {
 
   async listDeclareTargets(userId: string, conferenceId: string, roles: RoleKind[]) {
     const privileged = isPrivilegedReader(roles);
-    if (!privileged && !REVIEWER_COI_ENABLED) {
-      throw new ForbiddenException('Reviewer conflict declaration is disabled');
-    }
-
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'conflictDeclaration');
 
     if (!privileged && !roles.includes('REVIEWER')) {
       throw new ForbiddenException('Reviewer or coordinator role required');
@@ -365,11 +352,8 @@ export class CoiService {
 
   async declare(userId: string, conferenceId: string, input: DeclareCoiInput, roles: RoleKind[]) {
     const privileged = isPrivilegedReader(roles);
-    if (!privileged && !REVIEWER_COI_ENABLED) {
-      throw new ForbiddenException('Reviewer conflict declaration is disabled');
-    }
-
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'conflictDeclaration');
 
     const targetUserId = input.userId ?? userId;
     if (targetUserId !== userId && !privileged) {
@@ -420,11 +404,8 @@ export class CoiService {
 
   async remove(userId: string, conferenceId: string, coiId: string, roles: RoleKind[]) {
     const privileged = isPrivilegedReader(roles);
-    if (!privileged && !REVIEWER_COI_ENABLED) {
-      throw new ForbiddenException('Reviewer conflict declaration is disabled');
-    }
-
     const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'conflictDeclaration');
 
     const coi = await withTenantContext({ userId, conferenceId }, async (tx) =>
       tx.conflictOfInterest.findFirst({ where: { id: coiId } }),

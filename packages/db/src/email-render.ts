@@ -15,28 +15,41 @@ export function escapeEmailHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ESCAPE_MAP[char] ?? char);
 }
 
-/** Human-readable date for notification templates (avoids raw ISO in email bodies). */
-export function formatEmailDate(date: Date): string {
-  return date.toLocaleString('en-US', {
+/** Where an email's reader is: the time zone and language its dates are written in. */
+export type EmailPlace = { timeZone?: string | null; locale?: string | null };
+
+/**
+ * Human-readable date for notification templates (avoids raw ISO in email
+ * bodies), in the conference's time zone and language. Without them, UTC in
+ * US English, which is what every email used before.
+ */
+export function formatEmailDate(date: Date, place: EmailPlace = {}): string {
+  const options: Intl.DateTimeFormatOptions = {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    timeZone: 'UTC',
+    timeZone: place.timeZone || 'UTC',
     timeZoneName: 'short',
-  });
+  };
+  const locale = !place.locale || place.locale === 'en' ? 'en-US' : place.locale;
+  try {
+    return date.toLocaleString(locale, options);
+  } catch {
+    return date.toLocaleString('en-US', { ...options, timeZone: 'UTC' });
+  }
 }
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** A value as it should read in an email: timestamps become dates, the rest is text. */
-export function emailValue(value: unknown): string {
-  if (value instanceof Date) return formatEmailDate(value);
+export function emailValue(value: unknown, place: EmailPlace = {}): string {
+  if (value instanceof Date) return formatEmailDate(value, place);
   const text = String(value ?? '');
   if (ISO_TIMESTAMP.test(text)) {
     const date = new Date(text);
-    if (!Number.isNaN(date.getTime())) return formatEmailDate(date);
+    if (!Number.isNaN(date.getTime())) return formatEmailDate(date, place);
   }
   return text;
 }
@@ -65,10 +78,11 @@ export function renderEmailTemplate(
   template: string,
   context: Record<string, unknown>,
   mode: EmailRenderMode,
+  place: EmailPlace = {},
 ): string {
   const filled = template.replace(VARIABLE_PATTERN, (_match, key: string) => {
     if (!(key in context)) return '';
-    const value = emailValue(context[key]);
+    const value = emailValue(context[key], place);
     if (mode === 'html') return escapeEmailHtml(value).replace(/\r?\n/g, '<br>');
     if (mode === 'subject') return value.replace(/\s*[\r\n]+\s*/g, ' ');
     return value;

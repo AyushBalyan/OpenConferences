@@ -1,0 +1,169 @@
+.strip,
+.alert,
+.summary,
+.history li,
+.feedback,
+.results,
+.rank {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.strip,
+.alert,
+.summary,
+.results,
+.feedback,
+.history li {
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+.strip,
+.alert,
+.summary,
+.results,
+.history li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.strip,
+.feedback {
+  background: var(--mint);
+}
+.alert,
+.results {
+  background: var(--sand);
+}
+.strip > div,
+.alert > div,
+.summary > div,
+.results > div {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 145px;
+}
+.strip small,
+.summary small,
+.alert small,
+.results small,
+.history time,
+.caption {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.strip strong,
+.summary strong,
+.alert strong,
+.results strong {
+  font-size: 17px;
+  line-height: 1.32;
+  font-weight: 650;
+  color: var(--ink);
+}
+.summary {
+  background: var(--powder);
+}
+.summary > div {
+  flex: 1 1 90px;
+}
+.history,
+.batch {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history li,
+.batch li {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.history li {
+  align-items: start;
+  gap: 6px;
+}
+.history li span {
+  flex: 1 1 180px;
+}
+.batch {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.batch li {
+  padding: 12px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.feedback {
+  display: grid;
+  gap: 6px;
+}
+.feedback[data-private] {
+  background: var(--peach);
+}
+.rank {
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 8px;
+  overscroll-behavior: contain;
+}
+.rank span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+}
+.rank strong {
+  flex-shrink: 0;
+}
+.results details {
+  width: 100%;
+}
+.results summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+@media (max-width: 540px) {
+  .strip,
+  .alert,
+  .summary,
+  .results,
+  .feedback {
+    padding: 14px;
+    gap: 10px;
+  }
+  .rank strong {
+    flex-shrink: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback,
+  .results,
+  .history li {
+    animation: reveal 240ms var(--ease) backwards;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
+button.download.download {
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--action-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+button.download.download:hover {
+  background: var(--action-tint);
+}
