@@ -4,6 +4,13 @@ Audit baseline [8c767c3](https://github.com/AyushBalyan/OpenConferences/commit/8
 
 **Phase 14E passed local release review.** See the [test results and deployment checks](PHASE_14E_REVIEW.md).
 
+## Completed preview feedback
+
+- [x] Verify email automatically on the sixth digit. Use a positive confirmation and keep a route back to sign-in without asking for a used code.
+- [x] Keep the submitted credentials in memory for the automatic sign-in attempt. Test the successful flow and simulated sign-in failure. The original invalid-password response was not reproduced.
+- [x] Store the required affiliation at sign-up, use it on new drafts and require affiliations for every author before submission.
+- [x] Label each published paper file by kind and stored version number. Show names, affiliations and email addresses in the staff sheet and full paper view for chairs, organisers and organisation or platform admins.
+
 ## What is in place
 
 Implemented means the primary surface exists in [web-v2](../../apps/web-v2/src). Partial means a named part of the journey still needs a design pass. Verify means the current design may be sufficient, but the state needs a browser check. No row represents release approval.

@@ -36,6 +36,7 @@ import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import { RUNS_REVIEWS, type Role } from '@/shell/nav';
 import { useMe } from '@/shell/session';
+import { AuthorContacts } from '@/papers/author-contacts';
 import flow from '@/flow/flow.module.css';
 import { RegistrationSection } from './registration';
 import styles from './papers.module.css';
@@ -1061,7 +1062,7 @@ function Versions({ paper, timeZone }: { paper: Paper; timeZone: string | null }
           <span className={styles.pdf}>PDF</span>
           <span>
             <strong>
-              {versionNames[v.kind]} {v.kind !== 'SUBMISSION' && v.versionNumber}
+              {versionNames[v.kind]} · V{v.versionNumber}
             </strong>
             <small>{pdf.busy === v.id ? 'Opening…' : formatDay(v.createdAt, timeZone)}</small>
           </span>
@@ -1298,7 +1299,10 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
       </div>
-      <PageHeader title={paper.title} lead={authors.map((a) => a.fullName).join(', ')} />
+      <PageHeader
+        title={paper.title}
+        lead={staff ? undefined : authors.map((a) => a.fullName).join(', ')}
+      />
       {problem && (
         <Message tone="danger">
           {problem} <Button onClick={() => void reload()}>Try again</Button>
@@ -1306,6 +1310,11 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       )}
       <div className={styles.layout}>
         <div className={styles.summary}>
+          {staff && authors.length > 0 && (
+            <SectionCard title="Authors">
+              <AuthorContacts authors={authors} />
+            </SectionCard>
+          )}
           {isAuthor && (
             <section
               id="next-step"

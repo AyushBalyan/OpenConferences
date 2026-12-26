@@ -79,7 +79,7 @@ async function prepare(browser: Browser) {
   const page = await mine.newPage();
   await page.goto(new URL(submitLink!).pathname);
   await page.getByRole('link', { name: 'Create an account to submit' }).click();
-  await createAccount(page, author, 'Confirm and start my submission');
+  await createAccount(page, author);
   for (const key of ['revise', 'accept', 'withdraw'] as const) {
     if (key !== 'revise') await page.goto(`/c/${conferenceId}/submit`);
     papers[key] = await submitPaper(page, titles[key]);

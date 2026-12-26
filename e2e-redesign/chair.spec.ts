@@ -142,7 +142,13 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
     .getByRole('button', { name: new RegExp(title) })
     .click();
   const panel = page.getByRole('dialog', { name: title });
-  await expect(panel.getByText('Nora Varga, Delta University (corresponding)')).toBeVisible();
+  const contacts = panel.getByRole('list', { name: 'Author details' });
+  await expect(contacts.getByText('Nora Varga')).toBeVisible();
+  await expect(contacts.getByText('Delta University').first()).toBeVisible();
+  await expect(contacts.getByRole('link', { name: 'author1@example.org' })).toHaveAttribute(
+    'href',
+    'mailto:author1@example.org',
+  );
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   const paperButton = page.getByRole('row', { name: new RegExp(title) }).getByRole('button');
@@ -150,6 +156,11 @@ test('a chair finds a paper in Submissions and opens its page with the reviewers
   await paperButton.click();
   await panel.getByRole('link', { name: 'Open the paper page' }).click();
 
+  await expect(
+    page
+      .getByRole('list', { name: 'Author details' })
+      .getByRole('link', { name: 'author1@example.org' }),
+  ).toBeVisible();
   // The paper page, as the people who run reviews see it.
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   const reviewers = page.locator('section', {

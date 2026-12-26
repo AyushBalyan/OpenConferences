@@ -37,7 +37,7 @@ import { formatDeadline } from '@/lib/submit-link';
 import { useConference } from '@/shell/conference-shell';
 import { useMe } from '@/shell/session';
 import { Glyph } from '@/components/glyph';
-import { affiliationKey } from './account';
+
 import { uploadPaperPdf } from '@/lib/upload';
 import flow from './flow.module.css';
 
@@ -182,17 +182,15 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               "We couldn't save your draft.",
             );
           } else {
-            const affiliation =
-              window.sessionStorage.getItem(affiliationKey(me.email)) ?? undefined;
             result = expectStatus(
               await api.submission.createPaper({
                 params: { conferenceId },
-                body: { ...body, correspondingAffiliation: affiliation },
+                body,
               }),
               201,
               "We couldn't save your draft.",
             );
-            window.sessionStorage.removeItem(affiliationKey(me.email));
+
             router.replace(`/c/${conferenceId}/submit?paper=${result.id}`, { scroll: false });
           }
           // Saving returns the paper without its file; keep what is already known.
@@ -222,7 +220,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       saving.current = null;
       return done;
     },
-    [conferenceId, me.email, params, router],
+    [conferenceId, params, router],
   );
 
   // Save a short while after the author stops typing.
@@ -268,6 +266,10 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
 
   const addAuthor = (event: FormEvent) => {
     event.preventDefault();
+    if (!coAffiliation.trim()) {
+      setAuthorProblem('Enter the co-author’s affiliation.');
+      return;
+    }
     if (!coName.trim() || !/^\S+@\S+\.\S+$/.test(coEmail.trim())) {
       setAuthorProblem("Enter the co-author's name and a whole email address.");
       return;
@@ -279,7 +281,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
           body: {
             fullName: coName.trim(),
             email: coEmail.trim(),
-            affiliation: coAffiliation.trim() || undefined,
+            affiliation: coAffiliation.trim(),
             isCorresponding: false,
           },
         }),
@@ -320,35 +322,14 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       );
     }, "We couldn't change the order.");
 
-  // The API can only name a corresponding author when adding one, so the
-  // author is added again as corresponding, the old entry removed, and the
-  // order put back.
   const makeCorresponding = (author: Authorship) =>
     withAuthors(async (current) => {
-      const added = expectStatus(
-        await api.submission.addAuthorship({
-          params: params(current.id),
-          body: {
-            userId: author.userId ?? undefined,
-            fullName: author.fullName,
-            email: author.email,
-            affiliation: author.affiliation ?? undefined,
-            isCorresponding: true,
-          },
-        }),
-        201,
-        "We couldn't change the corresponding author.",
-      );
       expectStatus(
-        await api.submission.removeAuthorship({
+        await api.submission.setCorrespondingAuthor({
           params: { ...params(current.id), authorshipId: author.id },
         }),
-        204,
+        200,
         "We couldn't change the corresponding author.",
-      );
-      await reorder(
-        current,
-        authors.map((item) => (item.id === author.id ? added.id : item.id)),
       );
     }, "We couldn't change the corresponding author.");
 
@@ -500,6 +481,38 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
                           {author.affiliation ? ` · ${author.affiliation}` : ''}
                         </p>
                       </div>
+                      {!author.affiliation?.trim() && (
+                        <form
+                          className={flow.fields}
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const affiliation = String(
+                              new FormData(event.currentTarget).get('affiliation') ?? '',
+                            ).trim();
+                            if (!affiliation) return setAuthorProblem('Enter an affiliation.');
+                            void withAuthors(async (current) => {
+                              expectStatus(
+                                await api.submission.updateAuthorship({
+                                  params: { ...params(current.id), authorshipId: author.id },
+                                  body: { affiliation },
+                                }),
+                                200,
+                                'Could not save the affiliation.',
+                              );
+                            }, 'Could not save the affiliation.');
+                          }}
+                        >
+                          <TextField
+                            name="affiliation"
+                            label={`Affiliation for ${author.fullName}`}
+                            required
+                            maxLength={500}
+                          />
+                          <Button type="submit" disabled={authorBusy}>
+                            Save affiliation
+                          </Button>
+                        </form>
+                      )}
                       {author.isCorresponding ? (
                         <Badge tone="attention">Corresponding author</Badge>
                       ) : (
@@ -557,7 +570,9 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
                       onChange={(event) => setCoEmail(event.target.value)}
                     />
                     <TextField
-                      label="Affiliation (optional)"
+                      label="Affiliation"
+                      required
+                      maxLength={500}
                       value={coAffiliation}
                       onChange={(event) => setCoAffiliation(event.target.value)}
                     />
@@ -632,7 +647,9 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               {
                 label: 'Authors',
                 target: 'paper-authors',
-                done: authors.some((author) => author.isCorresponding),
+                done:
+                  authors.some((author) => author.isCorresponding) &&
+                  authors.every((author) => author.affiliation?.trim()),
               },
               {
                 label: 'Manuscript PDF',

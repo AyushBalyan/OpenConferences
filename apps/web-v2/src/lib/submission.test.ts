@@ -47,13 +47,25 @@ describe('missingForSubmit', () => {
   const full = {
     title: 'A title',
     abstract: 'An abstract',
-    authors: [{ isCorresponding: true }],
+    authors: [{ affiliation: 'Delta University', isCorresponding: true }],
     pdf: ready,
   };
 
   it('is empty when everything is there', () => {
     expect(missingForSubmit(full)).toEqual([]);
   });
+
+  it.each([true, false])(
+    'requires affiliation for corresponding and other authors (%s)',
+    (isCorresponding) => {
+      expect(
+        missingForSubmit({
+          ...full,
+          authors: [...full.authors, { isCorresponding, affiliation: ' ' }],
+        }),
+      ).toContain('Add an affiliation for every author');
+    },
+  );
 
   it('lists each missing thing in words', () => {
     expect(
@@ -65,7 +77,7 @@ describe('missingForSubmit', () => {
     expect(
       missingForSubmit({
         ...full,
-        authors: [{ isCorresponding: false }],
+        authors: [{ affiliation: 'Delta University', isCorresponding: false }],
         pdf: { kind: 'checking', filename: 'a.pdf' },
       }),
     ).toEqual(['Choose a corresponding author', 'Wait for the PDF check to finish']);

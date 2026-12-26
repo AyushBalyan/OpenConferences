@@ -20,6 +20,7 @@ import { useLoad } from '@/lib/use-load';
 import { STATUS } from '@/papers/paper-page';
 import { useConference } from '@/shell/conference-shell';
 import { Glyph } from '@/components/glyph';
+import { AuthorContacts } from '@/papers/author-contacts';
 import flow from '@/flow/flow.module.css';
 import { SummaryCards, ListSearch } from './work-list';
 import work from './work-list.module.css';
@@ -333,16 +334,7 @@ export function Submissions() {
                 </div>
                 <section>
                   <h3>Authors</h3>
-                  {authorsOf(open).map((author) => (
-                    <div className={styles.author} key={author.id}>
-                      <Glyph name="People" />
-                      <span>
-                        {author.fullName}
-                        {author.affiliation ? ', ' + author.affiliation : ''}
-                        {author.isCorresponding ? ' (corresponding)' : ''}
-                      </span>
-                    </div>
-                  ))}
+                  <AuthorContacts authors={authorsOf(open)} />
                 </section>
                 <section>
                   <h3>Abstract</h3>

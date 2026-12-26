@@ -81,12 +81,12 @@ async function createAccount(page: Page, name: string, email: string) {
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Affiliation').fill('Delta University');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
   await page
     .getByLabel('Code', { exact: true })
     .fill(await emailedCode('auth.email_verify', email, started));
-  await page.getByRole('button', { name: 'Confirm' }).click();
 }
 
 test.beforeAll(async ({ browser }) => {

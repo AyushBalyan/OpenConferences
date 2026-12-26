@@ -419,3 +419,18 @@
     margin-left: 0;
   }
 }
+
+.contact {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.contact a {
+  justify-self: start;
+  max-width: 100%;
+  color: var(--action-text);
+  font-size: var(--text-sm);
+  text-underline-offset: 3px;
+}

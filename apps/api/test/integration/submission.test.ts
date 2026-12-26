@@ -57,6 +57,10 @@ describe('Paper submission integration', () => {
     });
 
     authorUserId = author.userId;
+    await prisma.user.update({
+      where: { id: authorUserId },
+      data: { affiliation: 'Delta University' },
+    });
     authorCookie = author.cookie;
     outsiderCookie = outsider.cookie;
     organizerCookie = organizer.cookie;
@@ -168,6 +172,7 @@ describe('Paper submission integration', () => {
     expect(res.status).toBe(201);
     expect(res.body.status).toBe('DRAFT');
     expect(res.body.authorships?.length).toBeGreaterThan(0);
+    expect(res.body.authorships[0].affiliation).toBe('Delta University');
   });
 
   it('creates a draft paper without trackId by using the conference default track', async () => {

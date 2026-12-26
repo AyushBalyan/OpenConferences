@@ -33,7 +33,7 @@ export function pdfState(paper: Paper | null): PdfState {
 export function missingForSubmit(input: {
   title: string;
   abstract: string;
-  authors: ReadonlyArray<Pick<Authorship, 'isCorresponding'>>;
+  authors: ReadonlyArray<Pick<Authorship, 'isCorresponding' | 'affiliation'>>;
   pdf: PdfState;
 }): string[] {
   const missing: string[] = [];
@@ -42,6 +42,8 @@ export function missingForSubmit(input: {
   if (input.authors.length === 0) missing.push('Add at least one author');
   else if (!input.authors.some((author) => author.isCorresponding))
     missing.push('Choose a corresponding author');
+  if (input.authors.some((a) => !a.affiliation?.trim()))
+    missing.push('Add an affiliation for every author');
   if (input.pdf.kind === 'none') missing.push('Add your PDF');
   if (input.pdf.kind === 'checking') missing.push('Wait for the PDF check to finish');
   if (input.pdf.kind === 'refused') missing.push('Upload a different PDF');

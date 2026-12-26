@@ -10,18 +10,17 @@ export function stamp(): string {
 export async function createAccount(
   page: Page,
   person: { name: string; email: string; password: string },
-  confirm = 'Confirm',
 ) {
   const started = new Date(Date.now() - 2000);
   await page.getByLabel('Your name').fill(person.name);
   await page.getByLabel('Email').fill(person.email);
   await page.getByLabel('Password').fill(person.password);
+  await page.getByLabel('Affiliation').fill('Delta University');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
   await page
     .getByLabel('Code', { exact: true })
     .fill(await emailedCode('auth.email_verify', person.email, started));
-  await page.getByRole('button', { name: confirm }).click();
 }
 
 /** Signs in someone whose role needs the emailed code, and lands on Home. */

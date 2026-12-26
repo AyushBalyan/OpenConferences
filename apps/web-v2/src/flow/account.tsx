@@ -12,10 +12,6 @@ import { Glyph } from '@/components/glyph';
 import ui from './account-entry.module.css';
 import flow from './flow.module.css';
 
-/** Where a new author's affiliation waits until their first paper is created. */
-export const affiliationKey = (email: string) =>
-  `oc:submit:affiliation:${email.trim().toLowerCase()}`;
-
 function useSubmitToken(): string | null {
   const value = useSearchParams().get('submit');
   return isSubmitToken(value) ? value : null;
@@ -114,7 +110,9 @@ function CodeInput({ code, onChange }: { code: string; onChange: (code: string) 
 export function CreateAccount() {
   const token = useSubmitToken();
   const proceed = useContinue(token);
-  const [step, setStep] = useState<'details' | 'code'>('details');
+  const [step, setStep] = useState<'details' | 'code' | 'verified' | 'recover' | 'retry'>(
+    'details',
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [affiliation, setAffiliation] = useState('');
@@ -126,6 +124,8 @@ export function CreateAccount() {
   const [resending, setResending] = useState(false);
   const query = useCarried(token);
 
+  const signup = useRef<{ email: string; password: string } | null>(null);
+  const verifying = useRef(false);
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -134,54 +134,73 @@ export function CreateAccount() {
       setProblem('Enter your name.');
       return;
     }
+    if (!affiliation.trim()) {
+      setProblem('Enter your affiliation.');
+      return;
+    }
     if (password.length < 8) {
       setProblem('Choose a password of at least 8 characters.');
       return;
     }
     setBusy(true);
-    const { error } = await authClient.signUp.email({
-      name: name.trim(),
-      email: email.trim(),
-      password,
-    });
-    setBusy(false);
-    if (error) {
-      setProblem(authProblem(error, "We couldn't create the account. Check the details."));
-      return;
+    const credentials = { email: email.trim(), password };
+    const details = { ...credentials, name: name.trim(), affiliation: affiliation.trim() };
+    try {
+      const { error } = await authClient.signUp.email(details);
+      if (error) {
+        setProblem(authProblem(error, "We couldn't create the account. Check the details."));
+        return;
+      }
+      signup.current = credentials;
+      setEmail(credentials.email);
+      setPassword('');
+      setStep('code');
+    } catch {
+      setProblem("We couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    if (affiliation.trim())
-      window.sessionStorage.setItem(affiliationKey(email), affiliation.trim());
-    setStep('code');
   };
 
-  const confirm = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
+  const advance = async () => {
+    setStep('verified');
+    const failed = await proceed();
+    if (failed) {
+      setProblem(failed);
+      setStep('retry');
+    }
+  };
+
+  const confirm = async (otp: string) => {
+    const credentials = signup.current;
+    if (!credentials || verifying.current || resending || otp.length !== 6) return;
+    verifying.current = true;
     setProblem(null);
     setNotice(null);
     setBusy(true);
-    const verified = await authClient.emailOtp.verifyEmail({
-      email: email.trim(),
-      otp: code.replace(/\D/g, ''),
-    });
-    if (verified.error) {
+    try {
+      const verified = await authClient.emailOtp.verifyEmail({ email: credentials.email, otp });
+      if (verified.error) {
+        setProblem(authProblem(verified.error, 'Check the code or request a new one.'));
+        setCode('');
+        return;
+      }
+      signup.current = null;
+      setStep('verified');
+      // Keep the normal password, lockout and second-factor checks in place.
+      const { data, error } = await authClient.signIn.email(credentials);
+      if (error || !data || ('twoFactorRedirect' in data && data.twoFactorRedirect)) {
+        setStep('recover');
+        return;
+      }
+      await advance();
+    } catch {
+      if (!signup.current) setStep('recover');
+      else setProblem("We couldn't check the code. Try again or sign in if already confirmed.");
+    } finally {
       setBusy(false);
-      setProblem(
-        authProblem(verified.error, "That code didn't work. Check it, or send a new one."),
-      );
-      return;
+      verifying.current = false;
     }
-    // The code confirms the address but does not sign in, so sign in with the
-    // password that was just chosen; it never leaves this page's memory.
-    const signedIn = await authClient.signIn.email({ email: email.trim(), password });
-    if (signedIn.error) {
-      setBusy(false);
-      setProblem('Your email is confirmed. Sign in to continue.');
-      return;
-    }
-    const failed = await proceed();
-    setBusy(false);
-    if (failed) setProblem(failed);
   };
 
   const resend = async () => {
@@ -195,13 +214,46 @@ export function CreateAccount() {
         type: 'email-verification',
       });
       if (error) setProblem(authProblem(error, "We couldn't send a new code. Try again shortly."));
-      else setNotice('We sent a new code.');
+      else {
+        setCode('');
+        setNotice('We sent a new code.');
+      }
     } catch {
       setProblem("We couldn't send a new code. Try again shortly.");
     } finally {
       setResending(false);
     }
   };
+
+  if (step === 'verified' || step === 'recover' || step === 'retry') {
+    return (
+      <SectionCard>
+        <h1 className={flow.title}>Email confirmed</h1>
+        <Message tone="good">
+          Your email is verified.{step === 'verified' ? ' Taking you to your workspace…' : ''}
+        </Message>
+        {step === 'recover' && (
+          <>
+            <p className={ui.lead}>
+              We couldn’t sign you in automatically. Sign in with your password to continue. You can
+              reset it on the sign-in page.
+            </p>
+            <ButtonLink kind="main" href={`/account/sign-in${query}`}>
+              Sign in
+            </ButtonLink>
+          </>
+        )}
+        {step === 'retry' && (
+          <>
+            <p className={ui.lead}>{problem}</p>
+            <Button kind="main" onClick={() => void advance()}>
+              Try again
+            </Button>
+          </>
+        )}
+      </SectionCard>
+    );
+  }
 
   if (step === 'code') {
     return (
@@ -213,13 +265,30 @@ export function CreateAccount() {
         <p className={ui.lead}>
           Enter the 6-digit code sent to <strong>{email.trim()}</strong>. It works for 10 minutes.
         </p>
-        <form className={flow.stack} onSubmit={confirm} noValidate>
-          <CodeInput code={code} onChange={setCode} />
+        <form
+          className={flow.stack}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void confirm(code);
+          }}
+          noValidate
+        >
+          <CodeInput
+            code={code}
+            onChange={(value) => {
+              if (busy || resending) return;
+              setCode(value);
+              if (value.length === 6) void confirm(value);
+            }}
+          />
+          <p className={flow.small} role="status">
+            {busy
+              ? 'Checking your code…'
+              : 'We’ll check the code automatically after the sixth digit.'}
+          </p>
           {problem ? <Message tone="danger">{problem}</Message> : null}
           {notice ? <Message tone="good">{notice}</Message> : null}
-          <Button kind="main" type="submit" busy={busy} disabled={resending || code.length !== 6}>
-            {token ? 'Confirm and start my submission' : 'Confirm'}
-          </Button>
+          {problem && <Link href={`/account/sign-in${query}`}>Already confirmed? Sign in</Link>}
         </form>
         <div className={ui.resend}>
           <span>Check your spam folder or</span>
@@ -254,7 +323,9 @@ export function CreateAccount() {
           onChange={(event) => setEmail(event.target.value)}
         />
         <TextField
-          label="Affiliation (optional)"
+          label="Affiliation"
+          required
+          maxLength={500}
           placeholder="University or organisation"
           autoComplete="organization"
           value={affiliation}

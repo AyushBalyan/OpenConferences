@@ -42,7 +42,7 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   // 2. Account details, then the emailed code, on one page.
   await page.getByLabel('Your name').fill('Nora Varga');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Affiliation (optional)').fill('Delta University');
+  await page.getByLabel('Affiliation').fill('Delta University');
   await page.getByLabel('Password').fill(password);
   const started = new Date(Date.now() - 2000);
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -51,7 +51,6 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   await page
     .getByLabel('Code', { exact: true })
     .fill(await emailedCode('auth.email_verify', email, started));
-  await page.getByRole('button', { name: 'Confirm and start my submission' }).click();
 
   // 3. Straight to the form, signed in. The draft is saved as it is typed.
   await expect(page.getByRole('heading', { name: 'Submit a paper' })).toBeVisible();
@@ -77,6 +76,7 @@ test('an author submits a paper from a submit link', async ({ page }) => {
   // A co-author is added and moved to first place.
   await page.getByLabel('Name', { exact: true }).fill('Ade Idowu');
   await page.getByLabel('Email').fill('a.idowu@example.org');
+  await page.getByLabel('Affiliation', { exact: true }).fill('River Institute');
   await page.getByRole('button', { name: 'Add author' }).click();
   await expect(page.getByText('2. Ade Idowu')).toBeVisible();
   await page.getByRole('button', { name: 'Move Ade Idowu up' }).click();
@@ -138,6 +138,9 @@ test('an author submits a paper from a submit link', async ({ page }) => {
     page.getByRole('heading', { name: 'Nothing for you to do right now' }),
   ).toBeVisible();
   await expect(page.getByText('Ade Idowu, Nora Varga')).toBeVisible();
+
+  await expect(page.getByRole('list', { name: 'Author details' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Submission · V1/ })).toBeVisible();
 
   // A submitted paper can no longer be opened in the form.
   const paperUrl = page.url();

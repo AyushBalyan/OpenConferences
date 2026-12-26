@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { expireCookie } from 'better-auth/cookies';
 import { magicLink, twoFactor, emailOTP } from 'better-auth/plugins';
 import type Redis from 'ioredis';
@@ -120,6 +120,9 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
     database: prismaAdapter(prisma, {
       provider: 'postgresql',
     }),
+    user: {
+      additionalFields: { affiliation: { type: 'string', required: false } },
+    },
     secondaryStorage: {
       get: async (key) => readSecondaryStorageValue(key, await deps.redis.get(key)),
       getAndDelete: async (key) => readSecondaryStorageValue(key, await deps.redis.getdel(key)),
@@ -305,6 +308,15 @@ export function createAuthInstance(deps: AuthDependencies): AuthInstance {
       }),
     ],
     hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-up/email') return;
+        const affiliation = ctx.body?.affiliation;
+        if (typeof affiliation !== 'string' || !affiliation.trim() || affiliation.length > 500)
+          throw new APIError('BAD_REQUEST', {
+            message: 'Enter your affiliation (up to 500 characters).',
+          });
+        ctx.body.affiliation = affiliation.trim();
+      }),
       after: createAuthMiddleware(async (ctx) => {
         const rememberMe =
           ctx.body && typeof ctx.body === 'object' && 'rememberMe' in ctx.body

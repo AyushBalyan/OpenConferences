@@ -160,9 +160,8 @@ export class PapersService {
                   isCorresponding: true,
                   fullName: user.name,
                   email: user.email,
-                  ...(input.correspondingAffiliation
-                    ? { affiliation: input.correspondingAffiliation }
-                    : {}),
+                  affiliation:
+                    input.correspondingAffiliation?.trim() || user.affiliation?.trim() || null,
                 },
               },
             },
@@ -395,6 +394,10 @@ export class PapersService {
 
     if (paper.authorships.length === 0) {
       throw new ConflictException('At least one author is required');
+    }
+
+    if (paper.authorships.some((a) => !a.affiliation?.trim())) {
+      throw new ConflictException('Every author needs an affiliation');
     }
 
     if (!paper.authorships.some((a) => a.isCorresponding)) {

@@ -13,7 +13,6 @@
 .tabs span,
 .view,
 .person,
-.author,
 .keywords {
   display: flex;
   align-items: center;
@@ -69,8 +68,7 @@
   background: var(--action);
   color: var(--on-action);
 }
-.view,
-.author {
+.view {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 11px;
@@ -213,15 +211,6 @@
 .metadata span:nth-child(odd) {
   justify-self: start;
   color: var(--ink-2);
-}
-.author {
-  padding: 10px;
-  margin-bottom: 6px;
-  overflow-wrap: anywhere;
-}
-.author svg {
-  flex: none;
-  color: var(--action-text);
 }
 .prose {
   white-space: pre-line;

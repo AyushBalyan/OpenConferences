@@ -28,12 +28,12 @@ async function createAccount(page: Page, name: string, email: string, password: 
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Affiliation').fill('Delta University');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Enter the code we emailed you' })).toBeVisible();
   await page
     .getByLabel('Code', { exact: true })
     .fill(await emailedCode('auth.email_verify', email, started));
-  await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'Your conferences' })).toBeVisible();
 }
 
@@ -243,4 +243,31 @@ test('Privacy and Terms can be read without signing in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Privacy policy', level: 1 })).toBeVisible();
   await page.getByRole('contentinfo').getByRole('link', { name: 'Terms' }).click();
   await expect(page.getByRole('heading', { name: 'Terms of use', level: 1 })).toBeVisible();
+});
+
+test('verified accounts recover without reusing the code', async ({ page }) => {
+  const { email, password } = invented();
+  const started = new Date(Date.now() - 2000);
+  await page.goto('/account/create?next=%2Faccount');
+  await page.getByLabel('Your name').fill('Test Author');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Affiliation').fill('   ');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('Enter your affiliation.')).toBeVisible();
+  await page.getByLabel('Affiliation').fill('River Institute');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
+  await page.route('**/auth/sign-in/email', (route) =>
+    route.fulfill({ status: 401, json: { message: 'Invalid password' } }),
+  );
+  await page
+    .getByLabel('Code', { exact: true })
+    .fill(await emailedCode('auth.email_verify', email, started));
+  await expect(page.getByRole('heading', { name: 'Email confirmed' })).toBeVisible();
+  await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toHaveAttribute(
+    'href',
+    '/account/sign-in?next=%2Faccount',
+  );
 });

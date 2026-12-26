@@ -78,7 +78,7 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   const authorPage = await theirs.newPage();
   await authorPage.goto(new URL(submitLink!).pathname);
   await authorPage.getByRole('link', { name: 'Create an account to submit' }).click();
-  await createAccount(authorPage, author, 'Confirm and start my submission');
+  await createAccount(authorPage, author);
   const paperIds: string[] = [];
   for (const [index, title] of Object.values(titles).entries()) {
     if (index > 0) await authorPage.goto(`/c/${conferenceId}/submit`);
