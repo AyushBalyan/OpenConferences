@@ -1,5 +1,9 @@
 import { it, expect, vi, beforeEach } from 'vitest';
-const fixture = vi.hoisted(() => ({ send: vi.fn(), update: vi.fn().mockResolvedValue({}) }));
+const fixture = vi.hoisted(() => ({
+  query: vi.fn().mockResolvedValue([{ closed: false }]),
+  send: vi.fn(),
+  update: vi.fn().mockResolvedValue({}),
+}));
 vi.mock('./mailer.js', () => ({ createMailerAdapter: () => ({ send: fixture.send }) }));
 vi.mock('@openconferences/config/env', () => ({
   getConfig: () => ({
@@ -10,7 +14,10 @@ vi.mock('@openconferences/config/env', () => ({
 vi.mock('@openconferences/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openconferences/db')>()),
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
-    callback({ notificationLog: { update: fixture.update } }),
+    callback({
+      $queryRaw: fixture.query,
+      notificationLog: { updateMany: fixture.update, update: fixture.update },
+    }),
 }));
 import { sealInvitationMail } from '@openconferences/db';
 import { processNotificationJob } from './notification.js';
@@ -51,4 +58,13 @@ it('continues delivering legacy plaintext queued messages', async () => {
   fixture.send.mockResolvedValue({});
   await processNotificationJob({ ...payload, html, text: undefined });
   expect(fixture.send.mock.calls[0]![0].html).toContain(html);
+});
+
+it('suppresses an invitation queued before conference closure', async () => {
+  fixture.query.mockResolvedValueOnce([{ closed: true }]);
+  await processNotificationJob(payload);
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) }),
+  );
 });

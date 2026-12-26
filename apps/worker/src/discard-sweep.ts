@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import { withTenantContext } from '@openconferences/db';
 import type { DiscardSweepJobPayload } from '@openconferences/schemas';
 
@@ -11,6 +12,7 @@ export async function processDiscardSweepJob(
       where: {
         status: { notIn: ['PAID', 'DISCARDED_NONPAYMENT', 'CANCELLED', 'REFUNDED'] },
         ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+        conference: operational,
       },
     }),
   );

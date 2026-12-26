@@ -1,3 +1,4 @@
+import { adaptivePolling, isOperational } from './activity.js';
 import { INVITATION_BATCH_JOB, withTenantContext } from '@openconferences/db';
 import { processInvitationBatchJob, sweepInvitationLifecycle } from './invitation-batches.js';
 import { recoverStudentScans } from './student-scan-recovery.js';
@@ -209,254 +210,286 @@ async function startWorker(): Promise<void> {
     await startupStep(`create-queue:${queue}`, () => boss!.createQueue(queue));
   }
 
-  await startupStep(`subscribe:${INVITATION_BATCH_JOB}`, () =>
-    boss!.work(INVITATION_BATCH_JOB, { includeMetadata: true }, async (jobs) => {
-      for (const job of jobs) {
-        const batchId =
-          job.data && typeof job.data === 'object' && 'batchId' in job.data
-            ? job.data.batchId
-            : undefined;
-        if (batchId === undefined) {
-          await sweepInvitationLifecycle();
-          continue;
+  const subscribe = adaptivePolling((id) => boss!.offWork({ id }));
+  const slow = { pollingIntervalSeconds: 60 };
+  let mode: boolean | undefined;
+  const configure = async (idle: boolean) => {
+    await subscribe(INVITATION_BATCH_JOB, idle, () =>
+      boss!.work(
+        INVITATION_BATCH_JOB,
+        { includeMetadata: true, pollingIntervalSeconds: idle ? 60 : 10 },
+        async (jobs) => {
+          for (const job of jobs) {
+            const batchId =
+              job.data && typeof job.data === 'object' && 'batchId' in job.data
+                ? job.data.batchId
+                : undefined;
+            if (batchId === undefined) {
+              await sweepInvitationLifecycle();
+              continue;
+            }
+            if (typeof batchId !== 'string' || !/^[0-9a-f-]{36}$/i.test(batchId))
+              throw new Error('Invalid invitation batch job');
+            try {
+              await processInvitationBatchJob(batchId);
+            } catch {
+              if (job.retryCount >= job.retryLimit)
+                await withTenantContext({}, (tx) =>
+                  tx.reviewerInvitationBatch.updateMany({
+                    where: { id: batchId, status: { in: ['QUEUED', 'RUNNING'] } },
+                    data: { status: 'FAILED' },
+                  }),
+                );
+              logger.error({ jobId: job.id, batchId }, 'Invitation batch processing failed');
+              throw new Error('Invitation batch processing failed');
+            }
+          }
+        },
+      ),
+    );
+
+    await subscribe(INTEGRATION_ACCESS_RETENTION_JOB_NAME, idle, () =>
+      boss!.work(
+        INTEGRATION_ACCESS_RETENTION_JOB_NAME,
+        idle ? slow : maintenancePolling,
+        async (jobs) => {
+          const jobIds = jobs.map((job) => job.id);
+          logger.info({ jobIds }, 'Integration access retention started');
+          try {
+            const removed = await pruneIntegrationAccessLogs();
+            logger.info({ jobIds, removed }, 'Integration access retention completed');
+          } catch (err) {
+            logger.error({ jobIds, err }, 'Integration access retention failed');
+            throw err;
+          }
+        },
+      ),
+    );
+
+    await subscribe(REVIEWER_DIGEST_JOB_NAME, idle, () =>
+      boss!.work(
+        REVIEWER_DIGEST_JOB_NAME,
+        { includeMetadata: true, pollingIntervalSeconds: idle ? 60 : 10 },
+        async (jobs) => {
+          for (const job of jobs) {
+            const payload = reviewerDigestJobSchema.parse(job.data);
+            try {
+              await processReviewerDigestJob(boss!, payload);
+            } catch (err) {
+              await recordDigestFailure(payload, err, job.retryCount >= job.retryLimit);
+              throw err;
+            }
+          }
+        },
+      ),
+    );
+
+    await subscribe(NOOP_JOB_NAME, idle, () =>
+      boss!.work(NOOP_JOB_NAME, idle ? slow : maintenancePolling, async (jobs) => {
+        for (const job of jobs) {
+          logger.info({ jobId: job.id, name: job.name }, 'Processed noop job');
         }
-        if (typeof batchId !== 'string' || !/^[0-9a-f-]{36}$/i.test(batchId))
-          throw new Error('Invalid invitation batch job');
-        try {
-          await processInvitationBatchJob(batchId);
-        } catch {
-          if (job.retryCount >= job.retryLimit)
-            await withTenantContext({}, (tx) =>
-              tx.reviewerInvitationBatch.updateMany({
-                where: { id: batchId, status: { in: ['QUEUED', 'RUNNING'] } },
-                data: { status: 'FAILED' },
-              }),
+      }),
+    );
+
+    await subscribe(EMAIL_SEND_JOB_NAME, idle, () =>
+      boss!.work(EMAIL_SEND_JOB_NAME, idle ? slow : {}, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = emailJobPayloadSchema.safeParse(job.data);
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid email job payload');
+            continue;
+          }
+
+          // Dev log adapter — production uses Zepto in Phase 9
+          logger.info(
+            {
+              jobId: job.id,
+              to: parsed.data.to,
+              subject: parsed.data.subject,
+              replyTo: parsed.data.replyTo,
+              tags: parsed.data.tags,
+            },
+            'Email sent (dev log adapter)',
+          );
+        }
+      }),
+    );
+
+    await subscribe(NOTIFICATION_SEND_JOB_NAME, false, () =>
+      boss!.work(NOTIFICATION_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = notificationJobPayloadSchema.safeParse(job.data);
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid notification job payload');
+            continue;
+          }
+
+          try {
+            await processNotificationJob(parsed.data);
+            logger.info(
+              { jobId: job.id, logId: parsed.data.logId, to: parsed.data.to },
+              'Notification processed',
             );
-          logger.error({ jobId: job.id, batchId }, 'Invitation batch processing failed');
-          throw new Error('Invitation batch processing failed');
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Notification job failed');
+            throw err;
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
 
-  await startupStep(`subscribe:${INTEGRATION_ACCESS_RETENTION_JOB_NAME}`, () =>
-    boss!.work(INTEGRATION_ACCESS_RETENTION_JOB_NAME, maintenancePolling, async (jobs) => {
-      const jobIds = jobs.map((job) => job.id);
-      logger.info({ jobIds }, 'Integration access retention started');
-      try {
-        const removed = await pruneIntegrationAccessLogs();
-        logger.info({ jobIds, removed }, 'Integration access retention completed');
-      } catch (err) {
-        logger.error({ jobIds, err }, 'Integration access retention failed');
-        throw err;
-      }
-    }),
-  );
+    await subscribe(REMINDER_SWEEP_JOB_NAME, idle, () =>
+      boss!.work(REMINDER_SWEEP_JOB_NAME, idle ? slow : maintenancePolling, async (jobs) => {
+        for (const job of jobs) {
+          logger.info({ jobId: job.id }, 'Reminder sweep started');
+          const parsed = reminderSweepJobPayloadSchema.safeParse(job.data ?? {});
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid reminder sweep payload');
+            continue;
+          }
 
-  await startupStep(`subscribe:${REVIEWER_DIGEST_JOB_NAME}`, () =>
-    boss!.work(REVIEWER_DIGEST_JOB_NAME, { includeMetadata: true }, async (jobs) => {
-      for (const job of jobs) {
-        const payload = reviewerDigestJobSchema.parse(job.data);
-        try {
-          await processReviewerDigestJob(boss!, payload);
-        } catch (err) {
-          await recordDigestFailure(payload, err, job.retryCount >= job.retryLimit);
-          throw err;
+          try {
+            if (!(await isOperational(parsed.data.conferenceId))) continue;
+            const result = await processReminderSweepJob(boss!, parsed.data);
+            logger.info({ jobId: job.id, ...result }, 'Reminder sweep completed');
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Reminder sweep job failed');
+            throw err;
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
 
-  await startupStep(`subscribe:${NOOP_JOB_NAME}`, () =>
-    boss!.work(NOOP_JOB_NAME, maintenancePolling, async (jobs) => {
-      for (const job of jobs) {
-        logger.info({ jobId: job.id, name: job.name }, 'Processed noop job');
-      }
-    }),
-  );
+    await subscribe(FILE_SCAN_JOB_NAME, idle, () =>
+      boss!.work(FILE_SCAN_JOB_NAME, idle ? slow : {}, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = fileScanJobPayloadSchema.safeParse(job.data);
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid file scan job payload');
+            continue;
+          }
 
-  await startupStep(`subscribe:${EMAIL_SEND_JOB_NAME}`, () =>
-    boss!.work(EMAIL_SEND_JOB_NAME, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = emailJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid email job payload');
-          continue;
+          try {
+            await processFileScanJob(parsed.data, boss!);
+            logger.info(
+              { jobId: job.id, fileAssetId: parsed.data.fileAssetId },
+              'File scan completed',
+            );
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'File scan job failed');
+            throw err;
+          }
         }
+      }),
+    );
 
-        // Dev log adapter — production uses Zepto in Phase 9
-        logger.info(
-          {
-            jobId: job.id,
-            to: parsed.data.to,
-            subject: parsed.data.subject,
-            replyTo: parsed.data.replyTo,
-            tags: parsed.data.tags,
-          },
-          'Email sent (dev log adapter)',
-        );
-      }
-    }),
-  );
+    await subscribe(INVOICE_GENERATE_JOB_NAME, idle, () =>
+      boss!.work(INVOICE_GENERATE_JOB_NAME, idle ? slow : invoicePolling, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = invoiceGenerateJobPayloadSchema.safeParse(job.data);
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid invoice job payload');
+            continue;
+          }
 
-  await startupStep(`subscribe:${NOTIFICATION_SEND_JOB_NAME}`, () =>
-    boss!.work(NOTIFICATION_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = notificationJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid notification job payload');
-          continue;
+          try {
+            await processInvoiceJob(parsed.data);
+            logger.info({ jobId: job.id, paymentId: parsed.data.paymentId }, 'Invoice generated');
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Invoice job failed');
+            throw err;
+          }
         }
+      }),
+    );
 
-        try {
-          await processNotificationJob(parsed.data);
-          logger.info(
-            { jobId: job.id, logId: parsed.data.logId, to: parsed.data.to },
-            'Notification sent',
-          );
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Notification job failed');
-          throw err;
+    await subscribe(DISCARD_SWEEP_JOB_NAME, idle, () =>
+      boss!.work(DISCARD_SWEEP_JOB_NAME, idle ? slow : maintenancePolling, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = discardSweepJobPayloadSchema.safeParse(job.data ?? {});
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid discard sweep payload');
+            continue;
+          }
+
+          try {
+            const result = await processDiscardSweepJob(parsed.data);
+            logger.info({ jobId: job.id, ...result }, 'Discard sweep completed');
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Discard sweep job failed');
+            throw err;
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
 
-  await startupStep(`subscribe:${REMINDER_SWEEP_JOB_NAME}`, () =>
-    boss!.work(REMINDER_SWEEP_JOB_NAME, maintenancePolling, async (jobs) => {
-      for (const job of jobs) {
-        logger.info({ jobId: job.id }, 'Reminder sweep started');
-        const parsed = reminderSweepJobPayloadSchema.safeParse(job.data ?? {});
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid reminder sweep payload');
-          continue;
+    await subscribe(PAYMENT_RECONCILE_JOB_NAME, idle, () =>
+      boss!.work(PAYMENT_RECONCILE_JOB_NAME, idle ? slow : maintenancePolling, async (jobs) => {
+        for (const job of jobs) {
+          logger.info({ jobId: job.id }, 'Payment reconcile started');
+          const parsed = paymentReconcileJobPayloadSchema.safeParse(job.data ?? {});
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid payment reconcile payload');
+            continue;
+          }
+
+          try {
+            const result = await processPaymentReconcileJob(parsed.data);
+            logger.info({ jobId: job.id, ...result }, 'Payment reconcile completed');
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Payment reconcile job failed');
+            throw err;
+          }
         }
+      }),
+    );
 
-        try {
-          const result = await processReminderSweepJob(boss!, parsed.data);
-          logger.info({ jobId: job.id, ...result }, 'Reminder sweep completed');
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Reminder sweep job failed');
-          throw err;
+    await subscribe(OUTREACH_SEND_JOB_NAME, idle, () =>
+      boss!.work(OUTREACH_SEND_JOB_NAME, idle ? slow : deliveryPolling, async (jobs) => {
+        for (const job of jobs) {
+          const parsed = outreachSendJobPayloadSchema.safeParse(job.data);
+          if (!parsed.success) {
+            logger.error({ jobId: job.id, err: parsed.error }, 'Invalid outreach send payload');
+            continue;
+          }
+
+          try {
+            await processOutreachCampaignJob(parsed.data);
+            logger.info(
+              { jobId: job.id, campaignId: parsed.data.campaignId },
+              'Outreach campaign send completed',
+            );
+          } catch (err) {
+            logger.error({ jobId: job.id, err }, 'Outreach campaign send failed');
+            throw err;
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
 
-  await startupStep(`subscribe:${FILE_SCAN_JOB_NAME}`, () =>
-    boss!.work(FILE_SCAN_JOB_NAME, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = fileScanJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid file scan job payload');
-          continue;
-        }
+    await subscribe(STUDENT_SCAN_RECOVERY_JOB_NAME, idle, () =>
+      boss!.work(STUDENT_SCAN_RECOVERY_JOB_NAME, idle ? slow : maintenancePolling, async () => {
+        const queued = await recoverStudentScans(boss!);
+        logger.info({ queued }, 'Student document scan recovery completed');
+      }),
+    );
 
-        try {
-          await processFileScanJob(parsed.data, boss!);
-          logger.info(
-            { jobId: job.id, fileAssetId: parsed.data.fileAssetId },
-            'File scan completed',
-          );
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'File scan job failed');
-          throw err;
-        }
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${INVOICE_GENERATE_JOB_NAME}`, () =>
-    boss!.work(INVOICE_GENERATE_JOB_NAME, invoicePolling, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = invoiceGenerateJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid invoice job payload');
-          continue;
-        }
-
-        try {
-          await processInvoiceJob(parsed.data);
-          logger.info({ jobId: job.id, paymentId: parsed.data.paymentId }, 'Invoice generated');
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Invoice job failed');
-          throw err;
-        }
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${DISCARD_SWEEP_JOB_NAME}`, () =>
-    boss!.work(DISCARD_SWEEP_JOB_NAME, maintenancePolling, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = discardSweepJobPayloadSchema.safeParse(job.data ?? {});
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid discard sweep payload');
-          continue;
-        }
-
-        try {
-          const result = await processDiscardSweepJob(parsed.data);
-          logger.info({ jobId: job.id, ...result }, 'Discard sweep completed');
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Discard sweep job failed');
-          throw err;
-        }
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${PAYMENT_RECONCILE_JOB_NAME}`, () =>
-    boss!.work(PAYMENT_RECONCILE_JOB_NAME, maintenancePolling, async (jobs) => {
-      for (const job of jobs) {
-        logger.info({ jobId: job.id }, 'Payment reconcile started');
-        const parsed = paymentReconcileJobPayloadSchema.safeParse(job.data ?? {});
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid payment reconcile payload');
-          continue;
-        }
-
-        try {
-          const result = await processPaymentReconcileJob(parsed.data);
-          logger.info({ jobId: job.id, ...result }, 'Payment reconcile completed');
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Payment reconcile job failed');
-          throw err;
-        }
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${OUTREACH_SEND_JOB_NAME}`, () =>
-    boss!.work(OUTREACH_SEND_JOB_NAME, deliveryPolling, async (jobs) => {
-      for (const job of jobs) {
-        const parsed = outreachSendJobPayloadSchema.safeParse(job.data);
-        if (!parsed.success) {
-          logger.error({ jobId: job.id, err: parsed.error }, 'Invalid outreach send payload');
-          continue;
-        }
-
-        try {
-          await processOutreachCampaignJob(parsed.data);
-          logger.info(
-            { jobId: job.id, campaignId: parsed.data.campaignId },
-            'Outreach campaign send completed',
-          );
-        } catch (err) {
-          logger.error({ jobId: job.id, err }, 'Outreach campaign send failed');
-          throw err;
-        }
-      }
-    }),
-  );
-
-  await startupStep(`subscribe:${STUDENT_SCAN_RECOVERY_JOB_NAME}`, () =>
-    boss!.work(STUDENT_SCAN_RECOVERY_JOB_NAME, maintenancePolling, async () => {
-      const queued = await recoverStudentScans(boss!);
-      logger.info({ queued }, 'Student document scan recovery completed');
-    }),
-  );
-
+    if (mode !== idle) logger.info({ idle }, 'Conference polling mode');
+    mode = idle;
+  };
+  await configure(!(await isOperational()));
+  const refresh = async () => {
+    if (isShuttingDown) return;
+    try {
+      const idle = !(await isOperational());
+      if (!isShuttingDown) await configure(idle);
+    } catch (err) {
+      logger.error({ err }, 'Could not refresh polling mode');
+    }
+    if (!isShuttingDown) setTimeout(() => void refresh(), 60000).unref();
+  };
+  setTimeout(() => void refresh(), 60000).unref();
   for (const schedule of WORKER_SCHEDULES) {
     await startupStep(`schedule:${schedule.name}`, () =>
       boss!.schedule(schedule.name, schedule.cron, {}, { singletonKey: schedule.singletonKey }),

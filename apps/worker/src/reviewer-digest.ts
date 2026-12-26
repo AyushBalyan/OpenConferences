@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import {
   generateId,
@@ -43,6 +44,13 @@ export async function processReviewerDigestJob(
           },
         });
       };
+      if (
+        !(await tx.conference.findFirst({
+          where: { ...operational, id: digest.conferenceId },
+          select: { id: true },
+        }))
+      )
+        return cancel('CANCELLED', 'Conference closed');
       let current;
       try {
         current = await validateDigestTargets(

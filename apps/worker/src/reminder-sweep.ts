@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import {
@@ -123,6 +124,7 @@ export async function processReminderSweepJob(
             round: { reviewsReleasedAt: null, decisions: { none: {} } },
             OR: [{ review: { is: null } }, { review: { submittedAt: null } }],
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
           },
           include: {
             reviewer: { select: { email: true, name: true } },
@@ -173,6 +175,7 @@ export async function processReminderSweepJob(
           where: {
             status: { in: ['DECISION_MADE', 'CAMERA_READY'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
           },
           include: {
             authorships: true,
@@ -214,6 +217,7 @@ export async function processReminderSweepJob(
             // Only registrations that still owe money; a paid student awaiting approval does not.
             status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
             deadlineAt: { lte: inThreeDays, gte: now },
           },
           include: {
@@ -251,7 +255,8 @@ export async function processReminderSweepJob(
     if (kind === 'registration.early_bird_ending') {
       const conferences = await withTenantContext({}, async (tx) =>
         tx.conference.findMany({
-          where: payload.conferenceId ? { id: payload.conferenceId } : {},
+          where: { ...operational, ...(payload.conferenceId ? { id: payload.conferenceId } : {}) },
+          select: { id: true, feeSchedule: true },
         }),
       );
 
@@ -329,6 +334,7 @@ export async function processReminderSweepJob(
             createdAt: { lte: cutoff },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
             conference: {
+              deletedAt: null,
               status: 'CFP_OPEN',
               OR: [{ cfpClosesAt: null }, { cfpClosesAt: { gt: now } }],
             },
