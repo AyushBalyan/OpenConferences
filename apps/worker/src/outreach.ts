@@ -1,3 +1,4 @@
+import { isOperational } from './activity.js';
 import { getConfig } from '@openconferences/config/env';
 import {
   rollupOutreachCampaignCounts,
@@ -100,6 +101,15 @@ export async function processOutreachCampaignJob(
   let sentThisRun = 0;
 
   for (const recipient of recipients) {
+    if (!(await isOperational(campaign.conferenceId))) {
+      await withTenantContext({}, (tx) =>
+        tx.outreachRecipient.updateMany({
+          where: { campaignId: campaign.id, status: { in: ['PENDING', 'QUEUED', 'FAILED'] } },
+          data: { status: 'SKIPPED', error: 'Conference closed' },
+        }),
+      );
+      break;
+    }
     const suppressed = await withTenantContext({}, async (tx) =>
       tx.emailSuppression.findUnique({ where: { email: recipient.email } }),
     );

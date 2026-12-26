@@ -23,8 +23,22 @@ function loadRedesignEnv(filePath) {
   }
 }
 
-if (process.env.SKIP_ENV_FILE !== 'true') {
+if (!process.env.VERCEL && process.env.SKIP_ENV_FILE !== 'true') {
   loadRedesignEnv(path.join(monorepoRoot, '.env.redesign'));
+}
+
+if (process.env.VERCEL) {
+  for (const key of [
+    'NEXT_PUBLIC_API_URL',
+    'NEXT_PUBLIC_WEB_URL',
+    'NEXT_PUBLIC_SUPPORT_EMAIL',
+    'NEXT_PUBLIC_PRODUCT_NAME',
+  ]) {
+    if (!process.env[key]?.trim()) throw new Error('Missing deployment variable ' + key);
+  }
+  for (const key of ['NEXT_PUBLIC_API_URL', 'NEXT_PUBLIC_WEB_URL']) {
+    if (new URL(process.env[key]).protocol !== 'https:') throw new Error(key + ' requires HTTPS');
+  }
 }
 
 /** @type {import('next').NextConfig} */
@@ -34,16 +48,22 @@ const nextConfig = {
   // link's token, is passed on.
   async redirects() {
     return [
+      ...Object.entries({
+        '/sign-up': '/account/create',
+        '/forgot-password': '/account/forgot-password',
+        '/me/dashboard': '/',
+        '/dashboard': '/',
+        '/dashboard/conferences/:id/submissions/:paper': '/c/:id/papers/:paper',
+        '/dashboard/conferences/:id/reviews/my-assignments': '/c/:id/my-reviews',
+        '/dashboard/conferences/:id/reviews/assignments/:assignment':
+          '/c/:id/my-reviews/:assignment',
+        '/dashboard/conferences/:id/reviews/reviewers': '/c/:id/reviews',
+        '/dashboard/conferences/:id/submissions': '/c/:id/submissions',
+        '/dashboard/conferences/:id': '/c/:id',
+      }).map(([source, destination]) => ({ source, destination, permanent: false })),
       { source: '/reset-password', destination: '/account/reset-password', permanent: false },
       // An emailed reviewer invitation, with its sign-in link.
       { source: '/join/reviewer', destination: '/invitation', permanent: false },
-      // An invitation link shared by hand or made through the bot API.
-      {
-        source: '/sign-in',
-        has: [{ type: 'query', key: 'reviewerInvite', value: '(?<invitation>.+)' }],
-        destination: '/invitation?invitationToken=:invitation',
-        permanent: false,
-      },
       // The decline link. Its token is after the "#", which the browser carries over.
       { source: '/reviewer-invite/decline', destination: '/invitation/decline', permanent: false },
     ];

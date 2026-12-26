@@ -21,6 +21,7 @@
 
 # Frontend is deployed on Vercel — exclude from API/worker image context
 apps/web
+apps/web-v2
 
 # Tests & e2e (not required to compile production artifacts)
 **/test

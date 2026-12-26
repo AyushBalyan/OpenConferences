@@ -1,5 +1,6 @@
 'use client';
 
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -12,8 +13,43 @@ import { Glyph } from '@/components/glyph';
 import ui from './account-entry.module.css';
 import flow from './flow.module.css';
 
+const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+function useChallenge() {
+  const widget = useRef<TurnstileInstance | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const field = siteKey ? (
+    <Turnstile
+      ref={widget}
+      siteKey={siteKey}
+      options={{ theme: 'auto', size: 'flexible' }}
+      onSuccess={setToken}
+      onExpire={() => setToken(null)}
+      onError={() => setToken(null)}
+    />
+  ) : null;
+  return {
+    field,
+    ready: !siteKey || !!token,
+    token,
+    reset: () => {
+      setToken(null);
+      widget.current?.reset();
+    },
+    fresh: async () => {
+      if (!siteKey) return null;
+      const result = await widget.current?.getResponsePromise(60000);
+      if (!result) throw new Error('Verification timed out');
+      return result;
+    },
+  };
+}
+function verificationHeaders(token: string | null) {
+  return token ? { headers: { 'cf-turnstile-response': token } } : undefined;
+}
+
 function useSubmitToken(): string | null {
-  const value = useSearchParams().get('submit');
+  const search = useSearchParams();
+  const value = search.get('submit') ?? search.get('authorJoin');
   return isSubmitToken(value) ? value : null;
 }
 
@@ -108,6 +144,7 @@ function CodeInput({ code, onChange }: { code: string; onChange: (code: string) 
 }
 
 export function CreateAccount() {
+  const challenge = useChallenge();
   const token = useSubmitToken();
   const proceed = useContinue(token);
   const [step, setStep] = useState<'details' | 'code' | 'verified' | 'recover' | 'retry'>(
@@ -128,7 +165,7 @@ export function CreateAccount() {
   const verifying = useRef(false);
   const create = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !challenge.ready) return;
     setProblem(null);
     if (!name.trim()) {
       setProblem('Enter your name.');
@@ -146,7 +183,10 @@ export function CreateAccount() {
     const credentials = { email: email.trim(), password };
     const details = { ...credentials, name: name.trim(), affiliation: affiliation.trim() };
     try {
-      const { error } = await authClient.signUp.email(details);
+      const { error } = await authClient.signUp.email(
+        details,
+        verificationHeaders(challenge.token),
+      );
       if (error) {
         setProblem(authProblem(error, "We couldn't create the account. Check the details."));
         return;
@@ -158,6 +198,7 @@ export function CreateAccount() {
     } catch {
       setProblem("We couldn't reach the server. Check your connection and try again.");
     } finally {
+      challenge.reset();
       setBusy(false);
     }
   };
@@ -179,6 +220,8 @@ export function CreateAccount() {
     setNotice(null);
     setBusy(true);
     try {
+      // The signup token was consumed. Wait for a new challenge before consuming the OTP.
+      const freshToken = await challenge.fresh();
       const verified = await authClient.emailOtp.verifyEmail({ email: credentials.email, otp });
       if (verified.error) {
         setProblem(authProblem(verified.error, 'Check the code or request a new one.'));
@@ -188,7 +231,10 @@ export function CreateAccount() {
       signup.current = null;
       setStep('verified');
       // Keep the normal password, lockout and second-factor checks in place.
-      const { data, error } = await authClient.signIn.email(credentials);
+      const { data, error } = await authClient.signIn.email(
+        credentials,
+        verificationHeaders(freshToken),
+      );
       if (error || !data || ('twoFactorRedirect' in data && data.twoFactorRedirect)) {
         setStep('recover');
         return;
@@ -196,7 +242,11 @@ export function CreateAccount() {
       await advance();
     } catch {
       if (!signup.current) setStep('recover');
-      else setProblem("We couldn't check the code. Try again or sign in if already confirmed.");
+      else {
+        challenge.reset();
+        setCode('');
+        setProblem("We couldn't check the code. Try again or sign in if already confirmed.");
+      }
     } finally {
       setBusy(false);
       verifying.current = false;
@@ -273,6 +323,7 @@ export function CreateAccount() {
           }}
           noValidate
         >
+          {challenge.field}
           <CodeInput
             code={code}
             onChange={(value) => {
@@ -333,7 +384,8 @@ export function CreateAccount() {
         />
         <PasswordInput create value={password} onChange={setPassword} />
         {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy}>
+        {challenge.field}
+        <Button kind="main" type="submit" disabled={!challenge.ready} busy={busy}>
           Create account <Glyph name="Arrow" />
         </Button>
       </form>
@@ -345,6 +397,7 @@ export function CreateAccount() {
 }
 
 export function SignIn() {
+  const challenge = useChallenge();
   const token = useSubmitToken();
   const proceed = useContinue(token);
   const wasReset = useSearchParams().get('reset') === '1';
@@ -370,18 +423,29 @@ export function SignIn() {
 
   const signIn = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !challenge.ready) return;
     setProblem(null);
     setBusy(true);
-    const { data, error } = await authClient.signIn.email({ email: email.trim(), password });
+    const result = await authClient.signIn
+      .email({ email: email.trim(), password }, verificationHeaders(challenge.token))
+      .catch(() => null);
+    challenge.reset();
+    if (!result) {
+      setBusy(false);
+      setProblem('Check your connection and try again.');
+      return;
+    }
+    const { data, error } = result;
     if (error) {
       setBusy(false);
       setProblem(
-        error.status === 403
-          ? 'Confirm your email first. Create the account again to get a new code.'
-          : error.status === 429
-            ? authProblem(error, '')
-            : 'That email and password do not match.',
+        error.status === 403 && error.code !== 'EMAIL_NOT_VERIFIED'
+          ? 'Verification failed. Complete the security check and try again.'
+          : error.status === 403
+            ? 'Confirm your email first. Create the account again to get a new code.'
+            : error.status === 429
+              ? authProblem(error, '')
+              : 'That email and password do not match.',
       );
       return;
     }
@@ -491,7 +555,8 @@ export function SignIn() {
           Forgot your password?
         </Link>
         {problem ? <Message tone="danger">{problem}</Message> : null}
-        <Button kind="main" type="submit" busy={busy}>
+        {challenge.field}
+        <Button kind="main" type="submit" disabled={!challenge.ready} busy={busy}>
           Sign in <Glyph name="Arrow" />
         </Button>
       </form>

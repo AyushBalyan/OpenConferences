@@ -1,18 +1,10 @@
-# Checks for pull requests into the redesign branch.
-#
-# Lint, typecheck and tests only. Nothing here builds an image, pushes a tag,
-# migrates a shared database or deploys: the redesign never ships from CI.
-# The workflows that release `main` (CI, Build Images, Push Images, Deploy) are
-# separate files, are limited to `main`, and are not changed by the redesign.
-#
-# Every service is a throwaway container on the runner. The database URL is
-# local, which is also the only kind the redesign code accepts.
-
+# Candidate checks use disposable services. Images stay on the runner.
+# Only the separate main release chain may publish or deploy.
 name: Redesign CI
 
 on:
   pull_request:
-    branches: [redesign]
+    branches: [redesign, main]
 
 concurrency:
   group: redesign-ci-${{ github.ref }}
@@ -49,6 +41,15 @@ env:
   MAIL_FROM: noreply@example.com
 
 jobs:
+  image-check:
+    name: Verify ${{ matrix.service }} container without publishing
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [api, worker]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg RELEASE_SHA="$GITHUB_SHA" -f infra/docker/${{ matrix.service }}.Dockerfile .
   checks:
     name: Lint, typecheck and test
     runs-on: ubuntu-latest

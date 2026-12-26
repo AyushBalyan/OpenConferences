@@ -25,8 +25,8 @@ BASELINE=20261123090000_bot_registration_finance_scopes
 # although their names sort after the redesign's own, so at cutover the
 # redesign's migrations are applied on top of them. Add each new one here when
 # `main` is merged into `redesign`.
-ALSO_ON_MAIN=" 20261205090000_rls_checked_once_per_statement 20261205160000_notification_logs_template_index "
-DB=migration_rehearsal
+ALSO_ON_MAIN=" 20261205090000_rls_checked_once_per_statement 20261205160000_notification_logs_template_index 20261226090000_reconcile_invoice_presence 20261226110000_conference_closure "
+DB=migration_rehearsal_$$
 
 if [ -z "${REHEARSAL_SERVER:-}" ]; then
   "$ROOT/infra/redesign/db.sh" start >/dev/null

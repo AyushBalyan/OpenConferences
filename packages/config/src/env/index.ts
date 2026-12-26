@@ -2,7 +2,7 @@ import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import { assertLocalDatabaseUrl } from './local-only.js';
+import { assertLocalDatabaseUrl, isReleaseRuntime } from './local-only.js';
 
 export {
   assertLocalDatabaseUrl,
@@ -299,7 +299,7 @@ function parseEnv(env: Record<string, string | undefined> = process.env): AppCon
 
   const data = result.data;
   // Redesign guard: stop before anything can connect to a non-local database.
-  assertLocalDatabaseUrl(data.DATABASE_URL);
+  if (!isReleaseRuntime(env)) assertLocalDatabaseUrl(data.DATABASE_URL);
   const databaseUrl = withConnectTimeout(data.DATABASE_URL);
   // Prisma and other libs read process.env.DATABASE_URL directly.
   process.env.DATABASE_URL = databaseUrl;

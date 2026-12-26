@@ -580,20 +580,29 @@ export class PaymentsService {
       // Capture is already committed. Invoice upload and mail must not
       // turn the webhook into a 500, or the provider retries a paid order.
       try {
-        await this.queue.enqueueInvoiceGeneration({
-          paymentId: capturedPayment.id,
-          organizationId: capturedPayment.organizationId,
-          conferenceId: capturedPayment.registration.conferenceId,
-          registrationId: capturedPayment.registrationId,
-        });
-
-        if (getConfig().isTest) {
-          await this.invoices.generateInvoice({
+        const [invoice] = await withTenantContext(
+          captureContext,
+          (tx) =>
+            tx.$queryRaw<Array<{ issued: boolean }>>`
+          SELECT billing_internal.invoice_issued(${capturedPayment.id}::uuid) AS issued
+        `,
+        );
+        if (invoice?.issued === false) {
+          await this.queue.enqueueInvoiceGeneration({
             paymentId: capturedPayment.id,
             organizationId: capturedPayment.organizationId,
             conferenceId: capturedPayment.registration.conferenceId,
             registrationId: capturedPayment.registrationId,
           });
+
+          if (getConfig().isTest) {
+            await this.invoices.generateInvoice({
+              paymentId: capturedPayment.id,
+              organizationId: capturedPayment.organizationId,
+              conferenceId: capturedPayment.registration.conferenceId,
+              registrationId: capturedPayment.registrationId,
+            });
+          }
         }
       } catch (err) {
         this.logger.error(
@@ -931,17 +940,25 @@ export class PaymentsService {
         this.logger.error({ err, paymentId: payment.id }, 'Payment reconciliation failed');
       }
     }
-    // Recover committed captures whose invoice/email scheduling failed. Replays are idempotent.
-    const captures = await withTenantContext({}, (tx) =>
-      tx.payment.findMany({
-        where: {
-          status: 'CAPTURED',
-          kind: { not: 'REFUND' },
-          ...(paymentId ? { id: paymentId } : {}),
-        },
-        orderBy: { updatedAt: 'asc' },
-        take: 100,
-      }),
+    // Recover either missing side effect without replaying fully settled payments.
+    const captures = await withTenantContext(
+      {},
+      (tx) =>
+        tx.$queryRaw<Payment[]>`
+        SELECT p.*
+        FROM payments p
+        WHERE p.status = 'CAPTURED' AND p.kind <> 'REFUND'
+          AND (${paymentId ?? null}::uuid IS NULL OR p.id = ${paymentId ?? null}::uuid)
+          AND (
+            NOT billing_internal.invoice_issued(p.id)
+            OR NOT EXISTS (
+              SELECT 1 FROM notification_logs n
+              WHERE n."idempotencyKey" = 'payment-captured-' || p.id
+            )
+          )
+        ORDER BY p."updatedAt" ASC
+        LIMIT 100
+      `,
     );
     for (const payment of captures) {
       try {
@@ -1011,7 +1028,7 @@ export class PaymentsService {
       paperTitle: payment.registration.paper.title,
       amountFormatted,
       transactionId: payment.providerPaymentId ?? payment.id,
-      registrationUrl: `${config.webUrl.replace(/\/$/, '')}/dashboard/conferences/${payment.registration.conferenceId}/submissions/${payment.registration.paperId}?section=registration`,
+      registrationUrl: `${config.webUrl.replace(/\/$/, '')}/c/${payment.registration.conferenceId}/papers/${payment.registration.paperId}?section=registration`,
       paymentId: payment.id,
       idempotencyKey: `payment-captured-${payment.id}`,
     });

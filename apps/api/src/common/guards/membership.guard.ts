@@ -114,6 +114,20 @@ export class MembershipGuard implements CanActivate {
       request.organizationId = conference.organizationId;
       // Services ask for the same row under the same context; they need not read it again.
       rememberConference(user.id, conference);
+      if (
+        ['COMPLETED', 'ARCHIVED'].includes(conference.status) &&
+        !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+      ) {
+        const path = request.path.replace(/\/$/, '');
+        const lifecycle =
+          request.method === 'PATCH' &&
+          path.endsWith('/status') &&
+          conference.status === 'COMPLETED';
+        const settlement =
+          /\/(payment\/verify|refund|student-verifications\/[^/]+\/review|download)$/.test(path);
+        if (!lifecycle && !settlement)
+          throw new ForbiddenException('This conference is closed for changes.');
+      }
     }
 
     const roleGrants = [

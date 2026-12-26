@@ -63,8 +63,8 @@ export class InboxService {
           subject: row.subject,
           eventType: row.kind,
           href: row.paperId
-            ? `/dashboard/conferences/${scope.conferenceId}/submissions/${row.paperId}${row.kind === 'PAPER_REVISED' ? '?section=submission' : row.roundId ? `?section=reviews&round=${row.roundId}` : ''}`
-            : `/dashboard/conferences/${scope.conferenceId}/reviews/reviewers`,
+            ? `/c/${scope.conferenceId}/papers/${row.paperId}${row.kind === 'PAPER_REVISED' ? '?section=submission' : row.roundId ? `?section=reviews&round=${row.roundId}` : ''}`
+            : `/c/${scope.conferenceId}/reviews`,
         }));
       }
       const page = {
@@ -94,7 +94,7 @@ export class InboxService {
         });
         return rows.map((row) => ({
           ...row,
-          href: `/dashboard/conferences/${scope.conferenceId}/submissions/${row.paperId}?section=reviews&round=${row.roundId}`,
+          href: `/c/${scope.conferenceId}/papers/${row.paperId}?section=reviews&round=${row.roundId}`,
         }));
       }
       // Resolve eligible assignments by round as well as paper; another round must not grant access.
@@ -128,7 +128,7 @@ export class InboxService {
       });
       return rows.map((row) => ({
         ...row,
-        href: `/dashboard/conferences/${scope.conferenceId}/reviews/assignments/${assignments.find((assignment) => assignment.paperId === row.paperId && assignment.roundId === row.roundId)!.id}?section=response`,
+        href: `/c/${scope.conferenceId}/my-reviews/${assignments.find((assignment) => assignment.paperId === row.paperId && assignment.roundId === row.roundId)!.id}?section=response`,
       }));
     });
   }

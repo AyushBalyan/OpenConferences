@@ -396,6 +396,12 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }
   };
 
+  if (conference.status === 'COMPLETED' || conference.status === 'ARCHIVED')
+    return (
+      <SectionCard title="Submissions closed">
+        <p className={flow.text}>This conference has ended. You can still view submitted papers.</p>
+      </SectionCard>
+    );
   if (loading) {
     return <Loading label="Opening the submission form" shape="form" count={5} />;
   }
@@ -598,6 +604,17 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
           </SectionCard>
 
           <SectionCard id="paper-pdf" title="3. Your PDF">
+            {/icamcds/i.test(conference.slug + ' ' + conference.name) && (
+              <div className={flow.row}>
+                <span className={flow.small}>Manuscript templates</span>
+                <a download href="/icamcds-2026-latex-template.zip">
+                  LaTeX template
+                </a>
+                <a download href="/icamcds-2026-word-template.zip">
+                  Word template
+                </a>
+              </div>
+            )}
             {upload !== null ? (
               <div className={flow.stack} role="status">
                 <span className={flow.strong}>Uploading… {Math.round(upload * 100)}%</span>

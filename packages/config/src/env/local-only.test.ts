@@ -3,6 +3,7 @@ import { getConfig, resetConfig } from './index.js';
 import {
   assertLocalDatabaseUrl,
   assertLocalDatabaseUrlIfSet,
+  isReleaseRuntime,
   NonLocalDatabaseError,
 } from './local-only.js';
 
@@ -126,4 +127,19 @@ describe('getConfig on the redesign branch', () => {
       }),
     ).toThrow(NonLocalDatabaseError);
   });
+});
+
+it('keeps CLI tools local and requires an isolated production server runtime', () => {
+  const original = process.argv[1];
+  const runtime = { NODE_ENV: 'production', SKIP_ENV_FILE: 'true', OC_RELEASE_PROCESS: 'server' };
+  try {
+    process.argv[1] = '/app/scripts/seed.js';
+    expect(isReleaseRuntime(runtime)).toBe(false);
+    process.argv[1] = '/app/dist/main.js';
+    expect(isReleaseRuntime(runtime)).toBe(true);
+    for (const key of Object.keys(runtime))
+      expect(isReleaseRuntime({ ...runtime, [key]: undefined })).toBe(false);
+  } finally {
+    process.argv[1] = original!;
+  }
 });

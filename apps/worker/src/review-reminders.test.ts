@@ -93,9 +93,7 @@ describe('scheduled review reminders', () => {
         }),
       }),
     );
-    expect(mocks.send.mock.calls[0]?.[1]?.html).toContain(
-      '/dashboard/conferences/conference/reviews/my-assignments',
-    );
+    expect(mocks.send.mock.calls[0]?.[1]?.html).toContain('/c/conference/my-reviews');
     expect(mocks.assignments.mock.calls[0]?.[0]?.where).toMatchObject({
       status: { in: ['ASSIGNED', 'ACCEPTED'] },
       round: { reviewsReleasedAt: null, decisions: { none: {} } },

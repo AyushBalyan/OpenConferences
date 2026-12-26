@@ -51,6 +51,7 @@ export function Dates() {
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
+  const [finish, setFinish] = useState<'COMPLETED' | 'ARCHIVED' | null>(null);
   const [closing, setClosing] = useState(false);
   const [rotating, setRotating] = useState(false);
   // Each card is locked until its pencil is pressed, and locks again on Save or Cancel.
@@ -132,7 +133,7 @@ export function Dates() {
     );
   };
 
-  const moveTo = (status: 'CFP_OPEN' | 'CFP_CLOSED', done: string) =>
+  const moveTo = (status: 'CFP_OPEN' | 'CFP_CLOSED' | 'COMPLETED' | 'ARCHIVED', done: string) =>
     run(
       'status',
       async () => {
@@ -142,6 +143,7 @@ export function Dates() {
           "We couldn't change that. Check the submission dates and try again.",
         );
         setClosing(false);
+        setFinish(null);
         return { tone: 'good', text: done };
       },
       "We couldn't change that. Check the submission dates and try again.",
@@ -188,8 +190,73 @@ export function Dates() {
   };
 
   const status = conference.status;
-  // The new app's own address for the link. The server still returns the old
-  // app's path, which is changed with the other links in step 6.
+  const closed = status === 'ARCHIVED' || status === 'COMPLETED';
+  const archive = finish === 'ARCHIVED';
+  const lifecycle = (
+    <SectionCard title="Conference lifecycle">
+      <div className={flow.stack}>
+        <div className={flow.row}>
+          <Badge tone={closed ? 'neutral' : 'good'}>{STATUS_WORDS[status]}</Badge>
+        </div>
+        <p className={flow.text}>
+          {closed
+            ? 'Records and payment recovery remain available. This conference cannot reopen.'
+            : 'When all work is finished, mark the conference as complete. Archive it when you only need the records.'}
+        </p>
+        {status !== 'ARCHIVED' && (
+          <div className={flow.row}>
+            {!closed && (
+              <Button disabled={!!busy || !!editing} onClick={() => setFinish('COMPLETED')}>
+                Mark as complete
+              </Button>
+            )}
+            <Button
+              kind="second"
+              disabled={!!busy || !!editing}
+              onClick={() => setFinish('ARCHIVED')}
+            >
+              Archive conference
+            </Button>
+          </div>
+        )}
+        {finish && (
+          <Modal
+            open
+            warning
+            kicker="This cannot be undone"
+            title={archive ? 'Archive conference?' : 'Mark conference as complete?'}
+            onClose={() => {
+              if (!busy) setFinish(null);
+            }}
+            actions={
+              <>
+                <Button kind="second" disabled={!!busy} onClick={() => setFinish(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  kind="main"
+                  busy={busy === 'status'}
+                  onClick={() =>
+                    void moveTo(finish, archive ? 'Conference archived.' : 'Conference completed.')
+                  }
+                >
+                  {archive ? 'Archive conference' : 'Mark as complete'}
+                </Button>
+              </>
+            }
+          >
+            <p className={flow.text}>
+              “{conference.name}” cannot reopen. Submissions, reviews, registrations and reminders
+              stop. Pending reviewer invitations are revoked. Records and payment recovery remain
+              available.
+            </p>
+            {note?.tone === 'danger' && <Message tone="danger">{note.text}</Message>}
+          </Modal>
+        )}
+      </div>
+    </SectionCard>
+  );
+  if (closed) return lifecycle;
   const link =
     loaded.data?.link && typeof window !== 'undefined'
       ? `${window.location.origin}/submit/${loaded.data.link.token}`
@@ -378,6 +445,7 @@ export function Dates() {
         </div>
       </LockedSection>
 
+      {lifecycle}
       {closing ? (
         <Modal
           open

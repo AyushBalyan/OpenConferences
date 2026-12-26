@@ -38,6 +38,7 @@ import type {
 import { assertScope } from '../common/scope/assert-scope';
 import { rememberedConference } from '../common/request-context';
 import { AuditService } from '../audit/audit.service';
+import { conferenceRegistrationDeadline } from '../billing/fee-resolver';
 import { LifecycleService } from './lifecycle.service';
 import { mapConference, mapConferenceConfiguration, parseOptionalDate } from './tenancy.mapper';
 import { maxRoleRank } from './role-hierarchy';
@@ -563,6 +564,7 @@ export class ConferenceService {
     }
     if (feeScheduleChanged) data.feeSchedule = feeSchedule as Prisma.InputJsonObject;
 
+    let synced = 0;
     const after = await withTenantContext(context, async (tx) => {
       // The version is part of the condition, so a save that raced this one loses.
       const { count } = await tx.conference.updateMany({
@@ -570,9 +572,23 @@ export class ConferenceService {
         data: { ...data, version: { increment: 1 } },
       });
       if (count === 0) return null;
+      if (data.registrationDueAt !== undefined) {
+        const updated = await tx.conference.findUniqueOrThrow({ where: { id: conferenceId } });
+        synced = await this.syncOpenRegistrationDeadlines(tx, conference, updated);
+      }
       return orderedPhases(await tx.conferencePhase.findMany({ where: { conferenceId } }));
     });
     if (!after) throw new ConflictException(stale);
+    if (synced)
+      await this.audit.log({
+        actorUserId,
+        organizationId: conference.organizationId,
+        conferenceId,
+        action: 'registration.deadlines_synced',
+        entity: 'conference',
+        entityId: conferenceId,
+        diff: { registrations: synced, deadlineAt: data.registrationDueAt },
+      });
 
     await this.audit.log({
       actorUserId,
@@ -608,14 +624,15 @@ export class ConferenceService {
     if (opens && closes && opens >= closes)
       throw new ConflictException('CFP opens must be before CFP closes');
 
+    let syncedRegistrations = 0;
     const updated = await withTenantContext(
       {
         userId: actorUserId,
         organizationId: conference.organizationId,
         conferenceId,
       },
-      async (tx) =>
-        tx.conference.update({
+      async (tx) => {
+        const next = await tx.conference.update({
           where: { id: conferenceId },
           data: {
             ...(input.invitationLifetimeDays !== undefined
@@ -657,8 +674,31 @@ export class ConferenceService {
               : {}),
             version: { increment: 1 },
           },
-        }),
+        });
+        if (input.registrationDueAt !== undefined || input.feeSchedule !== undefined) {
+          syncedRegistrations = await this.syncOpenRegistrationDeadlines(tx, conference, next);
+        }
+        return next;
+      },
     );
+
+    if (syncedRegistrations > 0) {
+      await this.audit.log({
+        actorUserId,
+        organizationId: conference.organizationId,
+        conferenceId,
+        action: 'registration.deadlines_synced',
+        entity: 'conference',
+        entityId: conferenceId,
+        diff: {
+          deadlineAt: conferenceRegistrationDeadline(
+            updated.feeSchedule,
+            updated.registrationDueAt,
+          )?.toISOString(),
+          registrations: syncedRegistrations,
+        },
+      });
+    }
 
     const derivedStatus = this.lifecycle.deriveStatus(updated);
     if (derivedStatus !== updated.status) {
@@ -683,6 +723,33 @@ export class ConferenceService {
     });
 
     return mapConference(updated, toSchemaRoles(userRoles));
+  }
+
+  /**
+   * Registrations copy the conference deadline when they open, so a later change
+   * to it has to be carried onto the ones still waiting for payment. Rows on the
+   * old default move to the new one; rows earlier than the new default (including
+   * ones opened under an even older default) are brought up to it. A per-paper
+   * extension later than the new default is left alone.
+   */
+  private async syncOpenRegistrationDeadlines(
+    tx: Prisma.TransactionClient,
+    before: Conference,
+    after: Conference,
+  ): Promise<number> {
+    const next = conferenceRegistrationDeadline(after.feeSchedule, after.registrationDueAt);
+    if (!next) return 0;
+    const previous = conferenceRegistrationDeadline(before.feeSchedule, before.registrationDueAt);
+    const { count } = await tx.registration.updateMany({
+      where: {
+        conferenceId: after.id,
+        status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
+        deadlineAt: { not: next },
+        OR: [{ deadlineAt: { lt: next } }, ...(previous ? [{ deadlineAt: previous }] : [])],
+      },
+      data: { deadlineAt: next, overdueAt: null, version: { increment: 1 } },
+    });
+    return count;
   }
 
   async transitionStatus(
@@ -1095,7 +1162,7 @@ export class ConferenceService {
 
     return {
       token: conference.authorJoinToken,
-      urlPath: `/join/author?token=${conference.authorJoinToken}`,
+      urlPath: `/submit/${conference.authorJoinToken}`,
     };
   }
 
@@ -1134,7 +1201,7 @@ export class ConferenceService {
 
     return {
       token: newToken,
-      urlPath: `/join/author?token=${newToken}`,
+      urlPath: `/submit/${newToken}`,
     };
   }
 }

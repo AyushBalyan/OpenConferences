@@ -109,7 +109,7 @@ describe('Author submit join link integration', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.token).toBe(authorJoinToken);
-    expect(response.body.urlPath).toBe(`/join/author?token=${authorJoinToken}`);
+    expect(response.body.urlPath).toBe(`/submit/${authorJoinToken}`);
   });
 
   it('RLS hides conference from non-members; SECURITY DEFINER resolver still finds token', async () => {

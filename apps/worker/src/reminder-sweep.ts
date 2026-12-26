@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import {
@@ -125,7 +126,7 @@ export async function processReminderSweepJob(
   const now = new Date();
   const webUrl = getConfig().webUrl.replace(/\/$/, '');
   const registrationUrl = (registration: { conferenceId: string; paperId: string }) =>
-    `${webUrl}/dashboard/conferences/${registration.conferenceId}/submissions/${registration.paperId}?section=registration`;
+    `${webUrl}/c/${registration.conferenceId}/papers/${registration.paperId}?section=registration`;
   // How far ahead of a deadline a reminder goes out is a conference setting.
   // Queries look as far ahead as any conference may ask for; each row is then
   // checked against its own conference's lead time.
@@ -143,6 +144,7 @@ export async function processReminderSweepJob(
             round: { reviewsReleasedAt: null, decisions: { none: {} } },
             OR: [{ review: { is: null } }, { review: { submittedAt: null } }],
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
           },
           include: {
             reviewer: { select: { email: true, name: true } },
@@ -177,7 +179,7 @@ export async function processReminderSweepJob(
             paperTitle: assignment.paper.title,
             dueAt: dueAt.toISOString(),
             conferenceName: assignment.conference.name,
-            reviewUrl: `${webUrl}/dashboard/conferences/${assignment.conferenceId}/reviews/my-assignments`,
+            reviewUrl: `${webUrl}/c/${assignment.conferenceId}/my-reviews`,
           },
           organizationId: assignment.organizationId,
           conferenceId: assignment.conferenceId,
@@ -195,6 +197,7 @@ export async function processReminderSweepJob(
           where: {
             status: { in: ['DECISION_MADE', 'CAMERA_READY'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
           },
           include: {
             authorships: true,
@@ -219,7 +222,7 @@ export async function processReminderSweepJob(
             paperTitle: paper.title,
             deadlineAt: deadlineAt.toISOString(),
             conferenceName: paper.conference.name,
-            paperUrl: `${webUrl}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+            paperUrl: `${webUrl}/c/${paper.conferenceId}/papers/${paper.id}`,
           },
           organizationId: paper.organizationId,
           conferenceId: paper.conferenceId,
@@ -238,6 +241,7 @@ export async function processReminderSweepJob(
             // Only registrations that still owe money; a paid student awaiting approval does not.
             status: { in: ['PENDING', 'ADDITIONAL_PAYMENT_REQUIRED'] },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
+            conference: operational,
             deadlineAt: { lte: horizon, gte: now },
           },
           include: {
@@ -276,7 +280,7 @@ export async function processReminderSweepJob(
     if (kind === 'registration.early_bird_ending') {
       const conferences = await withTenantContext({}, async (tx) =>
         tx.conference.findMany({
-          where: payload.conferenceId ? { id: payload.conferenceId } : {},
+          where: { ...operational, ...(payload.conferenceId ? { id: payload.conferenceId } : {}) },
           include: { phases: conferencePhasesSelect },
         }),
       );
@@ -357,6 +361,7 @@ export async function processReminderSweepJob(
             createdAt: { lte: cutoff },
             ...(payload.conferenceId ? { conferenceId: payload.conferenceId } : {}),
             conference: {
+              deletedAt: null,
               status: 'CFP_OPEN',
               // Submission has not closed: no submission phase that closed by now.
               phases: { none: { kind: 'SUBMISSION', closesAt: { lte: now } } },
@@ -385,7 +390,7 @@ export async function processReminderSweepJob(
             deadlineAt: submissionCloses(paper.conference)
               ? submissionCloses(paper.conference)!.toISOString()
               : 'Not set',
-            draftUrl: `${webUrl}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+            draftUrl: `${webUrl}/c/${paper.conferenceId}/papers/${paper.id}`,
           },
           organizationId: paper.organizationId,
           conferenceId: paper.conferenceId,

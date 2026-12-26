@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import {
   generateId,
@@ -47,11 +48,12 @@ export async function processReviewerDigestJob(
           },
         });
       };
-      const conference = await tx.conference.findUnique({
-        where: { id: digest.conferenceId },
+      const conference = await tx.conference.findFirst({
+        where: { ...operational, id: digest.conferenceId },
         select: { modules: true },
       });
-      if (!isModuleOn(conference?.modules, 'reminderDigests')) {
+      if (!conference) return cancel('CANCELLED', 'Conference closed');
+      if (!isModuleOn(conference.modules, 'reminderDigests')) {
         await cancel('CANCELLED', 'Reminder digests are switched off for this conference');
         return;
       }

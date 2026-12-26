@@ -639,8 +639,8 @@ export class DecisionsService {
               conferenceName,
               authorName: corresponding.fullName,
               submissionNumber: paper.submissionNumber || paper.id,
-              registrationUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}?section=registration`,
-              paperUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${paper.conferenceId}/submissions/${paper.id}`,
+              registrationUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${paper.conferenceId}/papers/${paper.id}?section=registration`,
+              paperUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${paper.conferenceId}/papers/${paper.id}`,
               outcomeLabel,
               rationaleBlock: decision.rationale?.trim()
                 ? `Committee note: ${decision.rationale.trim()}`

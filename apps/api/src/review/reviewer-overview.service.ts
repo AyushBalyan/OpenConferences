@@ -293,7 +293,7 @@ export class ReviewerOverviewService {
       recipient: validated.member.email.trim().toLowerCase(),
       reviewerName: validated.member.name,
       conferenceName: validated.conferenceName,
-      reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/reviews/my-assignments`,
+      reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/my-reviews`,
       items: validated.items,
     };
     const rendered = renderReviewerDigest(template, data, {

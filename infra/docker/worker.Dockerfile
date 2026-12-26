@@ -80,7 +80,7 @@ RUN apk add --no-cache openssl \
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+ENV OC_RELEASE_PROCESS=server SKIP_ENV_FILE=true NODE_ENV=production
 
 COPY --from=builder --chown=worker:worker /app/out/worker ./
 

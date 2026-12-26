@@ -1,3 +1,4 @@
+import { operational } from './activity.js';
 import type PgBoss from 'pg-boss';
 import { getConfig } from '@openconferences/config/env';
 import { generateId, withTenantContext } from '@openconferences/db';
@@ -75,7 +76,7 @@ export async function processDiscardSweepJob(
   const conferences = await withTenantContext({}, (tx) =>
     tx.conference.findMany({
       where: {
-        deletedAt: null,
+        ...operational,
         modules: { has: 'registration' },
         ...(payload.conferenceId ? { id: payload.conferenceId } : {}),
       },
@@ -171,7 +172,7 @@ export async function processDiscardSweepJob(
           context: {
             paperTitle: registration.paper.title,
             conferenceName: conference.name,
-            paperUrl: `${webUrl}/dashboard/conferences/${conference.id}/submissions/${registration.paperId}`,
+            paperUrl: `${webUrl}/c/${conference.id}/papers/${registration.paperId}`,
           },
           organizationId: registration.organizationId,
           conferenceId: registration.conferenceId,

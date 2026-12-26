@@ -120,9 +120,7 @@ describe('author decision release', () => {
         outcomeLabel: 'Accept',
         authorName: 'Mira Sharma',
         submissionNumber: 'TEST-A1',
-        registrationUrl: expect.stringContaining(
-          '/dashboard/conferences/conf/submissions/paper?section=registration',
-        ),
+        registrationUrl: expect.stringContaining('/c/conf/papers/paper?section=registration'),
         to: 'author@example.test',
       }),
       expect.anything(),

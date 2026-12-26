@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import type { conferenceSchema } from '@openconferences/schemas';
-import { EmptyState, ButtonLink, NavMenu, SectionCard, Loading } from '@/components';
+import { Message, EmptyState, ButtonLink, NavMenu, SectionCard, Loading } from '@/components';
 import { brandStyle } from '@/design/brand';
 import { conferenceLook } from '@/design/look';
 import { api, expectStatus } from '@/lib/browser-api';
@@ -263,6 +263,12 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
                 </>
               }
             >
+              {(conference.status === 'COMPLETED' || conference.status === 'ARCHIVED') && (
+                <Message tone="attention">
+                  {conference.status === 'ARCHIVED' ? 'Archived' : 'Completed'} · This conference is
+                  closed for changes. Records and payment recovery remain available.
+                </Message>
+              )}
               {opening && slow ? <ScreenLoading href={opening} /> : children}
             </Workspace>
           </UpdatesContext.Provider>

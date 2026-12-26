@@ -102,7 +102,7 @@ describe('NotificationPublisher.publishPaperSubmitted', () => {
         paperTitle: 'A Study',
         conferenceName: 'ICAM 2026',
         authorEmail: 'author@example.com',
-        paperUrl: 'http://localhost:3000/dashboard/conferences/conf-1/submissions/paper-1',
+        paperUrl: 'http://localhost:3000/c/conf-1/papers/paper-1',
       },
     });
   });
@@ -178,8 +178,7 @@ describe('review coordination notifications', () => {
         templateKey: 'review.reminder',
         context: expect.objectContaining({
           dueAt: payload.dueAt,
-          reviewUrl:
-            'http://localhost:3000/dashboard/conferences/conference/reviews/my-assignments',
+          reviewUrl: 'http://localhost:3000/c/conference/my-reviews',
         }),
         relatedEntityId: 'assignment',
       }),
@@ -196,9 +195,7 @@ describe('review coordination notifications', () => {
     for (const body of [template.bodyHtml, template.bodyText!]) {
       const rendered = renderTemplate(body, mail.context);
       expect(rendered).toContain(payload.dueAt);
-      expect(rendered).toContain(
-        'http://localhost:3000/dashboard/conferences/conference/reviews/my-assignments',
-      );
+      expect(rendered).toContain('http://localhost:3000/c/conference/my-reviews');
       expect(rendered).not.toContain('within 7 days');
       expect(rendered).not.toContain('{{dueAt}}');
     }
@@ -217,8 +214,7 @@ describe('review coordination notifications', () => {
 });
 
 describe('combined acceptance email', () => {
-  const registrationUrl =
-    'https://example.test/dashboard/conferences/conf/submissions/paper?section=registration';
+  const registrationUrl = 'https://example.test/c/conf/papers/paper?section=registration';
   const payload = {
     to: 'author@example.test',
     conferenceId: 'conf',
@@ -339,9 +335,7 @@ describe('student-rate rejection emails', () => {
     // The reason keeps its line break instead of running together.
     expect(html).toContain('The ID has expired.<br>Please use a current one next time.');
     expect(html).toContain('now at the regular rate');
-    expect(html).toContain(
-      'href="https://example.test/dashboard/conferences/conf/submissions/paper?section=registration"',
-    );
+    expect(html).toContain('href="https://example.test/c/conf/papers/paper?section=registration"');
     expect(text).toContain('Reason: The ID has expired.');
     expect(html).not.toContain('We need additional documents');
   });
@@ -393,7 +387,7 @@ describe('decision email for a paper that was not accepted', () => {
       conferenceName: 'Example Conference',
       authorName: 'Mira Sharma',
       submissionNumber: 'CONF-A1',
-      paperUrl: 'https://example.test/dashboard/conferences/conf/submissions/paper',
+      paperUrl: 'https://example.test/c/conf/papers/paper',
       outcomeLabel: 'Not accepted',
       rationaleBlock: '',
       acceptBlock: 'Thank you for your submission.',
@@ -413,9 +407,7 @@ describe('decision email for a paper that was not accepted', () => {
     expect(html).toContain('Dear Mira Sharma,');
     expect(html).toContain('CONF-A1');
     expect(html).toContain('Not accepted');
-    expect(html).toContain(
-      'href="https://example.test/dashboard/conferences/conf/submissions/paper"',
-    );
+    expect(html).toContain('href="https://example.test/c/conf/papers/paper"');
     expect(html).toContain('For any queries contact: help@example.test');
     expect(html).not.toMatch(/<p\b[^>]*>\s*<\/p>/);
     expect(html).not.toContain('{{');

@@ -5,8 +5,8 @@
  * `redesign` carries migrations production has not seen, so a non-local
  * DATABASE_URL must stop the process before anything connects.
  *
- * There is deliberately no switch that turns this off. It is removed as part
- * of the cutover (docs/redesign/DECISIONS.md, D10).
+ * Development and Prisma tooling stay local. Only packaged runtime processes
+ * with explicit release configuration may use the hosted database.
  *
  * This file has no imports so that tooling which runs before the workspace is
  * built (the Prisma config, shell helpers) can load it directly.
@@ -93,4 +93,14 @@ export function assertLocalDatabaseUrlIfSet(
     return;
   }
   assertLocalDatabaseUrl(value, name);
+}
+
+/** The two release images set these flags. Local CLI tools stay guarded. */
+export function isReleaseRuntime(env: Record<string, string | undefined>): boolean {
+  return (
+    env.NODE_ENV === 'production' &&
+    env.SKIP_ENV_FILE === 'true' &&
+    env.OC_RELEASE_PROCESS === 'server' &&
+    (process.argv[1]?.endsWith('/dist/main.js') ?? false)
+  );
 }

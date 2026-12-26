@@ -36,7 +36,12 @@ export async function processInvitationBatchChunk(
       authorizedByUserId: true,
       authorizer: { select: { deletedAt: true, twoFactorEnabled: true } },
       conference: {
-        select: { deletedAt: true, name: true, organization: { select: { deletedAt: true } } },
+        select: {
+          status: true,
+          deletedAt: true,
+          name: true,
+          organization: { select: { deletedAt: true } },
+        },
       },
     },
   });
@@ -75,6 +80,7 @@ export async function processInvitationBatchChunk(
     grant.status !== 'ACTIVE' ||
     grant.authorizer.deletedAt ||
     !grant.authorizer.twoFactorEnabled ||
+    ['COMPLETED', 'ARCHIVED'].includes(grant.conference.status) ||
     grant.conference.deletedAt ||
     grant.conference.organization.deletedAt ||
     !credential ||

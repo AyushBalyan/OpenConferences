@@ -122,6 +122,8 @@ jobs:
 
       - name: Migrate with the owner role
         env:
+          OC_RELEASE_PROCESS: migrate
+          SKIP_ENV_FILE: 'true'
           DATABASE_URL: ${{ secrets.OWNER_DATABASE_URL }}
         run: |
           set -eu
@@ -131,7 +133,9 @@ jobs:
             echo "Do not use the openconferences_api or openconferences_worker role."
             exit 1
           fi
-          pnpm db:migrate:deploy
+          cd packages/db
+          pnpm exec prisma db execute --file prisma/predeploy.sql --schema prisma/schema.prisma
+          pnpm exec prisma migrate deploy
 
   trigger-coolify:
     name: Coolify pull and restart

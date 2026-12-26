@@ -39,7 +39,7 @@ export async function enqueueRevisionNotifications(
     submissionNumber: paper.submissionNumber || paper.id,
     paperTitle: paper.title,
     authorName: author.fullName,
-    paperUrl: `${options.webUrl.replace(/\/$/, '')}/dashboard/conferences/${paper.conferenceId}/submissions/${paperId}?section=submission`,
+    paperUrl: `${options.webUrl.replace(/\/$/, '')}/c/${paper.conferenceId}/papers/${paperId}?section=submission`,
   };
   for (const recipient of recipients) {
     const to = recipient.to.trim().toLowerCase();

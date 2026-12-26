@@ -1090,7 +1090,13 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
   useEffect(() => {
     if (!loaded || jumped.current) return;
     jumped.current = true;
-    const target = window.location.hash.slice(1);
+    const sectionName = new URLSearchParams(window.location.search).get('section');
+    const target =
+      window.location.hash.slice(1) ||
+      (sectionName &&
+      ['submission', 'registration', 'reviews', 'revision', 'decision'].includes(sectionName)
+        ? sectionName
+        : '');
     if (target === 'follow-up') {
       const section = document.getElementById('next-step')?.dataset.followUp;
       if (section) visitSection(section, false);

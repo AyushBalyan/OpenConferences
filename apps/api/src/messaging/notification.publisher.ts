@@ -41,7 +41,7 @@ export class NotificationPublisher {
 
   /** Link to a paper's page, optionally opened on one of its sections. */
   private paperUrl(conferenceId: string, paperId: string, section?: 'registration'): string {
-    const base = `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/submissions/${paperId}`;
+    const base = `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/papers/${paperId}`;
     return section ? `${base}?section=${section}` : base;
   }
 
@@ -195,7 +195,7 @@ export class NotificationPublisher {
         paperTitle: payload.paperTitle,
         roundNumber: payload.roundNumber,
         dueAt: payload.dueAt,
-        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${payload.conferenceId}/reviews/my-assignments`,
+        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${payload.conferenceId}/my-reviews`,
       },
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
@@ -259,7 +259,7 @@ export class NotificationPublisher {
   }
 
   private myReviewsUrl(conferenceId: string): string {
-    return `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${conferenceId}/reviews/my-assignments`;
+    return `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/my-reviews`;
   }
 
   async publishReviewReminder(payload: {
@@ -281,7 +281,7 @@ export class NotificationPublisher {
         reviewerName: nameWithoutTitle(payload.reviewerName) || 'Reviewer',
         paperTitle: payload.paperTitle,
         dueAt: payload.dueAt,
-        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/dashboard/conferences/${payload.conferenceId}/reviews/my-assignments`,
+        reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${payload.conferenceId}/my-reviews`,
       },
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
