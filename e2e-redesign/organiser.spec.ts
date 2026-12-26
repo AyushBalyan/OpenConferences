@@ -862,7 +862,10 @@ test('an admin of the organisation creates a conference and keeps the organisati
   await page.getByRole('button', { name: 'Create the conference' }).click();
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}\/settings/);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  await expect(page.getByText('Not open yet')).toBeVisible();
+  const submissions = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Submissions', exact: true, level: 2 }),
+  });
+  await expect(submissions.getByText('Not open yet', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open submissions' })).toBeVisible();
   await context.close();
 });

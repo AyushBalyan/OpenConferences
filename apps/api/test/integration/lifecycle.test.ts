@@ -87,6 +87,18 @@ describe('Conference lifecycle', () => {
     });
     expect(complete.status, complete.body.detail).toBe(201);
 
+    // A returning author can have a draft created before affiliations were required.
+    const blocked = await call('post', `${base}/submit`, author);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.detail).toMatch(/affiliation/i);
+    const corresponding = created.body.authorships.find(
+      (entry: { isCorresponding: boolean }) => entry.isCorresponding,
+    );
+    const corrected = await call('patch', `${base}/authorships/${corresponding.id}`, author, {
+      affiliation: 'Example University',
+    });
+    expect(corrected.status, corrected.body.detail).toBe(200);
+
     const submitted = await call('post', `${base}/submit`, author);
     expect(submitted.status, submitted.body.detail).toBe(200);
     return paperId;

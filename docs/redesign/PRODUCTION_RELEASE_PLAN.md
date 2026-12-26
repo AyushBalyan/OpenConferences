@@ -43,6 +43,8 @@ Engineering owns these exit criteria. Work on an integration branch off redesign
 
 ## Phase 15B — prove compatibility against restored data
 
+**December 26 rehearsal passed.** [Updated findings](PHASE_15B_REHEARSAL.md). ICAMCDS-2026 remained completed and all 86 pending registrations were excluded from the simulated overdue sweep. The two remaining candidates in `test-conf-2` need owner and finance review. Verify historical reporting and keep the two open-conference drafts intact. Repeat checks on the final backup.
+
 DB owner and finance lead sign off together. Follow [ground rules](GROUND_RULES.md). Never run the fixture harness on a restore. It drops its named scratch database and inserts invented rows.
 
 1. Take an encrypted consistent snapshot with a recorded recovery point. Restore into a separate restricted local instance matching production PostgreSQL, extensions, roles, grants and RLS. Disable outbound communication, remove provider credentials and keep workers stopped. Test restore duration. Never put real data into the preview, CI logs or Git.
@@ -53,6 +55,8 @@ DB owner and finance lead sign off together. Follow [ground rules](GROUND_RULES.
 6. Exercise old and new binaries against the expanded schema on isolated test infrastructure. Test rollback with queued jobs and new writes, including older workers reading new payloads. Prepare and time a compatible revert commit retaining all applied migrations. Rehearse failed migration recovery. Destroy the restricted copy after sign-off and retain aggregate evidence only.
 
 ## Phase 15C — staging acceptance
+
+**Local checks passed. Hosted staging waived by release owner for this cutover.** [Acceptance evidence and test-conf-2 review](PHASE_15C_ACCEPTANCE.md). Keep automatic withdrawal off and leave the conference unchanged pending reconciliation. Track residual risks in Phase 15D.
 
 Use invented users with production-like domains and sandbox providers. Establish baseline p95 latency, errors, queue age, connection utilisation and throughput at comparable load. Agree on limits, maximum outage and rollback decision time from rehearsal before announcing a window.
 
@@ -65,6 +69,8 @@ Use invented users with production-like domains and sandbox providers. Establish
 | Product             | Desktop/mobile, dark mode, branding, keyboard and zoom, legal links, analytics and exports. Notify organisers of CSV-only outreach and role changes.                                                                                      |
 
 ## Phase 15D — controlled cutover
+
+[Direct cutover preflight](PHASE_15D_CUTOVER.md) supersedes the earlier conference status and staging requirement. Keep the merge on hold until cutover controls are ready.
 
 1. Release lead chooses a low-traffic period outside submission, review and payment deadlines. Name the incident lead, database operator, web operator and finance contact. Freeze unrelated main pushes. Confirm the tested SHAs and [release pipeline](../release-pipeline.md). A green main push can automatically migrate and restart services. Establish a tested approval hold before promotion or enter maintenance before merging.
 2. Record previous image digests, Vercel deployment, configuration versions, queue depth and financial checkpoints. Put user writes into maintenance, drain uploads and in-flight jobs, stop old consumers and schedulers. Keep payment callbacks durably buffered or verify provider retries and replay reconciliation. Never acknowledge a discarded event.

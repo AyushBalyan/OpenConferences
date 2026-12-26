@@ -60,6 +60,7 @@ describe('submission replacement scan gate', () => {
       authorships: [
         {
           userId: 'author',
+          affiliation: 'Example University',
           isCorresponding: true,
           email: 'author@example.test',
           fullName: 'Author',
@@ -127,7 +128,9 @@ describe('submission replacement scan gate', () => {
         status: 'DRAFT',
         title: 'Title',
         abstract: 'Abstract',
-        authorships: [{ userId: 'author', isCorresponding: true }],
+        authorships: [
+          { userId: 'author', affiliation: 'Example University', isCorresponding: true },
+        ],
         currentVersionId: 'old',
         currentVersion: { id: 'old', fileAsset: { scanStatus: 'CLEAN' } },
       } as never);
@@ -135,6 +138,7 @@ describe('submission replacement scan gate', () => {
       await expect(service.submit('author', 'conf', 'paper', ['AUTHOR'])).rejects.toMatchObject({
         status: 409,
       });
+      expect(latest).toHaveBeenCalled();
       expect(update).not.toHaveBeenCalled();
     },
   );
@@ -199,7 +203,13 @@ describe('submission replacement scan gate', () => {
       title: 'Title',
       abstract: 'Abstract',
       authorships: [
-        { userId: 'author', isCorresponding: true, email: 'ada@example.edu', fullName: 'Ada' },
+        {
+          userId: 'author',
+          affiliation: 'Example University',
+          isCorresponding: true,
+          email: 'ada@example.edu',
+          fullName: 'Ada',
+        },
       ],
       currentVersionId: 'current',
       currentVersion: { id: 'current', fileAsset: { scanStatus: 'CLEAN' } },
