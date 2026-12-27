@@ -1,6 +1,6 @@
 import { productName } from '@/lib/product';
 import type { ReactNode } from 'react';
-import { Glyph } from '@/components/glyph';
+import { BrandMark } from '@/components/brand-mark';
 import flow from './flow.module.css';
 import ui from './participant.module.css';
 
@@ -14,9 +14,7 @@ export function ParticipantEntry({ children }: { children: ReactNode }) {
     >
       <div className={flow.narrow}>
         <div className={ui.brand}>
-          <span>
-            <Glyph name="Logo" size={21} />
-          </span>
+          <BrandMark />
           {productName}
         </div>
         {children}

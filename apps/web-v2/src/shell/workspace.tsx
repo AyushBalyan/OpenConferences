@@ -1,7 +1,9 @@
 'use client';
 import { productName } from '@/lib/product';
 import Link from 'next/link';
+import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BrandMark } from '@/components/brand-mark';
 import { Glyph } from '@/components/glyph';
 import { useMe } from './session';
 import { AccountMenu } from './top-bar';
@@ -32,6 +34,48 @@ export function useWorkspaceMode() {
   ] as const;
 }
 
+let activeReveal: ViewTransition | undefined;
+
+function revealMode(button: HTMLButtonElement, toggle: () => void) {
+  if (
+    !document.startViewTransition ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    toggle();
+    return;
+  }
+
+  const switcher = button.querySelector('i') ?? button;
+  const rect = switcher.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+  const root = document.documentElement;
+  root.dataset.modeReveal = '';
+  const transition = document.startViewTransition(() => flushSync(toggle));
+  activeReveal = transition;
+  void transition.ready.then(
+    () => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        {
+          duration: 540,
+          easing: 'cubic-bezier(0.22, 0.7, 0.24, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    },
+    () => {
+      /* An interrupted snapshot still applies the theme. */
+    },
+  );
+  void transition.finished.then(() => {
+    if (activeReveal !== transition) return;
+    activeReveal = undefined;
+    delete root.dataset.modeReveal;
+  });
+}
+
 export function Workspace({
   personal = false,
   children,
@@ -39,6 +83,7 @@ export function Workspace({
   links,
   current,
   conference,
+  conferenceSlug,
   role,
   switcher,
   bell,
@@ -51,6 +96,7 @@ export function Workspace({
   links: { href: string; label: string }[];
   current: string;
   conference: string;
+  conferenceSlug?: string;
   role: string;
   switcher: ReactNode;
   bell: ReactNode;
@@ -164,11 +210,9 @@ export function Workspace({
         }}
       >
         <Link className={s.brand} href="/">
-          <span>
-            <Glyph name="Logo" size={25} />
-          </span>
+          <BrandMark dark={dark} />
           <strong>
-            {productName}
+            {conferenceSlug?.toUpperCase() || productName}
             <small>{role}</small>
           </strong>
         </Link>
@@ -185,7 +229,11 @@ export function Workspace({
         </Link>
         {menu}
         <div className={s.bottom}>
-          <button role="switch" aria-checked={dark} onClick={toggle}>
+          <button
+            role="switch"
+            aria-checked={dark}
+            onClick={(event) => revealMode(event.currentTarget, toggle)}
+          >
             <Glyph name="Moon" />
             Dark mode
             <i />

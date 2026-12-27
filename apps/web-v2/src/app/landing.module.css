@@ -55,8 +55,6 @@
   border-radius: 12px;
   width: 38px;
   height: 38px;
-  background: var(--action);
-  color: var(--on-action);
 }
 .header nav {
   gap: 36px;

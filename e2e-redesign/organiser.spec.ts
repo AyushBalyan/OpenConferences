@@ -461,6 +461,27 @@ test('an organiser renames the track, and adds and removes one while several are
   await expect(page.getByText('Multiple tracks is off.')).toBeVisible();
 });
 
+test('the conference slug and icons follow the workspace theme', async ({ browser }) => {
+  const page = await asOrganiser(browser);
+  await openMenu(page, 'Settings', WORKSHOP);
+  const menu = page.locator('#workspace-menu');
+  await expect(menu.getByRole('link', { name: /EXAMPLE-WORKSHOP/ })).toBeVisible();
+  await expect(page.locator('link[rel="icon"][href="/fresi-light.png"]')).toHaveCount(1);
+  const mode = menu.getByRole('switch', { name: 'Dark mode' });
+  const original = await mode.getAttribute('aria-checked');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const dark of [original !== 'true', original === 'true']) {
+    await mode.press('Space');
+    await expect(mode).toHaveAttribute('aria-checked', String(dark));
+    await expect(menu.locator('img:visible').first()).toHaveAttribute(
+      'src',
+      dark ? /fresi-dark/ : /fresi-light/,
+    );
+    await expect(page.locator('html')).not.toHaveAttribute('data-mode-reveal', '');
+  }
+  await page.context().close();
+});
+
 test('an organiser changes the look, which everyone in the conference then sees', async ({
   browser,
 }) => {

@@ -10,6 +10,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: productName,
+  icons: { icon: '/fresi-light.png' },
   description: `Manage conferences, submit papers and complete reviews in ${productName}.`,
 };
 

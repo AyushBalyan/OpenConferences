@@ -1,7 +1,7 @@
 import { InvitationArt, type InvitationScene } from '@/design/invitation-art';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
-import { Glyph } from '@/components/glyph';
+import { BrandMark } from '@/components/brand-mark';
 import { Campus } from '@/design/campus';
 import { productName } from '@/lib/product';
 import { SubmissionContext } from './submission-entry';
@@ -21,9 +21,7 @@ export function AccountEntry({
   return (
     <main className={s.page} data-workspace="" data-theme="sage" data-style="soft">
       <Link href="/welcome" className={s.brand}>
-        <span>
-          <Glyph name="Logo" size={26} />
-        </span>
+        <BrandMark />
         {productName}
       </Link>
       <div className={s.scene}>
