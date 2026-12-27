@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import type { z } from 'zod';
-import type { trackSchema } from '@openconferences/schemas';
+import { loadTracks, type Track } from '@/lib/tracks';
 import {
   Button,
   ButtonLink,
@@ -16,7 +15,7 @@ import {
   TextField,
   Loading,
 } from '@/components';
-import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
+import { api, expectStatus, problemText } from '@/lib/browser-api';
 import { slugFromName } from '@/lib/fees';
 import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
@@ -24,7 +23,6 @@ import flow from '@/flow/flow.module.css';
 import { Glyph } from '@/components/glyph';
 import s from './editors.module.css';
 
-type Track = z.infer<typeof trackSchema>;
 type Note = { tone: 'good' | 'danger' | 'attention'; text: string } | null;
 
 /** The tracks authors choose from when they submit. */
@@ -42,27 +40,7 @@ export function Tracks() {
   const [unlocked, setUnlocked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const loaded = useLoad(
-    async () => {
-      const tracks: Track[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = expectStatus(
-          await api.conferences.listTracks({
-            params: { id },
-            query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
-          }),
-          200,
-          "We couldn't load the tracks.",
-        );
-        tracks.push(...page.data);
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor);
-      return tracks;
-    },
-    [id],
-    { remember: 'settings-tracks' },
-  );
+  const loaded = useLoad(() => loadTracks(id), [id], { remember: 'settings-tracks' });
   const tracks = loaded.data ?? [];
   const original = tracks.find((t) => t.id === editing?.id);
   const changed =
