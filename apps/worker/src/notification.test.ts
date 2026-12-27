@@ -96,3 +96,40 @@ it('keeps conference display names on one line', async () => {
   await processNotificationJob(payload);
   expect(fixture.send).toHaveBeenCalledWith(expect.objectContaining({ fromName: 'Data Forum' }));
 });
+
+it('resolves the conference footer and Reply-To again for queued messages and resends', async () => {
+  fixture.send.mockResolvedValue({});
+  const lead = 'This is a system generated mail. For any queries contact:';
+  for (const contactEmail of ['office@example.org', 'committee@example.com']) {
+    fixture.query.mockResolvedValueOnce([
+      { closed: false, conferenceName: 'Research', contactEmail },
+    ]);
+    await processNotificationJob({
+      ...payload,
+      html: `<p>${lead} </p>`,
+      text: `${lead} old@example.net`,
+      replyTo: 'old@example.net',
+    });
+    expect(fixture.send).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        html: `<p>${lead} ${contactEmail}</p>`,
+        text: `${lead} ${contactEmail}`,
+        replyTo: contactEmail,
+      }),
+    );
+  }
+});
+
+it('uses the deployment contact for a conference without a profile contact', async () => {
+  fixture.send.mockResolvedValue({});
+  fixture.query.mockResolvedValueOnce([
+    { closed: false, conferenceName: 'Research', contactEmail: null },
+  ]);
+  await processNotificationJob(payload);
+  expect(fixture.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      replyTo: 'help@example.test',
+      html: expect.stringContaining('help@example.test'),
+    }),
+  );
+});

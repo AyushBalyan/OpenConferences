@@ -5,6 +5,7 @@ import { PageHeader, Tabs } from '@/components';
 import { useConference } from '@/shell/conference-shell';
 import work from '@/running/work-list.module.css';
 import { AuditLog } from './audit';
+import { EmailSettings } from './email';
 import { Dates } from './dates';
 import { Features } from './features';
 import s from './settings.module.css';
@@ -16,6 +17,7 @@ import { Tracks } from './tracks';
 
 const SECTIONS = [
   { key: 'dates', label: 'Dates and phases' },
+  { key: 'email', label: 'Email' },
   { key: 'features', label: 'Features' },
   { key: 'review-form', label: 'Review form' },
   { key: 'fees', label: 'Fees' },
@@ -58,6 +60,7 @@ export function Settings() {
       />
       <div className={s.content}>
         {section === 'dates' ? <Dates /> : null}
+        {section === 'email' ? <EmailSettings key={conference.id} /> : null}
         {section === 'features' ? <Features /> : null}
         {section === 'review-form' ? <ReviewForm /> : null}
         {section === 'fees' ? <Fees /> : null}
