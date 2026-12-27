@@ -184,8 +184,8 @@ function ProfileForm({
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                   />
                   <TextField
-                    label="Name emails are sent from (optional)"
-                    hint="Empty means the organisation's name."
+                    label="Organisation email sender name (optional)"
+                    hint="Conference emails use the conference name. Leave blank to use the platform name for other emails."
                     maxLength={120}
                     value={draft.senderName ?? ''}
                     onChange={(event) => setDraft({ ...draft, senderName: event.target.value })}

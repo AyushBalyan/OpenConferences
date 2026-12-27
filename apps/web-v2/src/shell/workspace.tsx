@@ -1,4 +1,5 @@
 'use client';
+import { productName } from '@/lib/product';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Glyph } from '@/components/glyph';
@@ -167,7 +168,8 @@ export function Workspace({
             <Glyph name="Logo" size={25} />
           </span>
           <strong>
-            OpenConferences<small>{role}</small>
+            {productName}
+            <small>{role}</small>
           </strong>
         </Link>
         <Link

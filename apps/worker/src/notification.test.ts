@@ -68,3 +68,31 @@ it('suppresses an invitation queued before conference closure', async () => {
     expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) }),
   );
 });
+
+it('uses the current conference name for each job, even with an older queued sender', async () => {
+  fixture.send.mockResolvedValue({});
+  for (const conferenceName of ['ICAMCDS 2026', 'River Data 2027']) {
+    fixture.query.mockResolvedValueOnce([{ closed: false, conferenceName }]);
+    await processNotificationJob({ ...payload, fromName: 'Old organisation' });
+    expect(fixture.send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fromName: conferenceName }),
+    );
+  }
+});
+
+it('uses FresiCMT for account mail and preserves explicit organisation senders', async () => {
+  fixture.send.mockResolvedValue({});
+  await processNotificationJob(payload);
+  expect(fixture.send).toHaveBeenLastCalledWith(expect.objectContaining({ fromName: 'FresiCMT' }));
+  await processNotificationJob({ ...payload, fromName: 'Research Society' });
+  expect(fixture.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fromName: 'Research Society' }),
+  );
+});
+
+it('keeps conference display names on one line', async () => {
+  fixture.query.mockResolvedValueOnce([{ closed: false, conferenceName: 'Data\r\nForum' }]);
+  fixture.send.mockResolvedValue({});
+  await processNotificationJob(payload);
+  expect(fixture.send).toHaveBeenCalledWith(expect.objectContaining({ fromName: 'Data Forum' }));
+});
