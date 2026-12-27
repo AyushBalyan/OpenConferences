@@ -27,6 +27,11 @@ if (!process.env.VERCEL && process.env.SKIP_ENV_FILE !== 'true') {
   loadRedesignEnv(path.join(monorepoRoot, '.env.redesign'));
 }
 
+// A Git preview has its own host. Production still requires the canonical URL.
+if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) {
+  process.env.NEXT_PUBLIC_WEB_URL ||= `https://${process.env.VERCEL_URL}`;
+}
+
 if (process.env.VERCEL) {
   for (const key of [
     'NEXT_PUBLIC_API_URL',
