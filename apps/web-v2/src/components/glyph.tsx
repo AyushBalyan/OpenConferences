@@ -26,7 +26,6 @@ const paths: Record<string, string> = {
   Home: 'M3 11l9-8 9 8M5 10v11h14V10 M10 21v-7h4v7',
   Arrow: 'M4 12h16m-6-6 6 6-6 6',
   Close: 'M6 6l12 12M6 18 18 6',
-  Logo: 'M4 16V7a3 3 0 0 1 3-3h9M20 8v9a3 3 0 0 1-3 3H8M9 9h6v6H9z',
 };
 export function Glyph({ name, size = 18 }: { name: string; size?: number }) {
   return (

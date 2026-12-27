@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { BrandMark } from '@/components/brand-mark';
 import { Glyph } from '@/components/glyph';
 import s from './landing.module.css';
 
@@ -335,9 +336,7 @@ export function Preview({ name }: { name: string }) {
       <div className={s.preview}>
         <div className={s.sidebar}>
           <strong>
-            <span>
-              <Glyph name="Logo" size={21} />
-            </span>
+            <BrandMark />
             {name}
           </strong>
           <small>Conference</small>

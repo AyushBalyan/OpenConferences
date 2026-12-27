@@ -240,6 +240,7 @@ function Frame({ conferenceId, children }: { conferenceId: string; children: Rea
                   ?.label ?? (pathname === home + '/updates' ? 'Updates' : 'Conference')
               }
               conference={conference.name}
+              conferenceSlug={conference.slug}
               role={rolesInWords(conference.myRoles)}
               switcher={switcher}
               bell={<UpdatesBell href={home + '/updates'} unread={updates.data ?? 0} />}

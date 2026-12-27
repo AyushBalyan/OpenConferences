@@ -168,3 +168,12 @@ html:has([data-workspace]:not(#top)) {
     border: 2px dashed CanvasText;
   }
 }
+
+/* Keep the previous palette still while the new one expands from the switch. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-mode-reveal]::view-transition-old(root),
+  :root[data-mode-reveal]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+}

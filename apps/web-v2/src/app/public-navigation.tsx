@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandMark } from '@/components/brand-mark';
 import { Glyph } from '@/components/glyph';
 import { productName, supportEmail } from '@/lib/product';
 import { FooterFoliage } from '@/design/conference-keynote';
@@ -8,9 +9,7 @@ import s from './landing.module.css';
 function Brand({ home }: { home: string }) {
   return (
     <a className={s.brand} href={home || '#top'}>
-      <span>
-        <Glyph name="Logo" size={25} />
-      </span>
+      <BrandMark />
       {productName}
     </a>
   );

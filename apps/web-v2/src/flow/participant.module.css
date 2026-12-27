@@ -345,8 +345,6 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  color: var(--on-action);
-  background: var(--action);
   border-radius: 12px;
 }
 .landing section button[type='submit'] {

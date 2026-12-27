@@ -33,8 +33,6 @@
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  background: var(--action);
-  color: var(--on-action);
 }
 .scene {
   grid-area: scene;
