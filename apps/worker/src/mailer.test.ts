@@ -68,3 +68,12 @@ describe('buildZeptoMailPayload', () => {
     expect(recipientDisplayName('ayush.balyan@gmail.com')).toBe('ayush.balyan');
   });
 });
+
+it('overrides both deployment display names without changing the verified address', () => {
+  const mail = buildZeptoMailPayload(
+    { to: 'user@example.com', subject: 'Receipt', html: 'Paid', fromName: 'Data Forum' },
+    'ICAMCDS 2026 <notifications@example.org>',
+    'ICAMCDS 2026',
+  );
+  expect(mail.from).toEqual({ name: 'Data Forum', address: 'notifications@example.org' });
+});

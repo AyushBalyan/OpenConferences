@@ -1,8 +1,9 @@
+import { productName } from '@/lib/product';
 import type { Metadata } from 'next';
 import { apiBaseUrl } from '@/lib/api';
 import { getApiHealth } from '@/lib/health';
 
-export const metadata: Metadata = { title: 'Health · OpenConferences redesign' };
+export const metadata: Metadata = { title: `Health · ${productName}` };
 
 // Checked on every request, never cached or prerendered.
 export const dynamic = 'force-dynamic';

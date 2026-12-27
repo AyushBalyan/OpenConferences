@@ -1,3 +1,4 @@
+import { productName } from '@/lib/product';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { DEFAULT_THEME, THEMES, tokenCss } from '@/design/themes';
@@ -8,8 +9,8 @@ import '@fontsource-variable/urbanist';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'OpenConferences',
-  description: 'Manage conferences, submit papers and complete reviews in OpenConferences.',
+  title: productName,
+  description: `Manage conferences, submit papers and complete reviews in ${productName}.`,
 };
 
 export const viewport: Viewport = {

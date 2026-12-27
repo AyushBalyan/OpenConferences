@@ -12,19 +12,32 @@ import { createMailerAdapter } from './mailer.js';
 const mailer = createMailerAdapter();
 
 export async function processNotificationJob(payload: NotificationJobPayload): Promise<void> {
-  const suppressed = await withTenantContext({}, async (tx) => {
-    const [result] = await tx.$queryRaw<{ closed: boolean }[]>`
-SELECT EXISTS(SELECT 1 FROM notification_logs n JOIN conferences c ON c.id=n."conferenceId"
-WHERE n.id=${payload.logId}::uuid AND (c.status IN ('COMPLETED','ARCHIVED') OR c."deletedAt" IS NOT NULL)
-AND n."templateKey" IN ('reviewer.invitation','assignment.notified','review.reminder','reviewer.reminder_digest','cameraready.reminder','registration.early_bird_ending','registration.deadline_reminder','draft.reminder')) AS closed`;
-    if (!result?.closed) return false;
+  const delivery = await withTenantContext({}, async (tx) => {
+    const [result] = await tx.$queryRaw<{ closed: boolean; conferenceName: string | null }[]>`
+SELECT c.name AS "conferenceName",
+  (c.status IN ('COMPLETED','ARCHIVED') OR c."deletedAt" IS NOT NULL)
+AND n."templateKey" IN ('reviewer.invitation','assignment.notified','review.reminder','reviewer.reminder_digest','cameraready.reminder','registration.early_bird_ending','registration.deadline_reminder','draft.reminder') AS closed
+FROM notification_logs n LEFT JOIN conferences c ON c.id=n."conferenceId"
+WHERE n.id=${payload.logId}::uuid`;
+    if (!result) throw new Error('Notification log not found');
+    if (!result.closed) {
+      // Resolve at delivery so retries, resends and older jobs use the current conference.
+      const name = result.conferenceName ?? payload.fromName ?? '';
+      return {
+        fromName:
+          name
+            .replace(/[\r\n<>]+/g, ' ')
+            .trim()
+            .slice(0, 120) || 'FresiCMT',
+      };
+    }
     await tx.notificationLog.updateMany({
       where: { id: payload.logId, status: 'QUEUED' },
       data: { status: 'FAILED', error: 'Suppressed because conference closed' },
     });
-    return true;
+    return null;
   });
-  if (suppressed) return;
+  if (!delivery) return;
   try {
     const result = await mailer.send({
       to: payload.to,
@@ -42,7 +55,7 @@ AND n."templateKey" IN ('reviewer.invitation','assignment.notified','review.remi
           )
         : undefined,
       replyTo: payload.replyTo,
-      fromName: payload.fromName,
+      fromName: delivery.fromName,
       tags: payload.tags,
     });
 

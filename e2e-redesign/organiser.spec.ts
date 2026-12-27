@@ -838,7 +838,7 @@ test('an admin of the organisation creates a conference and keeps the organisati
   // The first visit to a page can take a while on a development server.
   await page.waitForURL(/\/organisation$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Organisation', level: 1 })).toBeVisible();
-  const sender = page.getByLabel('Name emails are sent from (optional)');
+  const sender = page.getByLabel('Organisation email sender name (optional)');
   const original = await sender.inputValue();
   await sender.fill('Draft sender');
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -849,7 +849,7 @@ test('an admin of the organisation creates a conference and keeps the organisati
   await page.getByRole('button', { name: 'Save the organisation' }).click();
   await expect(page.getByText('The organisation is saved.')).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Name emails are sent from (optional)')).toHaveValue(senderName);
+  await expect(sender).toHaveValue(senderName);
   await expect(page.getByText(/Contact platform support/)).toBeVisible();
 
   // A new conference, which lands on its settings with submissions not open yet.

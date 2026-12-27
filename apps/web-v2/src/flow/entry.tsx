@@ -1,3 +1,4 @@
+import { productName } from '@/lib/product';
 import type { ReactNode } from 'react';
 import { Glyph } from '@/components/glyph';
 import flow from './flow.module.css';
@@ -16,7 +17,7 @@ export function ParticipantEntry({ children }: { children: ReactNode }) {
           <span>
             <Glyph name="Logo" size={21} />
           </span>
-          OpenConferences
+          {productName}
         </div>
         {children}
       </div>
