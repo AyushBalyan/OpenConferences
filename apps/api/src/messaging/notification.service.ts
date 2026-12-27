@@ -251,8 +251,8 @@ export class NotificationService {
     );
     // The footer of every email names where questions should go.
     const context: Record<string, unknown> = {
-      contactEmail: profile.contactEmail ?? getConfig().mail.contactEmail,
       ...input.context,
+      contactEmail: profile.contactEmail ?? getConfig().mail.contactEmail,
     };
     if (!input.conferenceId || String(context.conferenceName ?? '').trim()) {
       return { context, profile };

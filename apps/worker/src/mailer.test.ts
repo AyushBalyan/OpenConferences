@@ -77,3 +77,17 @@ it('overrides both deployment display names without changing the verified addres
   );
   expect(mail.from).toEqual({ name: 'Data Forum', address: 'notifications@example.org' });
 });
+
+it('sets the conference reply address separately from the verified sender', () => {
+  const payload = buildZeptoMailPayload(
+    {
+      to: 'author@example.org',
+      subject: 'Receipt',
+      html: 'Received',
+      replyTo: 'office@example.org',
+    },
+    'notifications@example.org',
+  );
+  expect(payload.reply_to).toEqual([{ address: 'office@example.org', name: 'office@example.org' }]);
+  expect(payload.from.address).toBe('notifications@example.org');
+});

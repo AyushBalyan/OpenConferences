@@ -242,8 +242,7 @@ describe('combined acceptance email', () => {
     expect(input).toMatchObject({
       templateKey: 'decision.accepted',
       relatedEntity: 'Decision',
-      // Replies go to the configured contact address, not one fixed conference.
-      replyTo: 'help@example.test',
+      conferenceId: payload.conferenceId,
     });
     const template = PLATFORM_NOTIFICATION_TEMPLATES.find((t) => t.key === input.templateKey)!;
     expect(renderTemplate(template.subject, input.context)).toBe(

@@ -355,7 +355,6 @@ export class NotificationPublisher {
       organizationId: payload.organizationId,
       conferenceId: payload.conferenceId,
       idempotencyKey: payload.idempotencyKey,
-      replyTo: accepted ? getConfig().mail.contactEmail : undefined,
       tags: [templateKey],
       relatedEntity: 'Decision',
       relatedEntityId: payload.decisionId,

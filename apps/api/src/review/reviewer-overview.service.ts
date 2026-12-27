@@ -20,6 +20,7 @@ import {
   generateId,
   withTenantContext,
   renderReviewerDigest,
+  loadEmailProfile,
   withMailDisclaimer,
   type Prisma,
   type RoleKind,
@@ -296,16 +297,16 @@ export class ReviewerOverviewService {
       reviewUrl: `${getConfig().webUrl.replace(/\/$/, '')}/c/${conferenceId}/my-reviews`,
       items: validated.items,
     };
-    const rendered = renderReviewerDigest(template, data, {
-      contactEmail: getConfig().mail.contactEmail,
-    });
+    const profile = await loadEmailProfile(tx, { conferenceId, organizationId });
+    const contactEmail = profile.contactEmail ?? getConfig().mail.contactEmail;
+    const rendered = renderReviewerDigest(template, data, { contactEmail });
     return {
       templateId: template.id,
       templateVersion: template.version,
       ...data,
       ...rendered,
-      html: withMailDisclaimer(rendered.html, 'html', getConfig().mail.contactEmail),
-      text: withMailDisclaimer(rendered.text, 'text', getConfig().mail.contactEmail),
+      html: withMailDisclaimer(rendered.html, 'html', contactEmail),
+      text: withMailDisclaimer(rendered.text, 'text', contactEmail),
       preparedAt: new Date().toISOString(),
     };
   }
