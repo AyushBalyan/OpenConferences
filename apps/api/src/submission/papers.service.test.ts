@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PapersService } from './papers.service';
 
+const auditEntry = vi.hoisted(() => vi.fn());
 const { latest, update, updateMany, findPaper, count, createPaper, queryRaw, findUser, findTrack } =
   vi.hoisted(() => ({
     latest: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@openconferences/db', () => ({
   Prisma: { PrismaClientKnownRequestError: class PrismaClientKnownRequestError extends Error {} },
   withTenantContext: (_context: unknown, callback: (tx: unknown) => unknown) =>
     callback({
+      auditLog: { create: auditEntry },
       $queryRaw: queryRaw,
       $executeRaw: vi.fn(),
       paperVersion: { findFirst: latest },
@@ -275,5 +277,88 @@ describe('submission replacement scan gate', () => {
       ]),
     ).rejects.toMatchObject({ status: 409 });
     expect(createPaper).not.toHaveBeenCalled();
+  });
+});
+
+describe('submitted paper track changes', () => {
+  const conference = { organizationId: 'org', status: 'REVIEWING', modules: ['multipleTracks'] };
+  const loadConference = vi.fn();
+  const service = new PapersService({ loadConference } as never, {} as never, {} as never);
+  const paper = {
+    submittedById: 'author',
+    authorships: [{ userId: 'coauthor' }],
+    status: 'SUBMITTED',
+    version: 3,
+    trackId: 'old',
+  };
+  const change = (role: 'CHAIR' | 'ORGANIZER' | 'AUTHOR' | 'REVIEWER' = 'CHAIR', user = 'staff') =>
+    service.changeTrack(user, 'conf', 'paper', { trackId: 'new', version: 3 }, [role]);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadConference.mockResolvedValue(conference);
+    findPaper.mockResolvedValue(paper);
+    queryRaw.mockResolvedValue([{ id: 'new' }]);
+    updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it.each(['CHAIR', 'ORGANIZER'] as const)(
+    'allows %s to change only the track and logs both IDs',
+    async (role) => {
+      await expect(change(role)).resolves.toEqual({ trackId: 'new', version: 4 });
+      expect(queryRaw).toHaveBeenCalledWith(expect.anything(), 'new', 'conf', 'org');
+      expect(updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'paper',
+          conferenceId: 'conf',
+          organizationId: 'org',
+          version: 3,
+          status: 'SUBMITTED',
+          trackId: 'old',
+        },
+        data: { trackId: 'new', version: { increment: 1 } },
+      });
+      expect(auditEntry).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          actorUserId: 'staff',
+          entityId: 'paper',
+          action: 'paper.track_changed',
+          diff: { previousTrackId: 'old', trackId: 'new' },
+        }),
+      });
+    },
+  );
+  it('refuses non-staff and staff editing their own submission', async () => {
+    for (const role of ['AUTHOR', 'REVIEWER'] as const)
+      await expect(change(role)).rejects.toMatchObject({ status: 403 });
+    for (const user of ['author', 'coauthor'])
+      await expect(change('CHAIR', user)).rejects.toMatchObject({ status: 403 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+  it.each(['DRAFT', 'WITHDRAWN', 'WITHDRAWN_NONPAYMENT'])('rejects %s papers', async (status) => {
+    findPaper.mockResolvedValue({ ...paper, status });
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+  it('rejects closed conferences and disabled tracks', async () => {
+    loadConference
+      .mockResolvedValueOnce({ ...conference, status: 'COMPLETED' })
+      .mockResolvedValueOnce({ ...conference, modules: [] });
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+    await expect(change()).rejects.toMatchObject({ status: 403 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+  it('rejects a missing, retired or out-of-conference destination', async () => {
+    queryRaw.mockResolvedValue([]);
+    await expect(change()).rejects.toMatchObject({ status: 404 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+  it('rejects a stale version or concurrent update without logging a change', async () => {
+    findPaper.mockResolvedValueOnce({ ...paper, version: 4 });
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+    expect(updateMany).not.toHaveBeenCalled();
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+    expect(auditEntry).not.toHaveBeenCalled();
   });
 });

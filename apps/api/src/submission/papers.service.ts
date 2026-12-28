@@ -32,6 +32,7 @@ import { assertScope } from '../common/scope/assert-scope';
 import { AuditService } from '../audit/audit.service';
 import { NotificationPublisher } from '../messaging/notification.publisher';
 import { assertCfpOpen, lockOpenCfp } from '../tenancy/cfp-window';
+import { requireModule } from '../tenancy/conference-modules';
 import { conferenceSettingsOf } from '../tenancy/conference-settings';
 import { ConferenceService } from '../tenancy/conference.service';
 import { canCoordinateReview } from '../tenancy/role-hierarchy';
@@ -320,6 +321,79 @@ export class PapersService {
       .filter((v) => v.kind !== 'SUBMISSION' || v === original)
       .map((v) => ({ ...v, createdAt: v.createdAt.toISOString() }));
     return detail;
+  }
+
+  async changeTrack(
+    userId: string,
+    conferenceId: string,
+    paperId: string,
+    input: { trackId: string; version: number },
+    roles: RoleKind[],
+  ) {
+    if (!canCoordinateReview(roles)) throw new ForbiddenException();
+    const conference = await this.conferences.loadConference(userId, conferenceId, roles);
+    requireModule(conference, 'multipleTracks');
+    if (conference.status === 'COMPLETED' || conference.status === 'ARCHIVED') {
+      throw new ConflictException('This conference is read-only.');
+    }
+
+    const { organizationId } = conference;
+    return withTenantContext({ userId, conferenceId, organizationId }, async (tx) => {
+      const scope = { conferenceId, organizationId };
+      const paper = await tx.paper.findFirst({
+        where: { id: paperId, ...scope },
+        select: {
+          status: true,
+          trackId: true,
+          version: true,
+          submittedById: true,
+          authorships: { select: { userId: true } },
+        },
+      });
+      if (!paper) throw new NotFoundException('Paper not found');
+      if (this.isPaperAuthor(userId, paper)) {
+        throw new ForbiddenException(
+          'Another organiser or chair must change the track of your paper.',
+        );
+      }
+      if (!['SUBMITTED', 'UNDER_REVIEW', 'DECISION_MADE', 'CAMERA_READY'].includes(paper.status)) {
+        throw new ConflictException('Only active submitted papers can change track.');
+      }
+      const stale = 'This paper has changed. Check the current track before editing again.';
+      if (paper.version !== input.version) throw new ConflictException(stale);
+      if (paper.trackId === input.trackId) return input;
+
+      // Keep the destination active until the change and its audit entry commit.
+      const [track] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM tracks WHERE id = ${input.trackId}::uuid
+          AND "conferenceId" = ${conferenceId}::uuid AND "organizationId" = ${organizationId}::uuid
+          AND "deletedAt" IS NULL FOR SHARE`;
+      if (!track) throw new NotFoundException('Choose an active track in this conference.');
+
+      const changed = await tx.paper.updateMany({
+        where: {
+          id: paperId,
+          ...scope,
+          version: input.version,
+          status: paper.status,
+          trackId: paper.trackId,
+        },
+        data: { trackId: track.id, version: { increment: 1 } },
+      });
+      if (changed.count !== 1) throw new ConflictException(stale);
+      await tx.auditLog.create({
+        data: {
+          id: generateId(),
+          ...scope,
+          actorUserId: userId,
+          action: 'paper.track_changed',
+          entity: 'Paper',
+          entityId: paperId,
+          diff: { previousTrackId: paper.trackId, trackId: track.id },
+        },
+      });
+      return { trackId: track.id, version: input.version + 1 };
+    });
   }
 
   async update(

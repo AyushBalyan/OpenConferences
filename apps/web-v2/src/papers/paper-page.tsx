@@ -38,6 +38,7 @@ import { RUNS_REVIEWS, type Role } from '@/shell/nav';
 import { useMe } from '@/shell/session';
 import { AuthorContacts } from '@/papers/author-contacts';
 import flow from '@/flow/flow.module.css';
+import { PaperTrack } from './paper-track';
 import { RegistrationSection } from './registration';
 import styles from './papers.module.css';
 import work from '@/running/work-list.module.css';
@@ -185,7 +186,14 @@ function usePaperPage(
     return () => window.clearInterval(timer);
   }, [checking, load]);
 
-  return { loaded, problem, reload: load };
+  const trackChanged = (change: Pick<Paper, 'version' | 'trackId'>) => {
+    setLoaded((current) =>
+      current && current.paper.id === paperId && current.paper.version < change.version
+        ? { ...current, paper: { ...current.paper, ...change } }
+        : current,
+    );
+  };
+  return { loaded, problem, reload: load, trackChanged };
 }
 
 function useOpenPdf(conferenceId: string, paperId: string) {
@@ -1078,7 +1086,7 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
   const conference = useConference();
   const me = useMe();
   const modules = conference.modules;
-  const { loaded, problem, reload } = usePaperPage(
+  const { loaded, problem, reload, trackChanged } = usePaperPage(
     conferenceId,
     paperId,
     modules.authorResponse,
@@ -1265,6 +1273,13 @@ export function PaperPage({ conferenceId, paperId }: { conferenceId: string; pap
       icon: 'Submissions',
       content: (
         <SectionCard id="submission" title="The submission">
+          {staff &&
+            modules.multipleTracks &&
+            !isWithdrawn(paper) &&
+            conference.status !== 'COMPLETED' &&
+            conference.status !== 'ARCHIVED' && (
+              <PaperTrack onChanged={trackChanged} key={paper.id} paper={paper} reload={reload} />
+            )}
           <p className={styles.prose}>{paper.abstract}</p>
           {paper.keywords.length > 0 ? (
             <div className={ui.tags}>

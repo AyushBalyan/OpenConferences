@@ -59,6 +59,22 @@ export class SubmissionController {
     });
   }
 
+  @TsRestHandler(submissionContract.changePaperTrack)
+  @RequireMembership()
+  @RequireRole('ORGANIZER', 'CHAIR', 'ORG_ADMIN', 'PLATFORM_ADMIN')
+  changePaperTrack(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
+    return tsRestHandler(submissionContract.changePaperTrack, async ({ params, body }) => {
+      const result = await this.papers.changeTrack(
+        user.id,
+        params.conferenceId,
+        params.paperId,
+        body,
+        roles,
+      );
+      return { status: 200 as const, body: result };
+    });
+  }
+
   @TsRestHandler(submissionContract.updatePaper)
   @RequireMembership()
   updatePaper(@CurrentUser() user: AuthUser, @RoleGrants() roles: RoleKind[]) {
