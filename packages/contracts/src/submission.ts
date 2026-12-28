@@ -97,6 +97,23 @@ export const submissionContract = c.router({
     },
     summary: 'Get paper by id',
   },
+  changePaperTrack: {
+    method: 'PATCH',
+    path: '/conferences/:conferenceId/papers/:paperId/track',
+    pathParams: paperParams,
+    body: z
+      .object({ trackId: z.string().uuid(), version: z.number().int().nonnegative() })
+      .strict(),
+    responses: {
+      200: z.object({ trackId: z.string().uuid(), version: z.number().int() }),
+      400: problemEnvelopeSchema,
+      401: problemEnvelopeSchema,
+      403: problemEnvelopeSchema,
+      404: problemEnvelopeSchema,
+      409: problemEnvelopeSchema,
+    },
+    summary: 'Change the track of a submitted paper',
+  },
   updatePaper: {
     method: 'PATCH',
     path: '/conferences/:conferenceId/papers/:paperId',
