@@ -15,6 +15,7 @@ import {
   PageHeader,
   ProgressBar,
   SectionCard,
+  SelectField,
   TagField,
   TextArea,
   TextField,
@@ -34,6 +35,8 @@ import {
   type Paper,
 } from '@/lib/submission';
 import { formatDeadline } from '@/lib/submit-link';
+import { loadTracks } from '@/lib/tracks';
+import { useLoad } from '@/lib/use-load';
 import { useConference } from '@/shell/conference-shell';
 import { useMe } from '@/shell/session';
 import { Glyph } from '@/components/glyph';
@@ -42,6 +45,7 @@ import { uploadPaperPdf } from '@/lib/upload';
 import flow from './flow.module.css';
 
 const SAVE_AFTER_MS = 800;
+const TRACK_REQUIRED = 'Choose a track before uploading your PDF.';
 const CHECK_EVERY_MS = 1500;
 const CHECK_FOR_MS = 90_000;
 
@@ -63,8 +67,7 @@ function Arrow({ up }: { up: boolean }) {
 
 /**
  * The submission form: one page with three parts and a submit bar. The paper
- * is saved as a draft as soon as it has a title and an abstract, and again
- * whenever either changes, so the author can leave and come back.
+ * is saved once its required details are complete and whenever they change.
  */
 export function SubmitForm({ conferenceId }: { conferenceId: string }) {
   const router = useRouter();
@@ -76,6 +79,26 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
   const [paper, setPaper] = useState<Paper | null>(null);
   const [loading, setLoading] = useState(Boolean(paperIdInAddress));
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
+
+  const multiple = conference.modules.multipleTracks === true;
+  const tracks = useLoad(
+    async () => (multiple ? loadTracks(conferenceId) : []),
+    [conferenceId, multiple],
+    "We couldn't load the conference tracks.",
+  );
+  const [choice, setChoice] = useState('');
+  const available = tracks.data ?? [];
+  // Never silently move an existing draft if its track was removed.
+  const selected = choice
+    ? available.find((track) => track.id === choice)
+    : available.length === 1
+      ? available[0]
+      : undefined;
+  const trackId = multiple ? selected?.id : undefined;
+  const needsTrack = multiple && !trackId;
+  const draftRequirements = needsTrack
+    ? 'a track, a title and an abstract'
+    : 'a title and abstract';
 
   const [title, setTitle] = useState('');
   const [abstract, setAbstract] = useState('');
@@ -127,6 +150,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
           router.replace(`/c/${conferenceId}/papers/${draft.id}`);
           return;
         }
+        setChoice(draft.trackId);
         setTitle(draft.title);
         setAbstract(draft.abstract);
         setKeywords(draft.keywords);
@@ -151,9 +175,10 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }): Promise<Paper | null> => {
       if (saving.current) await saving.current;
       const current = paperRef.current;
-      if (!next.title.trim() || !next.abstract.trim()) return null;
+      if (needsTrack || !next.title.trim() || !next.abstract.trim()) return null;
       if (
         current &&
+        (!trackId || current.trackId === trackId) &&
         current.title === next.title.trim() &&
         current.abstract === next.abstract.trim() &&
         current.keywords.join('\n') === next.keywords.join('\n')
@@ -167,6 +192,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
         setProblem(null);
         try {
           const body = {
+            ...(trackId ? { trackId } : {}),
             title: next.title.trim(),
             abstract: next.abstract.trim(),
             keywords: next.keywords,
@@ -220,7 +246,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
       saving.current = null;
       return done;
     },
-    [conferenceId, params, router],
+    [conferenceId, params, router, needsTrack, trackId],
   );
 
   // Save a short while after the author stops typing.
@@ -342,7 +368,8 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
     }
     const draft = await save({ title, abstract, keywords });
     if (!draft) {
-      if (!title.trim() || !abstract.trim())
+      if (needsTrack) setFileProblem(TRACK_REQUIRED);
+      else if (!title.trim() || !abstract.trim())
         setFileProblem('Add a title and an abstract first, so the draft can be saved.');
       return;
     }
@@ -367,11 +394,18 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
 
   const missing = missingForSubmit({ title, abstract, authors, pdf });
 
+  if (needsTrack) {
+    const unavailable =
+      tracks.state === 'loading' ? 'Wait for conference tracks' : 'Reload conference tracks';
+    missing.unshift(available.length ? 'Choose a track' : unavailable);
+  }
   if (upload !== null) missing.push('Wait for the upload to finish');
   if (authorBusy) missing.push('Wait for the author changes to finish');
   const dirty =
     paper &&
-    (paper.title !== title.trim() ||
+    (needsTrack ||
+      (trackId && paper.trackId !== trackId) ||
+      paper.title !== title.trim() ||
       paper.abstract !== abstract.trim() ||
       paper.keywords.join('\n') !== keywords.join('\n'));
   const submit = async () => {
@@ -433,14 +467,57 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
             <div className={ui.draftNote}>
               <Glyph name="My papers" size={21} />
               <div>
-                <strong>{paper ? 'Draft in My papers' : 'Start with a title and abstract'}</strong>
+                <strong>{paper ? 'Draft in My papers' : `Start with ${draftRequirements}`}</strong>
                 <p>
                   {paper
                     ? 'Changes save automatically. Only “Submit paper” sends your work to the conference.'
-                    : `We’ll save your draft automatically once both are filled in. You’ll be listed as the corresponding author (${me.email}).`}
+                    : `We’ll save your draft automatically once these details are complete. You’ll be listed as the corresponding author (${me.email}).`}
                 </p>
               </div>
             </div>
+            {multiple &&
+              (tracks.state === 'loading' ? (
+                <p className={flow.small} role="status">
+                  Loading conference tracks…
+                </p>
+              ) : tracks.state === 'failed' || !available.length ? (
+                <div className={flow.stack}>
+                  <Message tone="danger">
+                    {tracks.problem ??
+                      'No tracks are available. Contact the conference organisers.'}{' '}
+                    Your draft cannot be saved until a track is available.
+                  </Message>
+                  <Button kind="second" onClick={tracks.reload}>
+                    Retry loading tracks
+                  </Button>
+                </div>
+              ) : (
+                <SelectField
+                  label="Track"
+                  required
+                  disabled={submitting}
+                  value={trackId ?? ''}
+                  hint={selected?.description || 'Choose the track that best matches your paper.'}
+                  error={
+                    choice && !selected
+                      ? 'This track is no longer available. Choose another track.'
+                      : undefined
+                  }
+                  onChange={(event) => {
+                    setChoice(event.target.value);
+                    if (fileProblem === TRACK_REQUIRED) setFileProblem(null);
+                  }}
+                >
+                  <option value="" disabled>
+                    Choose a track
+                  </option>
+                  {available.map((track) => (
+                    <option key={track.id} value={track.id}>
+                      {track.name}
+                    </option>
+                  ))}
+                </SelectField>
+              ))}
             <TextField
               label="Title"
               placeholder="Paper title"
@@ -597,8 +674,8 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               </>
             ) : (
               <p className={flow.text}>
-                Add a title and an abstract first. You are then listed as the corresponding author
-                and can add co-authors.
+                Add {draftRequirements} first. You are then listed as the corresponding author and
+                can add co-authors.
               </p>
             )}
           </SectionCard>
@@ -659,7 +736,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               {
                 label: 'Paper details',
                 target: 'paper-info',
-                done: Boolean(title.trim() && abstract.trim()),
+                done: Boolean(!needsTrack && title.trim() && abstract.trim()),
               },
               {
                 label: 'Authors',
@@ -705,7 +782,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
               {saved === 'failed' ? (
                 <Button
                   kind="second"
-                  disabled={!title.trim() || !abstract.trim()}
+                  disabled={needsTrack || !title.trim() || !abstract.trim()}
                   onClick={() => void save({ title, abstract, keywords })}
                 >
                   Retry save
@@ -726,7 +803,7 @@ export function SubmitForm({ conferenceId }: { conferenceId: string }) {
             <p id="submit-why" className={flow.small}>
               {paper
                 ? 'You can reopen your saved draft from My papers.'
-                : 'Draft saving starts once you enter a title and abstract.'}
+                : `Draft saving starts once you enter ${draftRequirements}.`}
             </p>
           ) : null}
         </div>
