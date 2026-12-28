@@ -254,8 +254,8 @@
   .heading {
     margin-bottom: 12px;
   }
-  .list th:nth-child(3),
-  .list td:nth-child(3) {
+  .list th:nth-last-child(3),
+  .list td:nth-last-child(3) {
     display: none;
   }
   .list th:first-child {
@@ -308,5 +308,70 @@
     font-size: 11px;
     padding-inline: 6px;
     white-space: normal;
+  }
+}
+
+.tools {
+  display: contents;
+}
+.tools[data-tracks='true'] {
+  display: flex;
+  flex: 1 1 390px;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.tools[data-tracks='true'] > label {
+  min-width: min(100%, 236px);
+}
+.trackFilter {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.trackFilter[data-active='true'] {
+  background: var(--action-tint);
+  color: var(--action-text);
+  border-color: var(--action);
+}
+.trackFilter:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.trackName {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+@container (min-width: 741px) and (max-width: 1060px) {
+  .list[data-tracks='true'] table :is(td, th) {
+    padding-inline: 9px;
+  }
+}
+@container (min-width: 741px) {
+  .list[data-tracks='true'] th:first-child {
+    width: 29%;
+  }
+  .list[data-tracks='true'] th:nth-child(2) {
+    width: 17%;
+  }
+  .list[data-tracks='true'] th:nth-child(3) {
+    width: 18%;
+  }
+}
+@media (max-width: 1250px) {
+  .tools[data-tracks='true'] .trackFilter {
+    max-width: 100%;
   }
 }
