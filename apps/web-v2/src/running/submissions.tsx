@@ -14,11 +14,13 @@ import {
   type Column,
 } from '@/components';
 import { api, expectStatus, PAGE_SIZE, problemText } from '@/lib/browser-api';
+import { loadTracks } from '@/lib/tracks';
 import type { Paper } from '@/lib/submission';
 import { formatDay } from '@/lib/submit-link';
 import { useLoad } from '@/lib/use-load';
 import { STATUS } from '@/papers/paper-page';
-import { useConference } from '@/shell/conference-shell';
+import { RUNS_REVIEWS, type Role } from '@/shell/nav';
+import { useConference, type Conference } from '@/shell/conference-shell';
 import { Glyph } from '@/components/glyph';
 import { AuthorContacts } from '@/papers/author-contacts';
 import flow from '@/flow/flow.module.css';
@@ -45,7 +47,39 @@ const QUEUES: Record<Queue, { label: string; has: (paper: Paper) => boolean }> =
 /** Submissions: every paper sent to the conference, for the people who run reviews. */
 export function Submissions() {
   const conference = useConference();
+  const multipleTracks =
+    conference.modules.multipleTracks &&
+    conference.myRoles.some((role) => RUNS_REVIEWS.includes(role as Role));
+  return (
+    <SubmissionList
+      conference={conference}
+      key={conference.id + ':' + multipleTracks}
+      multipleTracks={multipleTracks}
+    />
+  );
+}
+
+function SubmissionList({
+  conference,
+  multipleTracks,
+}: {
+  conference: Conference;
+  multipleTracks: boolean;
+}) {
   const timeZone = conference.timeZone ?? null;
+  const [trackId, setTrackId] = useState('');
+  const tracks = useLoad(
+    async () => (multipleTracks ? loadTracks(conference.id) : []),
+    [conference.id, multipleTracks],
+    "We couldn't load the tracks.",
+  );
+  const trackNames = new Map(tracks.data?.map((track) => [track.id, track.name]));
+  const trackName = (paper: Paper) =>
+    tracks.state === 'ready'
+      ? (trackNames.get(paper.trackId) ?? 'Previous track removed')
+      : tracks.state === 'loading'
+        ? 'Loading…'
+        : 'Unavailable';
   const [queue, setQueue] = useState<Queue>('all');
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
@@ -69,6 +103,7 @@ export function Submissions() {
             params: { conferenceId: conference.id },
             query: {
               mine: false,
+              ...(trackId ? { trackId } : {}),
               limit: PAGE_SIZE,
               ...(search ? { q: search } : {}),
               ...(cursor ? { cursor } : {}),
@@ -82,13 +117,15 @@ export function Submissions() {
         cursor = listed.nextCursor;
       }
       // Drafts belong to their authors until they are submitted.
-      return all.filter((paper) => paper.status !== 'DRAFT');
+      return { trackId, papers: all.filter((paper) => paper.status !== 'DRAFT') };
     },
-    [conference.id, search],
+    [conference.id, search, trackId],
     { remember: 'submissions' },
   );
 
-  const all = loaded.data ?? [];
+  // Never show the previous track's counts or rows under the new selection.
+  const result = loaded.data?.trackId === trackId ? loaded.data : null;
+  const all = result?.papers ?? [];
   const rows = all.filter(QUEUES[queue].has);
   const open = all.find((paper) => paper.id === openId) ?? null;
 
@@ -163,6 +200,15 @@ export function Submissions() {
         );
       },
     },
+    ...(multipleTracks
+      ? [
+          {
+            key: 'track',
+            heading: 'Track',
+            cell: (paper: Paper) => <span className={styles.trackName}>{trackName(paper)}</span>,
+          },
+        ]
+      : []),
     {
       key: 'when',
       heading: 'Submitted',
@@ -201,14 +247,14 @@ export function Submissions() {
       </header>
       <div className={styles.tabs}>
         <span>
-          All submissions <b>{loaded.state === 'ready' ? all.length : '…'}</b>
+          {trackId ? 'Filtered submissions' : 'All submissions'} <b>{result ? all.length : '…'}</b>
         </span>
         <ButtonLink kind="quiet" href={`/c/${conference.id}/decisions`}>
           Decisions
         </ButtonLink>
       </div>
       <SummaryCards
-        loading={loaded.state !== 'ready'}
+        loading={!result}
         cards={summaries.map(({ key, icon }) => {
           const count = queues.find((item) => item.key === key)!.count;
           return {
@@ -218,7 +264,9 @@ export function Submissions() {
             active: queue === key,
             select: () => setQueue(queue === key ? 'all' : key),
             detail: all.length
-              ? Math.round((100 * count) / all.length) + '% of ' + (search ? 'matches' : 'papers')
+              ? Math.round((100 * count) / all.length) +
+                '% of ' +
+                (search || trackId ? 'matches' : 'papers')
               : '—',
           };
         })}
@@ -237,18 +285,53 @@ export function Submissions() {
             setOpenId(null);
           }}
         />
-        <ListSearch
-          label="Search by title, number or author"
-          placeholder="Title, paper number or author"
-          value={typed}
-          onChange={setTyped}
-        />
+        <div className={styles.tools} data-tracks={multipleTracks}>
+          {multipleTracks && (
+            <select
+              aria-label="Filter by track"
+              className={styles.trackFilter}
+              data-active={!!trackId}
+              value={trackId}
+              disabled={!tracks.data}
+              onChange={(event) => {
+                setTrackId(event.target.value);
+                setOpenId(null);
+              }}
+            >
+              <option value="">
+                {tracks.state === 'loading'
+                  ? 'Loading tracks…'
+                  : tracks.problem
+                    ? 'Tracks unavailable'
+                    : 'All tracks'}
+              </option>
+              {tracks.data?.map((track) => (
+                <option key={track.id} value={track.id}>
+                  {track.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <ListSearch
+            label="Search by title, number or author"
+            placeholder={
+              multipleTracks ? 'Title, number or author' : 'Title, paper number or author'
+            }
+            value={typed}
+            onChange={setTyped}
+          />
+        </div>
       </div>
+      {multipleTracks && tracks.problem && (
+        <Message tone="danger">
+          {tracks.problem} <Button onClick={tracks.reload}>Retry loading tracks</Button>
+        </Message>
+      )}
       {loaded.state === 'failed' ? <LoadFailure {...loaded} /> : null}
 
       {loaded.state !== 'failed' ? (
         <>
-          <div className={styles.list}>
+          <div className={styles.list} data-tracks={multipleTracks}>
             <DataList
               caption="Submissions"
               columns={columns}
@@ -259,9 +342,17 @@ export function Submissions() {
                 setProblem(null);
                 setOpenId(paper.id);
               }}
-              loading={loaded.state === 'loading'}
+              loading={!result}
               empty={
-                search ? (
+                trackId ? (
+                  <EmptyState
+                    illustration="noResults"
+                    title="No matching submissions"
+                    text="Try another track or clear the track filter."
+                  >
+                    <Button onClick={() => setTrackId('')}>Show all tracks</Button>
+                  </EmptyState>
+                ) : search ? (
                   <EmptyState
                     illustration="noResults"
                     title="No papers match"
@@ -329,6 +420,12 @@ export function Submissions() {
                 <div className={styles.metadata}>
                   <span>Status</span>
                   <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
+                  {multipleTracks && (
+                    <>
+                      <span>Track</span>
+                      <strong>{trackName(open)}</strong>
+                    </>
+                  )}
                   <span>Submitted</span>
                   <strong>{formatDay(open.submittedAt ?? null, timeZone) ?? '—'}</strong>
                 </div>
