@@ -576,6 +576,18 @@ export const PLATFORM_NOTIFICATION_TEMPLATES: PlatformNotificationTemplate[] = [
     variables: ['reviewerName', 'paperTitle', 'dueAt', 'conferenceName', 'reviewUrl'],
   }),
   letter({
+    key: 'reviewer.welcome',
+    subject: 'Thank you for joining {{conferenceName}} as a reviewer',
+    headline: 'Welcome to the review team',
+    paragraphs: [
+      'Dear {{reviewerName}},',
+      'Thank you for accepting our invitation to review for {{conferenceName}}. We appreciate your time and expertise.',
+      'Paper assignments will follow. We’ll email you whenever a new paper is ready for your review.',
+    ],
+    cta: { label: 'Go to reviewer dashboard', url: '{{dashboardUrl}}' },
+    variables: ['reviewerName', 'conferenceName', 'dashboardUrl'],
+  }),
+  letter({
     key: 'review.thank_you',
     subject: 'Thank you for your review: {{paperTitle}}',
     headline: 'Thank you for your review',

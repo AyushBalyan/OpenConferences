@@ -1,3 +1,4 @@
+import { NotificationService } from '../messaging/notification.service';
 import { applyInvitationAction } from './invitation-lifecycle';
 import type { InvitationOperation } from '@openconferences/schemas';
 import {
@@ -66,6 +67,7 @@ export class InvitationsService {
     private readonly conferences: ConferenceService,
     private readonly audit: AuditService,
     private readonly authService: AuthService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async operate(
@@ -363,7 +365,7 @@ export class InvitationsService {
 
   async accept(userId: string, token: string) {
     const invitation = await this.resolveInvitationByToken(token);
-    await this.resolveInvitationUser(userId, invitation.email);
+    const user = await this.resolveInvitationUser(userId, invitation.email);
     const updated = await withTenantContext(
       { userId, conferenceId: invitation.conferenceId, organizationId: invitation.organizationId },
       async (tx) => {
@@ -395,6 +397,25 @@ export class InvitationsService {
           },
         });
         await recordInvitationChange(tx, row, 'ACCEPTED', userId);
+        if (!row.roles.length || row.roles.includes('REVIEWER')) {
+          await this.notifications.enqueue(
+            {
+              templateKey: 'reviewer.welcome',
+              to: row.email,
+              organizationId: row.organizationId,
+              conferenceId: row.conferenceId,
+              idempotencyKey: `reviewer-welcome-${row.id}`,
+              context: {
+                reviewerName: row.displayName?.trim() || user.name.trim() || 'Reviewer',
+                dashboardUrl: new URL(
+                  `/dashboard/conferences/${row.conferenceId}/reviews/my-assignments`,
+                  getConfig().webUrl,
+                ).href,
+              },
+            },
+            tx,
+          );
+        }
         return row;
       },
     );

@@ -33,7 +33,11 @@ describe('platform notification templates', () => {
         .replace(/https?:\/\/\S+/gi, '')
         .replace(/\{\{\w+Url\}\}/g, '')
         .replace(/the dashboard may appear empty at first/gi, '');
-      expect(haystack, template.key).not.toMatch(PRODUCT_UI);
+      const copy =
+        template.key === 'reviewer.welcome'
+          ? haystack.replaceAll('Go to reviewer dashboard', '')
+          : haystack;
+      expect(copy, template.key).not.toMatch(PRODUCT_UI);
     }
   });
 

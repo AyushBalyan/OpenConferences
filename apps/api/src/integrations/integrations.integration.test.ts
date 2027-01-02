@@ -1,3 +1,4 @@
+import { NotificationService } from '../messaging/notification.service';
 import 'reflect-metadata';
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -362,6 +363,7 @@ describe('Bot API HTTP + actual PostgreSQL RLS + Redis', () => {
         BotWriteService,
         BotInvitationsService,
         InvitationsService,
+        { provide: NotificationService, useValue: { enqueue: vi.fn() } },
         CoiCheckService,
         ReviewCoordinationService,
         RoundsService,

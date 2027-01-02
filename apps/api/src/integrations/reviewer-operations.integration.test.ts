@@ -1,3 +1,4 @@
+import type { NotificationService } from '../messaging/notification.service';
 import 'reflect-metadata';
 import { reviewerOperationsContract } from '@openconferences/contracts';
 import type { Request, Response, NextFunction } from 'express';
@@ -66,6 +67,7 @@ const invitations = new InvitationsService(
   conferenceService,
   { log: vi.fn() } as unknown as AuditService,
   { signInMagicLink: vi.fn() } as unknown as AuthService,
+  { enqueue: vi.fn() } as unknown as NotificationService,
 );
 const store = new IntegrationStore(conferenceService);
 const operations = new InvitationOperationsService(store);

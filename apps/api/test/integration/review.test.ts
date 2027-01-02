@@ -550,6 +550,18 @@ describe('Reviewer management & assignment integration', () => {
       .send({ token });
     expect(accepted.status).toBe(200);
     expect(accepted.body.invitation.status).toBe('ACCEPTED');
+    expect(lastTestNotification?.templateKey).toBe('reviewer.welcome');
+    expect(lastTestNotification?.to).toBe(email);
+    expect(lastTestNotification?.html).toContain(
+      `/dashboard/conferences/${confId}/reviews/my-assignments`,
+    );
+    resetLastTestNotification();
+    await request(app.getHttpServer())
+      .post('/api/v1/reviewer-invitations/accept')
+      .set('Cookie', user.cookie)
+      .send({ token })
+      .expect(200);
+    expect(lastTestNotification).toBeNull();
     expect((await request(app.getHttpServer()).get(path).set('Cookie', chairCookie)).status).toBe(
       409,
     );
